@@ -26,11 +26,13 @@ jobs:
 
       - name: Android SDK platform (preinstalled SDK on the runner)
         run: |
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKM" ] || SDKM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-37" "build-tools;37.0.0" > /dev/null || "$SDKM" "platforms;android-37" > /dev/null
-
+          SDKM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --list 2>/dev/null | grep -oE "platforms;android-[0-9A-Za-z.-]+" | sort -u | tail -8
+          PKG=$("$SDKM" --list 2>/dev/null | grep -oE "platforms;android-37[0-9A-Za-z.-]*" | sort -u | head -1)
+          echo "Installing ${PKG:-nothing (letting Gradle resolve)}"
+          if [ -n "$PKG" ]; then "$SDKM" "$PKG" > /dev/null; fi
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
       - name: Install and test
         run: |
           npm ci
