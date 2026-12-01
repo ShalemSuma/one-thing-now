@@ -1,0 +1,6 @@
+node_modules/
+www/vendor/
+android/app/keystore.p12
+*.p12
+*.jks
+.DS_Store

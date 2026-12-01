@@ -1,0 +1,24 @@
+{
+  "name": "one-thing-now",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --experimental-test-coverage test/*.test.js",
+    "sync": "npm run vendor && cap sync android",
+    "vendor": "cp node_modules/@capacitor/core/dist/capacitor.js www/vendor/capacitor.js"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

@@ -1,0 +1,80 @@
+// Persistence: Capacitor Preferences on the phone, localStorage in a browser.
+import { plugin } from './native.js';
+import { DEFAULT_HOLIDAYS } from './holidays.js';
+import { isIsoDate } from './dates.js';
+
+const KEY = 'onething.data.v1';
+export const SCHEMA_VERSION = 1;
+export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
+
+export const blank = () => ({
+  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], parking: [], log: [], days: {},
+  holidays: DEFAULT_HOLIDAYS, settings: { workMin: 180, lifeMin: 90, apiKey: '' }, active: null,
+});
+
+const arr = v => (Array.isArray(v) ? v : []);
+const str = (v, max) => String(v ?? '').slice(0, max);
+
+function cleanTask(t) {
+  if (!t || typeof t !== 'object' || !t.id) return null;
+  return {
+    id: str(t.id, 40), title: str(t.title, 200) || 'Untitled', list: str(t.list, 60) || 'Inbox',
+    tags: arr(t.tags).map(x => str(x, 40)).filter(Boolean), due: isIsoDate(t.due) ? t.due : '',
+    time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
+    repeat: str(t.repeat, 10) || 'none', kind: t.kind === 'life' ? 'life' : 'work', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
+    anxious: !!t.anxious, notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, created: t.created || Date.now(),
+    steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: Number(s.est) || 15, done: !!s.done, actual: s.actual || null })),
+  };
+}
+
+/** Validate untrusted data (storage or an imported backup) into the current schema. */
+export function normalize(raw) {
+  const b = blank();
+  if (!raw || typeof raw !== 'object') return b;
+  const tasks = arr(raw.tasks).map(cleanTask).filter(Boolean);
+  const lists = [...new Set([...DEFAULT_LISTS, ...arr(raw.lists).map(x => str(x, 60)).filter(Boolean), ...tasks.map(t => t.list)])];
+  const s = raw.settings || {};
+  return {
+    ...b, tasks, lists,
+    parking: arr(raw.parking).filter(p => p && p.text).map(p => ({ id: str(p.id, 40), text: str(p.text, 500), at: p.at || Date.now() })),
+    log: arr(raw.log).filter(l => l && l.text).slice(-2000),
+    days: raw.days && typeof raw.days === 'object' ? raw.days : {},
+    holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
+    settings: { workMin: Number(s.workMin) || 180, lifeMin: Number(s.lifeMin) || 90, apiKey: str(s.apiKey, 300) },
+    active: raw.active && raw.active.stepId ? raw.active : null,
+  };
+}
+
+export async function load() {
+  try {
+    const prefs = plugin('Preferences');
+    const raw = prefs ? (await prefs.get({ key: KEY })).value : localStorage.getItem(KEY);
+    return raw ? normalize(JSON.parse(raw)) : blank();
+  } catch (e) {
+    console.error('load failed', e);
+    return blank();
+  }
+}
+
+let timer = null, chain = Promise.resolve(), pending = null, errorHandler = null;
+const SAVE_DELAY = 300;
+
+function write() {
+  if (!pending) return chain;
+  const value = JSON.stringify(pending);
+  pending = null;
+  const prefs = plugin('Preferences');
+  if (!prefs) { try { localStorage.setItem(KEY, value); } catch (e) { console.error('save failed', e); errorHandler && errorHandler('Could not save. Try again.'); } return chain; }
+  chain = chain.then(() => prefs.set({ key: KEY, value }))
+    .catch(e => { console.error('save failed', e); errorHandler && errorHandler('Could not save. Try again.'); });
+  return chain;
+}
+
+export function save(data, onError) {
+  pending = data; errorHandler = onError || null;
+  clearTimeout(timer);
+  timer = setTimeout(write, SAVE_DELAY);
+}
+
+/** Write any pending change now (app going to background, leaving the page). */
+export function flush() { clearTimeout(timer); return write(); }

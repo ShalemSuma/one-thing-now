@@ -1,0 +1,8 @@
+{
+  "appId": "lk.shalem.onethingnow",
+  "appName": "One Thing Now",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_icon", "iconColor": "#1F4FE0" }
+  }
+}
