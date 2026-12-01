@@ -1,37 +1,74 @@
-// TickTick-style lists: smart lists, your lists, tags, search.
+// Task list (TickTick style): collapsible date sections, priority-coloured checkboxes, date on the right.
 import { filterTasks, groupLabel, completeTask, reopenTask } from '../tasks.js';
-import { parseD, fmtDay, fmtTime } from '../dates.js';
-import { REPEATS } from '../recur.js';
-import { esc, val, status } from './util.js';
+import { parseD, fmtTime, iso, addDays, startOfDay } from '../dates.js';
+import { icon } from './icons.js';
+import { DEFAULT_FILTER, filterTitle } from './drawer.js';
+import { esc, val, status, topbar, MENU } from './util.js';
 
-const SMART = { today: 'Today', tomorrow: 'Tomorrow', week: 'Next 7 days', inbox: 'Inbox', all: 'All' };
 const GROUP_ORDER = ['Overdue', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
+const DONE_SHOWN = 30;
 
-const chip = (kind, value, label, f) => `<button class="chip" aria-pressed="${f.kind === kind && f.value === value}" data-act="tasks:filter" data-k="${kind}" data-val="${esc(value)}">${esc(label)}</button>`;
+export function whenLabel(t, now = startOfDay(new Date())) {
+  if (!t.due) return { text: '', cls: '' };
+  const d = parseD(t.due), time = t.time ? fmtTime(t.time) : '';
+  if (t.due === iso(now)) return { text: time || 'Today', cls: 'today' };
+  if (t.due === iso(addDays(now, 1))) return { text: `Tomorrow${time ? ' ' + time : ''}`, cls: '' };
+  const short = d <= addDays(now, 6) && d > now ? d.toLocaleDateString(undefined, { weekday: 'short' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return { text: short, cls: d < now ? 'over' : '' };
+}
 
-function row(t) {
-  const meta = [t.due ? fmtDay(parseD(t.due)) + (t.time ? ' ' + fmtTime(t.time) : '') : '', t.list !== 'Inbox' ? t.list : '', ...t.tags.map(x => '#' + x), t.repeat !== 'none' ? REPEATS[t.repeat] : '', t.steps.length ? `${t.steps.filter(s => s.done).length}/${t.steps.length} steps` : ''].filter(Boolean);
-  return `<li class="trow s${t.stakes}"><button class="tick" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>
-    <button class="tbody" data-act="edit:open" data-id="${t.id}"><span class="ttitle">${esc(t.title)}${t.anxious ? ' <span class="tag">go small</span>' : ''}</span><span class="mut small">${esc(meta.join(' · '))}</span></button></li>`;
+export function row(t, { showList = true } = {}) {
+  const w = whenLabel(t);
+  const doneSteps = t.steps.filter(s => s.done).length;
+  const meta = [
+    t.steps.length ? `<span>${icon('check', 13)}${doneSteps}/${t.steps.length}</span>` : '',
+    t.repeat !== 'none' ? `<span>${icon('repeat', 13)}</span>` : '',
+    t.remind !== 'none' && t.due ? `<span>${icon('bell', 13)}</span>` : '',
+    showList && t.list !== 'Inbox' ? `<span>${icon('folder', 13)}${esc(t.list)}</span>` : '',
+    ...t.tags.map(x => `<span class="pill">${esc(x)}</span>`),
+    t.anxious ? '<span class="pill warm">go small</span>' : '',
+  ].filter(Boolean).join('');
+  const cb = t.done ? `<button class="cb on" aria-label="Reopen ${esc(t.title)}" data-act="tasks:reopen" data-id="${t.id}"></button>`
+    : `<button class="cb p${t.stakes}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;
+  return `<li class="trow${t.done ? ' done' : ''}">${cb}<button class="tmain" data-act="edit:open" data-id="${t.id}">
+    <span class="tx"><span class="ttitle">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</span>
+    ${w.text ? `<span class="when ${w.cls}">${esc(w.text)}</span>` : ''}</button></li>`;
+}
+
+function section(app, name, items, extraCls = '') {
+  const shut = (app.ui.shut || []).includes(name);
+  return `<button class="sec ${extraCls}${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(name)}" aria-expanded="${!shut}">${icon('chevron', 16)}${esc(name)}<span class="n">${items.length}</span></button>
+    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { showList: (app.ui.filter || DEFAULT_FILTER).kind !== 'list' })).join('')}</ul>`}`;
 }
 
 export function view(app) {
-  const f = app.ui.filter || { kind: 'smart', value: 'today' };
-  const tags = [...new Set(app.data.tasks.filter(t => !t.done).flatMap(t => t.tags))].sort();
+  const f = app.ui.filter || DEFAULT_FILTER;
   const list = filterTasks(app.data.tasks, f, app.ui.query || '');
   const groups = GROUP_ORDER.map(g => [g, list.filter(t => groupLabel(t) === g)]).filter(([, ts]) => ts.length);
-  const done = app.data.tasks.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 30);
-  return `<div class="head"><h1>Tasks</h1><button class="link" data-act="go" data-v="settings">Settings</button></div>
-    <input id="q" type="search" placeholder="Search" value="${esc(app.ui.query || '')}" data-input="tasks:search" aria-label="Search tasks">
-    <div class="chips scroller">${Object.entries(SMART).map(([k, v]) => chip('smart', k, v, f)).join('')}${app.data.lists.filter(l => l !== 'Inbox').map(l => chip('list', l, l, f)).join('')}${tags.map(x => chip('tag', x, '#' + x, f)).join('')}</div>
-    ${groups.map(([g, ts]) => `<h3 class="${g === 'Overdue' ? 'err' : ''}">${g}</h3><ul class="plain">${ts.map(row).join('')}</ul>`).join('') || '<p class="mut">Nothing here.</p>'}
+  const done = app.data.tasks.filter(t => t.done && (f.kind !== 'list' || t.list === f.value)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, DONE_SHOWN);
+  const searching = app.ui.searching || app.ui.query;
+  const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>`;
+  const empty = `<div class="empty">${icon('check', 56)}<b>${app.ui.query ? 'No matches' : 'All clear'}</b>${app.ui.query ? 'Try another word.' : 'Tap + to add something.'}</div>`;
+  return `${topbar(filterTitle(f), { left: MENU, right })}
+    ${searching ? `<div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Search tasks" value="${esc(app.ui.query || '')}" data-input="tasks:search" aria-label="Search tasks"></div>` : ''}
     ${status(app.msg)}
-    ${done.length ? `<details><summary>Completed (${done.length})</summary><ul class="plain">${done.map(t => `<li class="trow"><button class="tick on" aria-label="Reopen" data-act="tasks:reopen" data-id="${t.id}"></button><span class="mut">${esc(t.title)}</span></li>`).join('')}</ul></details>` : ''}`;
+    ${groups.map(([g, ts]) => section(app, g, ts, g === 'Overdue' ? 'overdue' : '')).join('') || empty}
+    ${done.length ? section({ ...app, ui: { ...app.ui, shut: app.ui.showDone ? [] : ['Completed'] } }, 'Completed', done).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
 }
 
 export const actions = {
-  'tasks:filter': (el, app, ctx) => { app.ui.filter = { kind: el.dataset.k, value: el.dataset.val }; ctx.render(); },
+  'tasks:fold': (el, app, ctx) => {
+    const g = el.dataset.g, shut = app.ui.shut || [];
+    app.ui.shut = shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g];
+    ctx.render();
+  },
+  'tasks:done-toggle': (el, app, ctx) => { app.ui.showDone = !app.ui.showDone; ctx.render(); },
+  'tasks:search-toggle': (el, app, ctx) => { app.ui.searching = !app.ui.searching; if (!app.ui.searching) app.ui.query = ''; ctx.render({ keepFocus: app.ui.searching ? 'q' : null }); },
   'tasks:search': (el, app, ctx) => { app.ui.query = val('q'); ctx.render({ keepFocus: 'q' }); },
-  'tasks:complete': (el, app, ctx) => { const t = app.data.tasks.find(x => x.id === el.dataset.id); ctx.say(t && t.repeat !== 'none' ? 'Done. Next one scheduled.' : 'Done.'); ctx.commit(completeTask(app.data, el.dataset.id)); },
+  'tasks:complete': (el, app, ctx) => {
+    const t = app.data.tasks.find(x => x.id === el.dataset.id);
+    ctx.say(t && t.repeat !== 'none' ? 'Done. Next one scheduled.' : 'Done.');
+    ctx.commit(completeTask(app.data, el.dataset.id));
+  },
+  'tasks:reopen': (el, app, ctx) => ctx.commit(reopenTask(app.data, el.dataset.id)),
 };
-actions['tasks:reopen'] = (el, app, ctx) => ctx.commit(reopenTask(app.data, el.dataset.id));

@@ -38,8 +38,14 @@ jobs:
           npm ci
           npm test
 
-      - name: Sync web app into Android project
-        run: npm run sync
+      - name: Stamp version and sync web app into Android project
+        run: |
+          sed -i "s/^export const BUILD = 0;/export const BUILD = ${{ github.run_number }};/" www/js/version.js
+          grep -q "BUILD = ${{ github.run_number }};" www/js/version.js
+          npm run sync
+
+      - name: Pack live-update bundle
+        run: node scripts/make-bundle.mjs ${{ github.run_number }} web-bundle.json
 
       - name: Decode signing key
         env:
@@ -66,6 +72,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" one-thing-now.apk \
+          gh release create "v1.0.${{ github.run_number }}" one-thing-now.apk web-bundle.json \
             --title "One Thing Now 1.0.${{ github.run_number }}" \
-            --notes "Download one-thing-now.apk on your phone and open it to install or update."
+            --notes "The installed app updates itself from web-bundle.json. one-thing-now.apk is only needed for a first install or when the app says a fresh install is required."

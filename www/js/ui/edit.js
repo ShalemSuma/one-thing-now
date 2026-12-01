@@ -1,63 +1,95 @@
-// Edit or confirm a task: deadline, reminder, repeat, list, tags, steps.
-import { upsertTask, deleteTask, withTinyStart, uid } from '../tasks.js';
+// Task detail (TickTick style): date chips on top, big title, description, step checklist, property rows.
+import { upsertTask, deleteTask, withTinyStart, uid, completeTask } from '../tasks.js';
 import { REPEATS } from '../recur.js';
 import { REMINDERS } from '../notify.js';
+import { icon } from './icons.js';
 import { esc, val, $, options, status } from './util.js';
 
-const STAKES = { 3: 'High', 2: 'Medium', 1: 'Low' };
-const KINDS = { work: 'Work (Sri Lanka business days)', life: 'Personal (every day)' };
+const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
+const KINDS = { work: 'Business days', life: 'Every day' };
 const EST = { min: 2, max: 60, def: 15 };
+
+function prop(ic, label, control, forId = '') {
+  return `<div class="prop">${icon(ic, 20)}<${forId ? `label for="${forId}"` : 'span'} class="lbl">${label}</${forId ? 'label' : 'span'}>${control}</div>`;
+}
+
+function stepRow(s, i) {
+  return `<li class="srow${s.done ? ' done' : ''}"><span class="dot"></span>
+    <input id="st-${i}" value="${esc(s.text)}" placeholder="Next step, starting with a verb" aria-label="Step ${i + 1}"${s.done ? ' disabled' : ''}>
+    <input class="mins" id="se-${i}" type="number" inputmode="numeric" min="${EST.min}" max="${EST.max}" value="${s.est}" aria-label="Minutes for step ${i + 1}"><span class="mut small">min</span>
+    <button class="ib" data-act="edit:rm" data-i="${i}" aria-label="Remove step ${i + 1}">${icon('close', 18)}</button></li>`;
+}
 
 export function view(app) {
   const d = app.ui.draft;
-  if (!d) return '<p class="mut">Nothing to edit.</p>';
+  if (!d) return '<p class="status">Nothing to edit.</p>';
   const isNew = !app.data.tasks.some(t => t.id === d.id);
-  const lists = Object.fromEntries([...app.data.lists, d.list].filter(Boolean).map(l => [l, l]));
-  return `<h1>${isNew ? 'Check, then save' : 'Edit task'}</h1>
-    <label for="e-title">Task</label><input id="e-title" value="${esc(d.title)}">
-    <div class="grid2">
-      <div><label for="e-due">Hard deadline</label><input id="e-due" type="date" value="${esc(d.due)}"></div>
-      <div><label for="e-time">Time (optional)</label><input id="e-time" type="time" value="${esc(d.time)}"></div>
-      <div><label for="e-remind">Reminder</label><select id="e-remind">${options(REMINDERS, d.remind)}</select></div>
-      <div><label for="e-repeat">Repeat</label><select id="e-repeat">${options(REPEATS, d.repeat)}</select></div>
-      <div><label for="e-list">List</label><select id="e-list">${options(lists, d.list)}</select></div>
-      <div><label for="e-newlist">…or new list</label><input id="e-newlist" placeholder="e.g. Uni"></div>
-      <div><label for="e-kind">Count days as</label><select id="e-kind">${options(KINDS, d.kind)}</select></div>
-      <div><label for="e-stakes">If late, consequences are</label><select id="e-stakes">${options(STAKES, String(d.stakes))}</select></div>
+  const lists = Object.fromEntries([...new Set([...app.data.lists, d.list].filter(Boolean))].map(l => [l, l]));
+  const back = isNew ? 'sheet' : 'tasks';
+  const minutes = d.steps.filter(s => !s.done).reduce((a, s) => a + (Number(s.est) || 0), 0);
+  return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>
+      <span class="dchip" style="color:var(--ink)">${icon('folder', 16)}<select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
+      <span class="sp"></span>
+      ${isNew ? '' : `<button class="ib" data-act="edit:del" aria-label="Delete task">${icon('trash')}</button>`}</header>
+    ${app.ui.confirmDel ? `<div class="confirm"><p style="margin:0 0 10px">Delete "${esc(d.title)}" for good?</p><div class="row"><button class="btn danger" data-act="edit:delyes">Delete</button><button class="btn" data-act="edit:delno">Keep</button></div></div>` : ''}
+    <div class="dhead">
+      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb p${d.stakes}" data-act="edit:complete" aria-label="Mark task done"></button>`}
+      <div class="dates">
+        <label class="dchip${d.due ? '' : ' none'}">${icon('calendar', 16)}<input id="e-due" type="date" value="${esc(d.due)}" aria-label="Hard deadline"></label>
+        <label class="dchip${d.time ? '' : ' none'}">${icon('clock', 16)}<input id="e-time" type="time" value="${esc(d.time)}" aria-label="Time"></label>
+      </div>
     </div>
-    <label for="e-tags">Tags (comma separated)</label><input id="e-tags" value="${esc(d.tags.join(', '))}">
-    <label class="check"><input type="checkbox" id="e-anx"${d.anxious ? ' checked' : ''}> This one makes me anxious</label>
-    <label>Steps (minutes)</label>
-    ${d.steps.map((s, i) => `<div class="steprow"><input aria-label="Step ${i + 1}" id="st-${i}" value="${esc(s.text)}"${s.done ? ' disabled' : ''}><input aria-label="Minutes" type="number" inputmode="numeric" min="${EST.min}" max="${EST.max}" id="se-${i}" value="${s.est}"><button aria-label="Remove step" data-act="edit:rm" data-i="${i}">×</button></div>`).join('')}
-    <button class="link" data-act="edit:addstep">+ Add step</button>
-    <label for="e-notes">Notes</label><textarea id="e-notes" rows="3">${esc(d.notes)}</textarea>
-    <div class="row" style="margin-top:14px"><button class="pri big" data-act="edit:save">Save</button><button data-act="go" data-v="${isNew ? 'add' : 'tasks'}">Cancel</button>
-    ${isNew ? '' : (app.ui.confirmDel ? '<button class="danger" data-act="edit:delyes">Really delete</button>' : '<button class="link err" data-act="edit:del">Delete</button>')}</div>
-    ${status(app.msg)}`;
+    ${status(app.msg)}
+    <input class="titlein" id="e-title" value="${esc(d.title)}" placeholder="What needs doing?" aria-label="Task name">
+    <textarea class="descin" id="e-notes" rows="2" placeholder="Description" aria-label="Description">${esc(d.notes)}</textarea>
+    <p class="ghead" style="display:flex;justify-content:space-between"><span>Steps</span><span>${minutes ? `about ${minutes} min` : ''}</span></p>
+    <ul class="steps">${d.steps.map(stepRow).join('')}</ul>
+    <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>
+    <div class="group">
+      ${prop('flag', 'If it is late', `<div class="seg" role="group" aria-label="Stakes">${STAKES.map(([n, l]) => `<button class="s${n}" aria-pressed="${d.stakes === n}" data-act="edit:stakes" data-n="${n}">${l}</button>`).join('')}</div>`)}
+      ${prop('bell', 'Reminder', `<select id="e-remind">${options(REMINDERS, d.remind)}</select>`, 'e-remind')}
+      ${prop('repeat', 'Repeat', `<select id="e-repeat">${options(REPEATS, d.repeat)}</select>`, 'e-repeat')}
+      ${prop('briefcase', 'Count', `<select id="e-kind">${options(KINDS, d.kind)}</select>`, 'e-kind')}
+      ${prop('hash', 'Tags', `<input id="e-tags" value="${esc(d.tags.join(', '))}" placeholder="none">`, 'e-tags')}
+      ${prop('folder', 'New list', '<input id="e-newlist" placeholder="optional">', 'e-newlist')}
+      ${prop('heart', 'Makes me anxious', `<input type="checkbox" id="e-anx"${d.anxious ? ' checked' : ''}>`, 'e-anx')}
+    </div>
+    <div class="savebar"><button class="btn pri big wide" data-act="edit:save">${isNew ? 'Add task' : 'Save'}</button></div>`;
 }
 
 function read(d) {
+  if (!$('e-title')) return d;
   const steps = d.steps.map((s, i) => ({ ...s, text: ($(`st-${i}`) ? $(`st-${i}`).value : s.text).trim(), est: Math.min(EST.max, Math.max(EST.min, Math.round(Number(val(`se-${i}`)) || EST.def))) }));
   return { ...d, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
-    list: val('e-newlist').trim().slice(0, 60) || val('e-list'), kind: val('e-kind'), stakes: Number(val('e-stakes')),
-    tags: val('e-tags').split(',').map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
+    list: val('e-newlist').trim().slice(0, 60) || val('e-list'), kind: val('e-kind'),
+    tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
 }
 
 export const actions = {
-  'edit:open': (el, app, ctx) => { const t = app.data.tasks.find(x => x.id === el.dataset.id); if (t) { app.ui.draft = t; ctx.go('edit', { keepDraft: true }); } },
-  'edit:addstep': (el, app, ctx) => { const d = read(app.ui.draft); app.ui.draft = { ...d, steps: [...d.steps, { id: uid(), text: '', est: EST.def, done: false, actual: null }] }; ctx.render(); },
+  'edit:open': (el, app, ctx) => { const t = app.data.tasks.find(x => x.id === el.dataset.id); if (t) { app.ui.draft = t; app.msg = null; ctx.go('edit', { keepDraft: true }); } },
+  'edit:back': (el, app, ctx) => {
+    ctx.go(el.dataset.v === 'sheet' ? (app.ui.prevView || 'tasks') : 'tasks');
+  },
+  'edit:stakes': (el, app, ctx) => { app.ui.draft = { ...read(app.ui.draft), stakes: Number(el.dataset.n) }; ctx.render(); },
+  'edit:addstep': (el, app, ctx) => {
+    const d = read(app.ui.draft);
+    app.ui.draft = { ...d, steps: [...d.steps, { id: uid(), text: '', est: EST.def, done: false, actual: null }] };
+    ctx.render(); const i = app.ui.draft.steps.length - 1; if ($(`st-${i}`)) $(`st-${i}`).focus();
+  },
   'edit:rm': (el, app, ctx) => { const d = read(app.ui.draft); app.ui.draft = { ...d, steps: d.steps.filter((_, i) => i !== Number(el.dataset.i)) }; ctx.render(); },
-  'edit:del': (el, app, ctx) => { app.ui.confirmDel = true; ctx.render(); },
-  'edit:delyes': (el, app, ctx) => { const id = app.ui.draft.id; ctx.say('Deleted.'); ctx.commit(deleteTask(app.data, id)); ctx.go('tasks'); },
+  'edit:del': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = true; ctx.render(); },
+  'edit:delno': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = false; ctx.render(); },
+  'edit:delyes': (el, app, ctx) => { const id = app.ui.draft.id; ctx.say('Deleted.'); ctx.commit(deleteTask(app.data, id)); ctx.go('tasks', { keepMsg: true }); },
+  'edit:complete': (el, app, ctx) => { const id = app.ui.draft.id; ctx.say('Done.'); ctx.commit(completeTask(app.data, id)); ctx.go('tasks', { keepMsg: true }); },
   'edit:save': (el, app, ctx) => {
     const d = read(app.ui.draft);
     app.ui.draft = d;
     if (!d.title) return ctx.say('Give the task a name.', true);
-    if (d.remind !== 'none' && !d.due) return ctx.say('A reminder needs a deadline.', true);
+    if (d.remind !== 'none' && !d.due) return ctx.say('A reminder needs a deadline. Set a date or turn the reminder off.', true);
     if (d.repeat !== 'none' && !d.due) return ctx.say('A repeating task needs a first date.', true);
     const t = withTinyStart({ ...d, steps: d.steps.filter(s => s.text) });
-    ctx.say(t.due ? 'Saved.' : 'Saved to your list. It shows on Now once it has a deadline.');
+    ctx.say(t.due ? 'Saved.' : 'Saved. It shows on Now once it has a deadline.');
     ctx.commit(upsertTask(app.data, t));
-    ctx.go('now');
+    ctx.go(t.due ? 'now' : 'tasks', { keepMsg: true });
   },
 };

@@ -1,0 +1,42 @@
+// Side drawer (TickTick style): smart lists, your lists, tags, settings.
+import { filterTasks } from '../tasks.js';
+import { icon } from './icons.js';
+import { esc } from './util.js';
+
+export const SMART = { today: ['Today', 'today'], tomorrow: ['Tomorrow', 'sunrise'], week: ['Next 7 days', 'week'], inbox: ['Inbox', 'inbox'], all: ['All', 'all'] };
+export const DEFAULT_FILTER = { kind: 'smart', value: 'today' };
+
+export function filterTitle(f) {
+  if (f.kind === 'smart') return (SMART[f.value] || SMART.all)[0];
+  return f.kind === 'tag' ? `#${f.value}` : f.value;
+}
+
+const count = (app, f) => filterTasks(app.data.tasks, f).length;
+
+function item(app, f, label, ic) {
+  const cur = app.ui.filter || DEFAULT_FILTER;
+  const on = app.view === 'tasks' && cur.kind === f.kind && cur.value === f.value;
+  const n = count(app, f);
+  return `<button class="ditem" aria-current="${on}" data-act="drawer:pick" data-k="${f.kind}" data-val="${esc(f.value)}">${icon(ic)}<span>${esc(label)}</span><span class="n">${n || ''}</span></button>`;
+}
+
+export function drawer(app) {
+  if (!app.ui.drawer) return '';
+  const lists = app.data.lists.filter(l => l !== 'Inbox');
+  const tags = [...new Set(app.data.tasks.filter(t => !t.done).flatMap(t => t.tags))].sort();
+  return `<div class="scrim" data-act="drawer:close"></div>
+  <aside class="drawer" aria-label="Lists">
+    <h2>One Thing Now</h2>
+    ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
+    <h4>Lists</h4>${lists.map(l => item(app, { kind: 'list', value: l }, l, 'folder')).join('')}
+    ${tags.length ? `<h4>Tags</h4>${tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('')}` : ''}
+    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
+  </aside>`;
+}
+
+export const actions = {
+  'drawer:open': (el, app, ctx) => { app.ui.drawer = true; ctx.render(); },
+  'drawer:close': (el, app, ctx) => { app.ui.drawer = false; ctx.render(); },
+  'drawer:pick': (el, app, ctx) => { app.ui.drawer = false; app.ui.filter = { kind: el.dataset.k, value: el.dataset.val }; app.ui.query = ''; ctx.go('tasks'); },
+  'drawer:settings': (el, app, ctx) => { app.ui.drawer = false; ctx.go('settings'); },
+};

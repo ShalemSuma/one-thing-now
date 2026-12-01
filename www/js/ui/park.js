@@ -1,13 +1,21 @@
 // Parking lot: stray thoughts out of your head, dealt with later.
 import { uid } from '../tasks.js';
-import { esc, val, status } from './util.js';
+import { listen } from '../voice.js';
+import { icon } from './icons.js';
+import { openSheet } from './add.js';
+import { esc, val, $, status, topbar, MENU } from './util.js';
 
 const MAX_LEN = 500;
 
-export const view = app => `<h1>Parking lot</h1><p class="lead">Get it out of your head. Deal with it later.</p>
-  <form id="parkf" class="row"><input id="parkin" placeholder="Stray thought…" style="flex:1" aria-label="Stray thought"><button class="pri">Park</button><button type="button" data-act="voice" data-target="parkin">Speak</button></form>
+export const view = app => `${topbar('Parking lot', { left: MENU })}
+  <p class="lead">Get it out of your head. Deal with it later.</p>
+  <form id="parkf" class="bar"><input id="parkin" placeholder="Stray thought…" aria-label="Stray thought" autocomplete="off">
+    <button type="button" class="ib" data-act="park:voice" aria-label="Speak">${icon('mic')}</button><button class="go" aria-label="Park it">${icon('send')}</button></form>
   ${status(app.msg)}
-  <ul class="plain">${app.data.parking.map(p => `<li><span>${esc(p.text)}</span><span class="row nowrap"><button class="link" data-act="park:totask" data-id="${p.id}">Make task</button><button class="link" data-act="park:clear" data-id="${p.id}">Clear</button></span></li>`).join('') || '<li class="mut">Empty. Good.</li>'}</ul>`;
+  <ul class="list" style="margin-top:8px">${app.data.parking.map(p => `<li class="prow"><span>${esc(p.text)}</span>
+    <button class="ib" data-act="park:totask" data-id="${p.id}" aria-label="Make it a task">${icon('plus')}</button>
+    <button class="ib" data-act="park:clear" data-id="${p.id}" aria-label="Clear">${icon('close')}</button></li>`).join('')}</ul>
+  ${app.data.parking.length ? '' : `<div class="empty">${icon('note', 56)}<b>Empty. Good.</b>Thoughts you park show up here.</div>`}`;
 
 export const actions = {
   'park:add': (el, app, ctx) => {
@@ -16,11 +24,11 @@ export const actions = {
     ctx.say('Parked. Back to your one thing.');
     ctx.commit({ ...app.data, parking: [{ id: uid(), text, at: Date.now() }, ...app.data.parking] });
   },
+  'park:voice': async (el, app, ctx) => { try { const t = await listen(); if (t) $('parkin').value = t; } catch (e) { ctx.say(e.message, true); } },
   'park:clear': (el, app, ctx) => ctx.commit({ ...app.data, parking: app.data.parking.filter(p => p.id !== el.dataset.id) }),
   'park:totask': (el, app, ctx) => {
     const p = app.data.parking.find(x => x.id === el.dataset.id);
-    app.ui.qa = p ? p.text : '';
+    openSheet(app, p ? p.text : '');
     ctx.commit({ ...app.data, parking: app.data.parking.filter(x => x.id !== el.dataset.id) });
-    ctx.go('add');
   },
 };
