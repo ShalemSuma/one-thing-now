@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test --experimental-test-coverage test/*.test.js",
     "sync": "npm run vendor && cap sync android",
-    "vendor": "cp node_modules/@capacitor/core/dist/capacitor.js www/vendor/capacitor.js"
+    "vendor": "mkdir -p www/vendor && cp node_modules/@capacitor/core/dist/capacitor.js www/vendor/capacitor.js"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^8.0.0",
