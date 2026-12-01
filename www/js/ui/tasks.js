@@ -1,5 +1,6 @@
 // Task list (TickTick style): collapsible date sections, priority-coloured checkboxes, date on the right.
-import { filterTasks, groupLabel, completeTask, reopenTask } from '../tasks.js';
+import { filterTasks, groupLabel, completeTask, reopenTask, postponeTask } from '../tasks.js';
+import { completeRow, collapse, swipeBg } from './motion.js';
 import { parseD, fmtTime, iso, addDays, startOfDay } from '../dates.js';
 import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
@@ -17,7 +18,7 @@ export function whenLabel(t, now = startOfDay(new Date())) {
   return { text: short, cls: d < now ? 'over' : '' };
 }
 
-export function row(t, { showList = true } = {}) {
+export function row(t, { showList = true, enter = null } = {}) {
   const w = whenLabel(t);
   const doneSteps = t.steps.filter(s => s.done).length;
   const meta = [
@@ -30,15 +31,18 @@ export function row(t, { showList = true } = {}) {
   ].filter(Boolean).join('');
   const cb = t.done ? `<button class="cb on" aria-label="Reopen ${esc(t.title)}" data-act="tasks:reopen" data-id="${t.id}"></button>`
     : `<button class="cb p${t.stakes}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;
-  return `<li class="trow${t.done ? ' done' : ''}">${cb}<button class="tmain" data-act="edit:open" data-id="${t.id}">
+  const anim = enter === null ? '' : ` enter" style="--i:${enter}`;
+  return `<li class="trow${t.done ? ' done' : ''}${anim}" data-id="${t.id}">${t.done ? '' : swipeBg()}<div class="fg">${cb}<button class="tmain" data-act="edit:open" data-id="${t.id}">
     <span class="tx"><span class="ttitle">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</span>
-    ${w.text ? `<span class="when ${w.cls}">${esc(w.text)}</span>` : ''}</button></li>`;
+    ${w.text ? `<span class="when ${w.cls}">${esc(w.text)}</span>` : ''}</button></div></li>`;
 }
 
-function section(app, name, items, extraCls = '') {
+function section(app, name, items, extraCls = '', counter = { n: 0 }) {
   const shut = (app.ui.shut || []).includes(name);
+  const seen = app.ui.seen;
+  const enterOf = t => (seen && seen.has(t.id) ? null : counter.n++);
   return `<button class="sec ${extraCls}${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(name)}" aria-expanded="${!shut}">${icon('chevron', 16)}${esc(name)}<span class="n">${items.length}</span></button>
-    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { showList: (app.ui.filter || DEFAULT_FILTER).kind !== 'list' })).join('')}</ul>`}`;
+    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { showList: (app.ui.filter || DEFAULT_FILTER).kind !== 'list', enter: enterOf(t) })).join('')}</ul>`}`;
 }
 
 export function view(app) {
@@ -47,13 +51,14 @@ export function view(app) {
   const groups = GROUP_ORDER.map(g => [g, list.filter(t => groupLabel(t) === g)]).filter(([, ts]) => ts.length);
   const done = app.data.tasks.filter(t => t.done && (f.kind !== 'list' || t.list === f.value)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, DONE_SHOWN);
   const searching = app.ui.searching || app.ui.query;
+  const counter = { n: 0 };
   const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>`;
   const empty = `<div class="empty">${icon('check', 56)}<b>${app.ui.query ? 'No matches' : 'All clear'}</b>${app.ui.query ? 'Try another word.' : 'Tap + to add something.'}</div>`;
   return `${topbar(filterTitle(f), { left: MENU, right })}
     ${searching ? `<div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Search tasks" value="${esc(app.ui.query || '')}" data-input="tasks:search" aria-label="Search tasks"></div>` : ''}
     ${status(app.msg)}
-    ${groups.map(([g, ts]) => section(app, g, ts, g === 'Overdue' ? 'overdue' : '')).join('') || empty}
-    ${done.length ? section({ ...app, ui: { ...app.ui, shut: app.ui.showDone ? [] : ['Completed'] } }, 'Completed', done).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
+    ${groups.map(([g, ts]) => section(app, g, ts, g === 'Overdue' ? 'overdue' : '', counter)).join('') || empty}
+    ${done.length ? section({ ...app, ui: { ...app.ui, shut: app.ui.showDone ? [] : ['Completed'] } }, 'Completed', done, '', counter).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
 }
 
 export const actions = {
@@ -65,10 +70,19 @@ export const actions = {
   'tasks:done-toggle': (el, app, ctx) => { app.ui.showDone = !app.ui.showDone; ctx.render(); },
   'tasks:search-toggle': (el, app, ctx) => { app.ui.searching = !app.ui.searching; if (!app.ui.searching) app.ui.query = ''; ctx.render({ keepFocus: app.ui.searching ? 'q' : null }); },
   'tasks:search': (el, app, ctx) => { app.ui.query = val('q'); ctx.render({ keepFocus: 'q' }); },
-  'tasks:complete': (el, app, ctx) => {
-    const t = app.data.tasks.find(x => x.id === el.dataset.id);
-    ctx.say(t && t.repeat !== 'none' ? 'Done. Next one scheduled.' : 'Done.');
-    ctx.commit(completeTask(app.data, el.dataset.id));
+  'tasks:complete': async (el, app, ctx) => {
+    const id = el.dataset.id, t = app.data.tasks.find(x => x.id === id);
+    if (!t || !(await completeRow(el.closest('.trow')))) return;
+    ctx.undoable(completeTask(app.data, id), t.repeat !== 'none' ? `"${t.title}" done. Next one scheduled.` : `"${t.title}" done.`);
   },
   'tasks:reopen': (el, app, ctx) => ctx.commit(reopenTask(app.data, el.dataset.id)),
 };
+
+/** Swipe right completes, swipe left moves to tomorrow. Both can be undone. */
+export async function onSwipe(id, dir, li, app, ctx) {
+  const t = app.data.tasks.find(x => x.id === id);
+  if (!t) return;
+  await collapse(li);
+  if (dir === 'right') ctx.undoable(completeTask(app.data, id), `"${t.title}" done.`);
+  else ctx.undoable(postponeTask(app.data, id), `"${t.title}" moved to tomorrow.`);
+}

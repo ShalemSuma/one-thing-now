@@ -8,6 +8,7 @@ import { iso, addDays, parseD, fmtDay, fmtTime, startOfDay } from '../dates.js';
 import { REPEATS } from '../recur.js';
 import { icon } from './icons.js';
 import { esc, $, status } from './util.js';
+import { closeSheet } from './motion.js';
 
 const STAKE_CYCLE = { 0: 3, 3: 2, 2: 1, 1: 0 };
 const STAKE_NAME = { 3: 'High stakes', 2: 'Medium stakes', 1: 'Low stakes' };
@@ -46,8 +47,8 @@ export function sheet(app) {
   const s = app.ui.sheet;
   if (!s) return '';
   const st = s.stakes;
-  return `<div class="scrim" data-act="sheet:close"></div>
-  <section class="sheet" role="dialog" aria-label="Add a task">
+  return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
+  <section class="sheet" role="dialog" aria-label="Add a task"><div class="grab" aria-hidden="true"></div>
     <textarea id="qa" rows="2" data-input="sheet:type" placeholder="What do you need to do?" aria-label="Task">${esc(s.text)}</textarea>
     <div class="parsed" id="parsed">${chipsHtml(s)}</div>
     ${s.showDates ? dateChips(s) : ''}
@@ -78,7 +79,10 @@ function fromClaude(p, s) {
 
 export const actions = {
   'sheet:open': (el, app, ctx) => { openSheet(app); app.msg = null; ctx.render(); setTimeout(() => $('qa') && $('qa').focus(), 50); },
-  'sheet:close': (el, app, ctx) => { if (app.ui.sheet && !app.ui.sheet.busy) { app.ui.sheet = null; app.msg = null; ctx.render(); } },
+  'sheet:close': async (el, app, ctx) => {
+    if (!app.ui.sheet || app.ui.sheet.busy) return;
+    await closeSheet(); app.ui.sheet = null; app.msg = null; ctx.render();
+  },
   'sheet:type': (el, app) => { app.ui.sheet = { ...app.ui.sheet, text: el.value }; $('parsed').innerHTML = chipsHtml(app.ui.sheet); },
   'sheet:dates': (el, app, ctx) => { app.ui.sheet = { ...app.ui.sheet, text: readText(app), showDates: !app.ui.sheet.showDates }; ctx.render(); },
   'sheet:date': (el, app, ctx) => { app.ui.sheet = { ...app.ui.sheet, text: readText(app), date: el.dataset.d, showDates: false }; ctx.render(); },
@@ -90,24 +94,27 @@ export const actions = {
     ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   },
   'sheet:voice': async (el, app, ctx) => {
+    const before = readText(app).trim();
+    app.ui.listening = true;
     try {
-      const heard = await listen();
-      if (!heard) return;
-      const t = readText(app).trim();
-      app.ui.sheet = { ...app.ui.sheet, text: t ? `${t} ${heard}` : heard };
+      const heard = (await listen()).trim();
+      if (!heard) return ctx.say('Didn\'t catch anything. Tap the mic and try again.');
+      app.ui.sheet = { ...(app.ui.sheet || blankSheet()), text: before ? `${before} ${heard}` : heard };
       ctx.render();
+      ctx.say(app.data.settings.apiKey ? 'Got it. Tap the arrow to add, or Plan to break it into steps.' : 'Got it. Tap the arrow to add it.');
     } catch (e) { ctx.say(e.message, true); }
+    finally { app.ui.listening = false; }
   },
-  'sheet:add': (el, app, ctx) => {
+  'sheet:add': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
     if (!s.text) return ctx.say('Type or say the task first.', true);
     const q = understood(s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const list = q.list || 'Inbox';
     const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list, stakes: q.stakes || 2, repeat: q.due ? q.repeat : 'none', kind: kindFor(list), remind: remindFor(q.due, q.time) });
-    app.ui.sheet = null;
-    ctx.say(t.due ? `Added "${t.title}".` : `Added "${t.title}" to Inbox. Give it a deadline to see it on Now.`);
-    ctx.commit(upsertTask(app.data, t));
+    await closeSheet();
+    app.ui.sheet = null; app.msg = null;
+    ctx.undoable(upsertTask(app.data, t), t.due ? `Added "${t.title}".` : `"${t.title}" is in Inbox. Add a deadline to see it on Now.`);
   },
   'sheet:claude': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
@@ -123,9 +130,8 @@ export const actions = {
         ctx.say(planned[0].due ? 'Check it, then Save.' : 'No deadline heard. Add one if it has one, then Save.');
         return ctx.go('edit', { keepDraft: true, keepMsg: true });
       }
-      ctx.say(`Added ${planned.length} tasks. Tap one to check it.`);
-      ctx.commit(planned.reduce(upsertTask, app.data));
-      ctx.go('tasks', { keepMsg: true });
+      ctx.go('tasks');
+      ctx.undoable(planned.reduce(upsertTask, app.data), `Added ${planned.length} tasks. Tap one to check it.`);
     } catch (e) {
       app.ui.sheet = { ...s, busy: false }; ctx.render(); ctx.say(e.message, true);
     }

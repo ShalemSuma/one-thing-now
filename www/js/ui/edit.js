@@ -79,8 +79,8 @@ export const actions = {
   'edit:rm': (el, app, ctx) => { const d = read(app.ui.draft); app.ui.draft = { ...d, steps: d.steps.filter((_, i) => i !== Number(el.dataset.i)) }; ctx.render(); },
   'edit:del': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = true; ctx.render(); },
   'edit:delno': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = false; ctx.render(); },
-  'edit:delyes': (el, app, ctx) => { const id = app.ui.draft.id; ctx.say('Deleted.'); ctx.commit(deleteTask(app.data, id)); ctx.go('tasks', { keepMsg: true }); },
-  'edit:complete': (el, app, ctx) => { const id = app.ui.draft.id; ctx.say('Done.'); ctx.commit(completeTask(app.data, id)); ctx.go('tasks', { keepMsg: true }); },
+  'edit:delyes': (el, app, ctx) => { const d = app.ui.draft; ctx.go('tasks'); ctx.undoable(deleteTask(app.data, d.id), `Deleted "${d.title}".`); },
+  'edit:complete': (el, app, ctx) => { const d = app.ui.draft; ctx.go('tasks'); ctx.undoable(completeTask(app.data, d.id), `"${d.title}" done.`); },
   'edit:save': (el, app, ctx) => {
     const d = read(app.ui.draft);
     app.ui.draft = d;

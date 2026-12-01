@@ -5,6 +5,9 @@ import { splitStep } from '../claude.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, status, topbar, MENU } from './util.js';
+import { wait } from './motion.js';
+
+const CELEBRATE_MS = 650;
 
 const LABEL = { go: 'On track', soon: 'Start today', late: 'Behind: using buffer', over: 'Overdue' };
 const SPLIT_MAX = 10, DEFAULT_EST = 15;
@@ -20,6 +23,7 @@ const mmss = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')
 function ring(est, running) {
   return `<div class="ring"><svg viewBox="0 0 208 208" aria-hidden="true"><circle class="bgc" cx="104" cy="104" r="${R}"/>
     <circle class="fg" id="ringfg" cx="104" cy="104" r="${R}" stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC}"/></svg>
+    <div class="burst" aria-hidden="true">${icon('check', 64)}</div>
     <div class="in">${running ? `<span class="t" id="timer">0:00</span><span class="s">of about ${est} min</span>` : `<span class="t">${est}</span><span class="s">minutes, about</span>`}</div></div>`;
 }
 
@@ -41,7 +45,9 @@ export function view(app) {
   const est = Math.round((s.est || DEFAULT_EST) * f.f);
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
   const left = openSteps(t).length - 1;
-  return `${head}<section class="focus">
+  const fresh = app.ui.lastStep !== s.id;
+  app.ui.lastStep = s.id;
+  return `${head}<section class="focus${fresh ? ' fresh' : ''}">
     <span class="state ${p.status}">${t.due < iso(new Date()) ? LABEL.over : LABEL[p.status]} · due ${esc(due)}</span>
     <p class="ftask">${s.text === t.title ? 'One step' : esc(t.title)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
@@ -66,11 +72,15 @@ function splitLocal(s) {
 export const actions = {
   'now:start': (el, app, ctx) => { const c = current(app.data); if (c) { app.msg = null; ctx.commit({ ...app.data, active: { stepId: c.s.id, startedAt: Date.now() } }); } },
   'now:stop': (el, app, ctx) => ctx.commit({ ...app.data, active: null }),
-  'now:done': (el, app, ctx) => {
+  'now:done': async (el, app, ctx) => {
     const c = current(app.data); if (!c) return;
+    const focus = document.querySelector('.focus');
+    if (!focus || focus.classList.contains('celebrate')) return;
     const a = app.data.active && app.data.active.stepId === c.s.id ? Math.max(1, Math.round((Date.now() - app.data.active.startedAt) / 60000)) : null;
-    ctx.say(a ? `Done in ${a} min. Next one.` : 'Done. Next one.');
-    ctx.commit(completeStep(app.data, c.t.id, c.s.id, a));
+    focus.classList.add('celebrate');
+    await wait(CELEBRATE_MS);
+    app.msg = null;
+    ctx.undoable(completeStep(app.data, c.t.id, c.s.id, a), a ? `Done in ${a} min. Next one.` : 'Done. Next one.');
   },
   'now:split': async (el, app, ctx) => {
     const c = current(app.data); if (!c) return;

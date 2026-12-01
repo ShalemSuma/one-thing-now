@@ -83,3 +83,9 @@ export function groupLabel(t, now = startOfDay(new Date())) {
   if (d <= addDays(now, 7)) return 'Next 7 days';
   return 'Later';
 }
+
+/** Push a task to tomorrow (TickTick's left-swipe "date" action). */
+export function postponeTask(data, id, now = startOfDay(new Date())) {
+  const due = iso(addDays(now, 1));
+  return { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, due } : t)) };
+}

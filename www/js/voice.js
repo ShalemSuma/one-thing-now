@@ -13,8 +13,15 @@ export async function listen(lang = 'en-US') {
   if (sr) {
     const perm = await sr.requestPermissions();
     if (perm.speechRecognition !== 'granted') throw new Error('Microphone permission is off. Type instead, or allow it in Android settings.');
-    const r = await sr.start({ language: lang, maxResults: 1, popup: true, partialResults: false, prompt: 'Speak your task' });
-    return (r && r.matches && r.matches[0]) || '';
+    try {
+      const r = await sr.start({ language: lang, maxResults: 1, popup: true, partialResults: false, prompt: 'Speak your task' });
+      return (r && Array.isArray(r.matches) && r.matches[0]) || '';
+    } catch (e) {
+      // The popup rejects with its Android result code when closed without speech ("0" = cancelled).
+      if (/^-?\d+$/.test(String(e && e.message))) return '';
+      console.error('speech recognition failed', e);
+      throw new Error('Could not hear you. Try again, or type it.');
+    }
   }
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Rec) throw new Error('Voice input is not available here.');

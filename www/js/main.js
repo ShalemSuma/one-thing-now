@@ -4,6 +4,7 @@ import { reconcile } from './notify.js';
 import { plugin, isNative } from './native.js';
 import { markBooted, applyReady, checkForUpdate } from './updater.js';
 import { icon } from './ui/icons.js';
+import { snack, hideSnack, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition } from './ui/motion.js';
 import { $ } from './ui/util.js';
 import * as now from './ui/now.js';
 import * as tasks from './ui/tasks.js';
@@ -26,14 +27,22 @@ let reconcileTimer = null;
 const ctx = {
   say(text, err = false) { app.msg = { text, err }; const el = $('status'); if (el) { el.textContent = text; el.classList.toggle('err', err); } },
   commit(next) { app.data = next; store.save(next, m => ctx.say(m, true)); ctx.reconcile(); render(); },
+  /** Commit a change and offer Undo in the snackbar. */
+  undoable(next, message) {
+    const prev = app.data;
+    ctx.commit(next);
+    snack(message, () => { ctx.commit(prev); snack('Undone.'); });
+  },
   reconcile() { clearTimeout(reconcileTimer); reconcileTimer = setTimeout(() => reconcile(app.data), RECONCILE_DELAY); },
   go(view, opts = {}) {
     if (!opts.keepDraft && view !== 'edit') app.ui.draft = null;
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
     Object.assign(app.ui, { confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
+    const changed = app.view !== view;
     app.view = VIEWS[view] ? view : 'now';
-    render(); window.scrollTo(0, 0);
+    if (changed) app.ui.seen = null;
+    transition(() => { render(); window.scrollTo(0, 0); });
     if (app.view === 'settings') settings.refreshPerm(app, ctx);
   },
   render: opts => render(opts),
@@ -52,9 +61,11 @@ function navHtml() {
 
 function render(opts = {}) {
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
+  if ($('parkin')) app.ui.parkText = $('parkin').value;
   const fab = FAB_ON.includes(app.view) && !app.ui.sheet ? `<button class="fab" data-act="sheet:open" aria-label="Add task">${icon('plus', 28)}</button>` : '';
   $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
   $('nav').innerHTML = navHtml();
+  app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;
   if (opts.keepFocus) { const el = $(opts.keepFocus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   now.tick(app.data);
 }
@@ -79,11 +90,19 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id =
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
 window.addEventListener('pagehide', () => store.flush());
 
-function onBack(App) {
-  if (app.ui.sheet || app.ui.drawer) { app.ui.sheet = null; app.ui.drawer = false; return render(); }
+async function onBack(App) {
+  if (app.ui.sheet) { await closeSheet(); app.ui.sheet = null; return render(); }
+  if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
   if (app.view === 'now') return App.minimizeApp();
   ctx.go(app.view === 'edit' || app.view === 'settings' ? (app.ui.prevView === 'edit' ? 'tasks' : app.ui.prevView || 'tasks') : 'now');
 }
+
+enableRowSwipe((id, dir, li) => tasks.onSwipe(id, dir, li, app, ctx).catch(e => { console.error('swipe failed', e); render(); }));
+enableOverlayDrag({
+  onSheetClose: () => { app.ui.sheet = null; app.msg = null; render(); },
+  onDrawerClose: () => { app.ui.drawer = false; render(); },
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideSnack(); });
 
 async function boot() {
   try { if (isNative && await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
@@ -97,6 +116,8 @@ async function boot() {
     App.addListener('pause', () => store.flush());
     App.addListener('resume', async () => {
       await store.flush();
+      // The speech popup pauses the app; redrawing now would wipe the box the words are about to land in.
+      if (app.ui.listening) return;
       try { if (await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
       render(); ctx.reconcile(); maybeCheckForUpdate();
     });

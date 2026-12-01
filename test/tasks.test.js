@@ -73,3 +73,12 @@ test('normalize rejects junk and keeps valid data', () => {
   assert.equal(d.tasks[0].steps.length, 1);
   assert.ok(d.lists.includes('Uni') && d.lists.includes('Inbox'));
 });
+
+test('postponeTask moves a task to tomorrow without touching others', async () => {
+  const { postponeTask } = await import('../www/js/tasks.js');
+  const data = { tasks: [{ id: 'a', due: '2026-11-30' }, { id: 'b', due: '' }] };
+  const next = postponeTask(data, 'a', new Date(2026, 11, 2));
+  assert.equal(next.tasks[0].due, '2026-12-03');
+  assert.equal(next.tasks[1], data.tasks[1]);
+  assert.equal(data.tasks[0].due, '2026-11-30');
+});

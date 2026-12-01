@@ -2,6 +2,7 @@
 import { filterTasks } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc } from './util.js';
+import { closeDrawer } from './motion.js';
 
 export const SMART = { today: ['Today', 'today'], tomorrow: ['Tomorrow', 'sunrise'], week: ['Next 7 days', 'week'], inbox: ['Inbox', 'inbox'], all: ['All', 'all'] };
 export const DEFAULT_FILTER = { kind: 'smart', value: 'today' };
@@ -24,7 +25,7 @@ export function drawer(app) {
   if (!app.ui.drawer) return '';
   const lists = app.data.lists.filter(l => l !== 'Inbox');
   const tags = [...new Set(app.data.tasks.filter(t => !t.done).flatMap(t => t.tags))].sort();
-  return `<div class="scrim" data-act="drawer:close"></div>
+  return `<div class="scrim drawer-scrim" data-act="drawer:close"></div>
   <aside class="drawer" aria-label="Lists">
     <h2>One Thing Now</h2>
     ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
@@ -36,7 +37,7 @@ export function drawer(app) {
 
 export const actions = {
   'drawer:open': (el, app, ctx) => { app.ui.drawer = true; ctx.render(); },
-  'drawer:close': (el, app, ctx) => { app.ui.drawer = false; ctx.render(); },
-  'drawer:pick': (el, app, ctx) => { app.ui.drawer = false; app.ui.filter = { kind: el.dataset.k, value: el.dataset.val }; app.ui.query = ''; ctx.go('tasks'); },
-  'drawer:settings': (el, app, ctx) => { app.ui.drawer = false; ctx.go('settings'); },
+  'drawer:close': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.render(); },
+  'drawer:pick': async (el, app, ctx) => { if (app.ui.drawer) await closeDrawer(); app.ui.drawer = false; app.ui.filter = { kind: el.dataset.k, value: el.dataset.val }; app.ui.query = ''; ctx.go('tasks'); },
+  'drawer:settings': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('settings'); },
 };
