@@ -2,6 +2,14 @@
 // Only transform/opacity are animated (plus one height collapse), so the WebView stays smooth.
 import { icon } from './icons.js';
 import { esc } from './util.js';
+import { plugin } from '../native.js';
+
+/** Short vibration on the phone (light: tick/swipe, medium: step or plan done). Silent elsewhere. */
+export function haptic(kind = 'light') {
+  const H = plugin('Haptics');
+  if (!H || reduced()) return;
+  H.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' }).catch(() => { /* older APK without the plugin */ });
+}
 
 const g = typeof window === 'undefined' ? null : window;
 export const reduced = () => !!(g && g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -29,6 +37,7 @@ export async function collapse(li) {
 export async function completeRow(li) {
   if (!li || li.classList.contains('completing')) return false;
   li.classList.add('completing');
+  haptic('light');
   await wait(T.tick);
   await collapse(li);
   return true;
@@ -78,7 +87,8 @@ export function enableRowSwipe(onCommit) {
     s.dx = dx;
     s.fg.style.transform = `translateX(${dx}px)`;
     s.li.dataset.dir = dx > 0 ? 'r' : 'l';
-    s.li.classList.toggle('armed', Math.abs(dx) > w * SWIPE_COMMIT);
+    const armed = Math.abs(dx) > w * SWIPE_COMMIT;
+    if (armed !== s.li.classList.contains('armed')) { s.li.classList.toggle('armed', armed); if (armed) haptic('light'); }
   });
   const end = e => {
     if (!s || (e && e.pointerId !== s.pid)) return;

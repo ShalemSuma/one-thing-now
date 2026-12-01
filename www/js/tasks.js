@@ -89,3 +89,12 @@ export function postponeTask(data, id, now = startOfDay(new Date())) {
   const due = iso(addDays(now, 1));
   return { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, due } : t)) };
 }
+
+/** A task planned by Claude (API or round trip) into a real task. Sheet overrides (date, stakes) win. */
+export function taskFromPlan(p, overrides = {}) {
+  const due = overrides.date || p.due;
+  const list = p.list || (p.kind === 'life' ? 'Personal' : 'Work');
+  const steps = p.steps.map(x => ({ id: uid(), text: x.text, est: x.est, done: false, actual: null }));
+  return withTinyStart(newTask({ title: p.title, due, time: p.time, tags: p.tags, list, kind: p.kind, stakes: overrides.stakes || p.stakes,
+    anxious: p.anxious, repeat: due ? p.repeat : 'none', remind: p.time ? 'at' : due ? 'morning' : 'none', steps }));
+}

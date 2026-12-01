@@ -136,3 +136,35 @@ export async function testKey(apiKey, fetchFn = fetch) {
   if (!res.ok) throw new Error(ERRORS[res.status] || `Claude API error (${res.status}).`);
   return 'Key works.';
 }
+
+/* ---------- Round trip through the Claude app (uses the person's own subscription) ---------- */
+const MARKER = 'onethingnow';
+const EXAMPLE = `{"${MARKER}":1,"tasks":[{"title":"Send the Q4 report","due":"2026-12-05","time":"","kind":"work","stakes":3,"anxious":true,"list":"Work","tags":["report"],"repeat":"none","steps":[{"text":"Open last quarter's report","minutes":3},{"text":"Update the numbers table","minutes":20}]}]}`;
+
+/** The message handed to the Claude app. Claude's reply is copied back and read by parsePlanText. */
+export function roundTripPrompt(lists, text, today = new Date()) {
+  return `${planPrompt(lists, today)}
+- due/time: use "" when not given. repeat: one of ${Object.keys(REPEATS).join(', ')}.
+
+Reply with ONLY one JSON code block in exactly this shape (keep "${MARKER}":1), no other text:
+\`\`\`json
+${EXAMPLE}
+\`\`\`
+
+What I need to do:
+${String(text).slice(0, 4000)}`;
+}
+
+/** Find a plan in copied text (Claude's reply, with or without code fences). Returns tasks or null. */
+export function parsePlanText(text) {
+  const s = String(text || '');
+  if (!s.includes('"tasks"')) return null;
+  const fenced = s.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const body = fenced ? fenced[1] : s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1);
+  try {
+    const tasks = normalizePlan(JSON.parse(body.replace(/[“”]/g, '"')));
+    return tasks.length ? tasks : null;
+  } catch (e) {
+    return null;
+  }
+}

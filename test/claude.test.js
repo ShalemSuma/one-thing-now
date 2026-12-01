@@ -55,3 +55,17 @@ test('testKey', async () => {
   await assert.rejects(testKey('k', async () => ({ ok: false, status: 401 })), /rejected/);
   await assert.rejects(testKey(''), /Paste/);
 });
+
+test('round trip: prompt carries the request and the reply parses back', async () => {
+  const { roundTripPrompt, parsePlanText } = await import('../www/js/claude.js');
+  const p = roundTripPrompt(['Inbox', 'Work'], 'finish the deck by friday', new Date(2026, 11, 2));
+  assert.match(p, /onethingnow/); assert.match(p, /finish the deck by friday$/);
+  const reply = 'Here you go:\n```json\n{"onethingnow":1,"tasks":[{"title":"Finish deck","due":"2026-12-04","time":"","kind":"work","stakes":2,"anxious":false,"list":"Work","tags":[],"repeat":"none","steps":[{"text":"Open the deck","minutes":3}]}]}\n```';
+  const tasks = parsePlanText(reply);
+  assert.equal(tasks[0].title, 'Finish deck'); assert.equal(tasks[0].steps[0].est, 3);
+  assert.equal(parsePlanText('{"onethingnow":1,"tasks":[{"title":"Raw JSON works"}]}')[0].title, 'Raw JSON works');
+  assert.equal(parsePlanText('{“tasks”:[{“title”:“Smart quotes”}]}'), null); // no plain "tasks" key: not ours
+  assert.equal(parsePlanText('just some copied text'), null);
+  assert.equal(parsePlanText('{"tasks": [ broken'), null);
+  assert.equal(parsePlanText('{"tasks":[]}'), null);
+});

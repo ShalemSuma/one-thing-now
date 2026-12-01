@@ -14,6 +14,7 @@ import * as park from './ui/park.js';
 import * as day from './ui/day.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
+import * as rt from './ui/roundtrip.js';
 
 const VIEWS = { now, tasks, edit, park, day, settings };
 const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
@@ -38,7 +39,7 @@ const ctx = {
     if (!opts.keepDraft && view !== 'edit') app.ui.draft = null;
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
-    Object.assign(app.ui, { confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
+    Object.assign(app.ui, { confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false, waiting: false });
     const changed = app.view !== view;
     app.view = VIEWS[view] ? view : 'now';
     if (changed) app.ui.seen = null;
@@ -50,7 +51,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions,
+  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...rt.actions,
   go: el => ctx.go(el.dataset.v),
 };
 
@@ -62,8 +63,8 @@ function navHtml() {
 function render(opts = {}) {
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
   if ($('parkin')) app.ui.parkText = $('parkin').value;
-  const fab = FAB_ON.includes(app.view) && !app.ui.sheet ? `<button class="fab" data-act="sheet:open" aria-label="Add task">${icon('plus', 28)}</button>` : '';
-  $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
+  const fab = FAB_ON.includes(app.view) && !app.ui.sheet && !app.ui.waiting ? `<button class="fab" data-act="sheet:open" aria-label="Add task">${icon('plus', 28)}</button>` : '';
+  $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${rt.panel(app)}${drawer.drawer(app)}`;
   $('nav').innerHTML = navHtml();
   app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;
   if (opts.keepFocus) { const el = $(opts.keepFocus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
@@ -80,7 +81,10 @@ async function run(name, el) {
 async function maybeCheckForUpdate() {
   if (!isNative || Date.now() - Number(localStorage.getItem(LAST_CHECK) || 0) < UPDATE_EVERY_MS) return;
   localStorage.setItem(LAST_CHECK, String(Date.now()));
-  try { await checkForUpdate(); } catch (e) { console.error('background update check failed', e); }
+  try {
+    const msg = await checkForUpdate();
+    if (/fresh install/.test(msg)) snack('A new version needs a one-time install. Open Settings → App for the link.');
+  } catch (e) { console.error('background update check failed', e); }
 }
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) run(el.dataset.act, el); });
@@ -91,11 +95,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) store
 window.addEventListener('pagehide', () => store.flush());
 
 async function onBack(App) {
+  if (app.ui.waiting) { await closeSheet(); app.ui.waiting = false; return render(); }
   if (app.ui.sheet) { await closeSheet(); app.ui.sheet = null; return render(); }
   if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
   if (app.view === 'now') return App.minimizeApp();
   ctx.go(app.view === 'edit' || app.view === 'settings' ? (app.ui.prevView === 'edit' ? 'tasks' : app.ui.prevView || 'tasks') : 'now');
 }
+
+/** Coming back from the Claude app: look for the copied reply (Android only allows this once we have focus). */
+const RT_DELAYS = [350, 1200];
+function checkRoundTrip() {
+  if (!rt.pending()) return;
+  RT_DELAYS.forEach(ms => setTimeout(() => { if (rt.pending()) rt.check(app, ctx).catch(e => console.error('round trip check failed', e)); }, ms));
+}
+window.addEventListener('focus', checkRoundTrip);
 
 enableRowSwipe((id, dir, li) => tasks.onSwipe(id, dir, li, app, ctx).catch(e => { console.error('swipe failed', e); render(); }));
 enableOverlayDrag({
@@ -120,6 +133,7 @@ async function boot() {
       if (app.ui.listening) return;
       try { if (await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
       render(); ctx.reconcile(); maybeCheckForUpdate();
+      checkRoundTrip();
     });
   }
   const ln = plugin('LocalNotifications');
@@ -129,5 +143,6 @@ async function boot() {
   }
   reconcile(app.data);
   maybeCheckForUpdate();
+  if (rt.pending()) { app.ui.waiting = true; render(); checkRoundTrip(); }
 }
 boot();

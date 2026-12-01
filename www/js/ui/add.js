@@ -1,9 +1,10 @@
 // Quick-add bottom sheet (TickTick style): type or speak, see what was understood, send.
 // The sparkle button sends the text to Claude, which plans tasks, deadlines and small steps.
 import { quickParse } from '../quickadd.js';
-import { planTasks } from '../claude.js';
+import { planTasks, parsePlanText } from '../claude.js';
+import * as rt from './roundtrip.js';
 import { listen } from '../voice.js';
-import { newTask, upsertTask, withTinyStart, uid } from '../tasks.js';
+import { newTask, upsertTask } from '../tasks.js';
 import { iso, addDays, parseD, fmtDay, fmtTime, startOfDay } from '../dates.js';
 import { REPEATS } from '../recur.js';
 import { icon } from './icons.js';
@@ -69,14 +70,6 @@ const readText = app => { const el = $('qa'); return el ? el.value : app.ui.shee
 const remindFor = (due, time) => (time ? 'at' : due ? 'morning' : 'none');
 const kindFor = list => (/^(personal|home|life)$/i.test(list) ? 'life' : 'work');
 
-function fromClaude(p, s) {
-  const due = s.date || p.due;
-  const list = p.list || (p.kind === 'life' ? 'Personal' : 'Work');
-  const steps = p.steps.map(x => ({ id: uid(), text: x.text, est: x.est, done: false, actual: null }));
-  return withTinyStart(newTask({ title: p.title, due, time: p.time, tags: p.tags, list, kind: p.kind, stakes: s.stakes || p.stakes,
-    anxious: p.anxious, repeat: due ? p.repeat : 'none', remind: remindFor(due, p.time), steps }));
-}
-
 export const actions = {
   'sheet:open': (el, app, ctx) => { openSheet(app); app.msg = null; ctx.render(); setTimeout(() => $('qa') && $('qa').focus(), 50); },
   'sheet:close': async (el, app, ctx) => {
@@ -101,13 +94,15 @@ export const actions = {
       if (!heard) return ctx.say('Didn\'t catch anything. Tap the mic and try again.');
       app.ui.sheet = { ...(app.ui.sheet || blankSheet()), text: before ? `${before} ${heard}` : heard };
       ctx.render();
-      ctx.say(app.data.settings.apiKey ? 'Got it. Tap the arrow to add, or Plan to break it into steps.' : 'Got it. Tap the arrow to add it.');
+      ctx.say('Got it. Tap the arrow to add it, or Plan to let Claude break it into steps.');
     } catch (e) { ctx.say(e.message, true); }
     finally { app.ui.listening = false; }
   },
   'sheet:add': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
     if (!s.text) return ctx.say('Type or say the task first.', true);
+    const pasted = parsePlanText(s.text);
+    if (pasted) { await closeSheet(); app.ui.sheet = null; return rt.applyPlan(app, ctx, pasted, s); }
     const q = understood(s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const list = q.list || 'Inbox';
@@ -119,19 +114,13 @@ export const actions = {
   'sheet:claude': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
     const { apiKey, model } = app.data.settings;
-    if (!apiKey) { app.ui.sheet = s; ctx.render(); return ctx.say('Add your Claude API key in Settings (menu, bottom left) to plan with Claude.', true); }
     if (!s.text) return ctx.say('Say or type what you need to do, even messily.', true);
+    if (!apiKey) return rt.start(app, ctx, s);
     app.ui.sheet = { ...s, busy: true }; app.msg = null; ctx.render();
     try {
-      const planned = (await planTasks({ apiKey, model, lists: app.data.lists, text: s.text })).map(p => fromClaude(p, s));
+      const planned = await planTasks({ apiKey, model, lists: app.data.lists, text: s.text });
       app.ui.sheet = null;
-      if (planned.length === 1) {
-        app.ui.draft = planned[0];
-        ctx.say(planned[0].due ? 'Check it, then Save.' : 'No deadline heard. Add one if it has one, then Save.');
-        return ctx.go('edit', { keepDraft: true, keepMsg: true });
-      }
-      ctx.go('tasks');
-      ctx.undoable(planned.reduce(upsertTask, app.data), `Added ${planned.length} tasks. Tap one to check it.`);
+      rt.applyPlan(app, ctx, planned, s);
     } catch (e) {
       app.ui.sheet = { ...s, busy: false }; ctx.render(); ctx.say(e.message, true);
     }

@@ -5,7 +5,7 @@ import { splitStep } from '../claude.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, status, topbar, MENU } from './util.js';
-import { wait } from './motion.js';
+import { wait, haptic } from './motion.js';
 
 const CELEBRATE_MS = 650;
 
@@ -78,6 +78,7 @@ export const actions = {
     if (!focus || focus.classList.contains('celebrate')) return;
     const a = app.data.active && app.data.active.stepId === c.s.id ? Math.max(1, Math.round((Date.now() - app.data.active.startedAt) / 60000)) : null;
     focus.classList.add('celebrate');
+    haptic('medium');
     await wait(CELEBRATE_MS);
     app.msg = null;
     ctx.undoable(completeStep(app.data, c.t.id, c.s.id, a), a ? `Done in ${a} min. Next one.` : 'Done. Next one.');

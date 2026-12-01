@@ -13,13 +13,13 @@ const clampCap = (v, def) => Math.min(MAX_CAP, Math.max(MIN_CAP, Number(v) || de
 
 function claudeCard(s) {
   return `<div class="card">
-    <p class="small mut">${s.apiKey ? 'Plan (the sparkle button) and Split use Claude.' : 'Add a key to turn messy voice notes into planned tasks with small steps.'}</p>
-    <label for="s-key">API key</label>
+    <p class="small mut">${s.apiKey ? 'Plan and Split call Claude directly with this key.' : 'Plan uses your Claude app and subscription: it opens Claude with your request, you tap Copy on the reply, and the tasks are added when you come back. Free, no key needed.'}</p>
+    <label for="s-key">API key (optional, for one-tap planning)</label>
     <input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…" value="${esc(s.apiKey)}">
     <label for="s-model">Model</label>
     <select id="s-model">${options(Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, m.label])), s.model)}</select>
     <div class="row" style="margin-top:10px"><button class="btn" data-act="set:test">${icon('key', 18)}Test key</button></div>
-    <p class="small mut" style="margin-top:12px">Get a key: sign in at <b>platform.claude.com</b>, go to API keys, create one, and add $5 of credit. That covers thousands of tasks. Set a monthly limit there too. The key stays on this phone and is never put in backups.</p>
+    <p class="small mut" style="margin-top:12px">A key is billed separately from your subscription. To get one: sign in at <b>platform.claude.com</b>, go to API keys, create one, and add $5 of credit. That covers thousands of tasks. Set a monthly limit there too. The key stays on this phone and is never put in backups.</p>
   </div>`;
 }
 
@@ -44,6 +44,7 @@ export function view(app) {
     ${app.ui.pendingImport ? `<div class="confirm" style="margin:12px 0 0"><p>Replace everything with the backup (${app.ui.pendingImport.tasks.length} tasks)?</p><div class="row"><button class="btn danger" data-act="set:importyes">Replace</button><button class="btn" data-act="set:importno">Keep current</button></div></div>` : ''}</div>
     <p class="ghead">App</p>
     <div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>
+      <p class="small mut">If a version needs a fresh install: <b>github.com/ShalemSuma/one-thing-now/releases</b>, download the .apk, open it.</p>
       <button class="btn" data-act="set:update"${app.ui.checking ? ' disabled' : ''}>${icon('download', 18)}${app.ui.checking ? 'Checking…' : 'Check for updates'}</button></div>`;
 }
 

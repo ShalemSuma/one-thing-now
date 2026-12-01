@@ -269,3 +269,7 @@ nav{view-transition-name:tabs}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
 body:has(#snack.on) .fab{transform:translateY(-64px)}
+.waiting .wt{display:flex;align-items:center;gap:10px;color:var(--act);font-size:18px;margin:2px 0 6px}
+.waiting .wt b{color:var(--ink)}
+.how{margin:6px 0 12px;padding-left:22px;line-height:1.6}
+.waiting textarea{background:var(--surface);min-height:44px;font-size:15px}
