@@ -55,7 +55,8 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          echo "password length: ${#KEYSTORE_PASSWORD}; keystore bytes: $(wc -c < app/keystore.p12)"
+          ./gradlew assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk ../one-thing-now.apk
 
       - name: Remove signing key
