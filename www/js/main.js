@@ -21,9 +21,10 @@ import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
 
 const VIEWS = { now, tasks, edit, park, day, settings, ask, fit };
-const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
+// Now sits rightmost (closest to the thumb), Tasks next to it.
+const TABS = [['park', 'Park', 'note'], ['day', 'Review', 'moon'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
-const FAB_ON = ['tasks']; // Now has one big button: Done
+const FAB_ON = ['now', 'tasks'];
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
 
 // quick: running as the home-screen widget's add pop-up (only the add bar and the deadline question).
@@ -99,6 +100,8 @@ function render(opts = {}) {
   $('nav').innerHTML = navHtml();
   app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;
   if (opts.keepFocus) { const el = $(opts.keepFocus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  // A redraw can remove the focused Park input without a focusout event; keep the tabs in step.
+  document.body.classList.toggle('typing-park', !!document.activeElement && document.activeElement.id === 'parkin');
 }
 
 async function run(name, el) {
@@ -119,6 +122,9 @@ async function maybeCheckForUpdate() {
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) run(el.dataset.act, el); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-input]'); if (el) run(el.dataset.input, el); });
+// While typing a stray thought, the Park bar sits on the keyboard and the tabs step aside.
+document.addEventListener('focusin', e => { if (e.target.id === 'parkin') document.body.classList.add('typing-park'); });
+document.addEventListener('focusout', e => { if (e.target.id === 'parkin') document.body.classList.remove('typing-park'); });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'parkf') run('park:add', e.target); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
 window.addEventListener('pagehide', () => store.flush());

@@ -9,7 +9,7 @@ const MAX_LEN = 500;
 
 export const view = app => `${topbar('Parking lot', { left: MENU })}
   <p class="lead">Get it out of your head. Deal with it later.</p>
-  <form id="parkf" class="bar"><input id="parkin" value="${esc(app.ui.parkText || '')}" placeholder="Stray thought…" aria-label="Stray thought" autocomplete="off">
+  <form id="parkf" class="bar parkbar"><input id="parkin" value="${esc(app.ui.parkText || '')}" placeholder="Stray thought…" aria-label="Stray thought" autocomplete="off">
     ${micButton(app, 'park')}<button class="go" aria-label="Park it">${icon('send')}</button></form>
   ${status(app.msg)}
   <ul class="list" style="margin-top:8px">${app.data.parking.map(p => `<li class="prow"><span>${esc(p.text)}</span>
