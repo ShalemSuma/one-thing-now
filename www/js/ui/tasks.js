@@ -53,7 +53,12 @@ export function view(app) {
   const searching = app.ui.searching || app.ui.query;
   const counter = { n: 0 };
   const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>`;
-  const empty = `<div class="empty">${icon('check', 56)}<b>${app.ui.query ? 'No matches' : 'All clear'}</b>${app.ui.query ? 'Try another word.' : 'Tap + to add something.'}</div>`;
+  const undated = app.data.tasks.filter(t => !t.done && !t.due).length;
+  const more = !app.ui.query && undated && f.kind === 'smart' && ['today', 'tomorrow', 'week'].includes(f.value)
+    ? `<p><button class="link" data-act="drawer:pick" data-k="smart" data-val="all">See all ${undated} without a deadline</button></p>` : '';
+  const empty = app.ui.query ? `<div class="empty">${icon('check', 56)}<b>No matches</b>Try another word.</div>`
+    : more ? `<div class="empty">${icon('check', 56)}<b>Nothing due</b>Your other tasks have no deadline.${more}</div>`
+    : `<div class="empty">${icon('check', 56)}<b>All clear</b>Tap + to add something.</div>`;
   return `${topbar(filterTitle(f), { left: MENU, right })}
     ${searching ? `<div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Search tasks" value="${esc(app.ui.query || '')}" data-input="tasks:search" aria-label="Search tasks"></div>` : ''}
     ${status(app.msg)}

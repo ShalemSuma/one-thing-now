@@ -7,11 +7,11 @@ import { REPEATS } from './recur.js';
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 // Tried in order. When one is busy, rate-limited or retired, the next one answers instead.
 export const MODEL_CHAIN = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
-// Transcription is just as accurate on Flash-Lite and several times faster when Flash is busy.
-export const TRANSCRIBE_CHAIN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
+// Transcription and splitting one step are just as good on Flash-Lite, and several times faster when Flash is busy.
+export const FAST_CHAIN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
 const TRY_NEXT = new Set([404, 429, 500, 502, 503, 504]);
 const TIMEOUT_MS = { text: 45000, audio: 90000 };
-const LIMITS = { tasks: 10, steps: 12, minMin: 2, maxMin: 60, defMin: 15, title: 120, step: 200, tags: 3, input: 4000, transcript: 4000 };
+const LIMITS = { tasks: 20, steps: 12, minMin: 2, maxMin: 60, defMin: 15, title: 120, step: 200, tags: 3, input: 4000, transcript: 4000 };
 const KINDS = ['work', 'life'];
 
 const obj = properties => ({ type: 'object', required: Object.keys(properties), properties });
@@ -40,19 +40,31 @@ export function planPrompt(lists, today = new Date()) {
   const day = today.toLocaleDateString('en-GB', { weekday: 'long' });
   return `You plan tasks for one person in Sri Lanka who has ADHD. Today is ${day} ${iso(today)}.
 Turn what they said (often spoken, rambling, or several tasks at once) into tasks.
+- One task per separate item. If they name several books, people or courses, or say "3 separate courses", make one task each.
+  Use the real names when you know them (the actual courses in a named specialization). If they name an author rather than a book, pick the author's best-known work.
 - title: short, starts with a verb when natural.
 - due: only when they gave or clearly implied a deadline ("by Friday", "next week" means next Friday). Otherwise "". Never invent one.
 - time: only if they said a time, as HH:MM 24-hour. Otherwise "".
-- kind: "work" for job, study or business tasks; "life" for everything else.
+- kind: if they say a task is personal or for work, follow that. Otherwise "work" for job or business tasks, "life" for everything else.
 - stakes, if it is late: 3 = serious (money, legal, boss, client, exam), 2 = noticeable, 1 = minor.
 - anxious: true if it sounds stressful, dreaded or long avoided.
 - list: one of their lists (${lists.join(', ')}) or a short new one if clearly better.
-- tags: 0-${LIMITS.tags} single lowercase words.
+- tags: 0-${LIMITS.tags} single lowercase words. Include the organisation it is for, if they said one.
 - repeat: "none" unless they said it repeats.
-- steps: for anything over about 20 minutes, 3-8 steps of 5-30 minutes, each starting with one concrete physical verb ("Open the spreadsheet", "Write the first two lines"). If anxious, the first step takes 2-3 minutes. Quick errands get no steps.`;
+- steps: the task is marked done when its last step is done, so the steps must cover the whole thing, start to finish.
+  - Quick errands (under about 20 minutes): no steps.
+  - Medium tasks (up to about 3 hours): 3-8 steps of 5-30 minutes.
+  - Every step is at most 60 minutes and its minutes must be realistic for its scope.
+  - Big projects (a book, a course, a paper, building software): 6-${LIMITS.steps} steps that are work sessions of 30-60 minutes, each with a concrete scope (which chapters, which course week or assignment, which section). Group scope so it fits in ${LIMITS.steps} steps.
+  - Use chapter, week and assignment numbers. Add a chapter or module title only when you are certain of it; a wrong title is worse than none.
+  - To understand a thinker, read their key primary works (named), not only summaries.
+  - Learning goals end with a step that produces something, such as writing the core arguments in your own words.
+  - Every step starts with one concrete physical verb ("Open", "Read", "Write", "Watch"). The first step of any task with steps takes 2-5 minutes, such as opening the book or the course page.`;
 }
 
-const SPLIT_PROMPT = 'You help a person with ADHD start. Split the step they are stuck on into 2-4 smaller steps of 2-15 minutes. Each starts with one concrete physical verb. The first step must be tiny (2-3 minutes).';
+const SPLIT_PROMPT = `You help a person with ADHD start. Split the step they are stuck on into 2-6 smaller steps of 2-20 minutes.
+The smaller steps replace the original, so together they must cover all of it, to the end; their minutes should add up to roughly the original.
+Each starts with one concrete physical verb. The first step must be tiny (2-3 minutes).`;
 const TRANSCRIBE_PROMPT = `Transcribe this voice note word for word. The speaker is in Sri Lanka and is dictating tasks; it may include Sri Lankan names and places.
 Leave out filler words (um, uh, er, like) and repeated words. Keep dates, times and numbers exactly as said. Do not add anything.
 If there is no speech, return an empty text.`;
@@ -136,8 +148,8 @@ export async function call({ apiKey, system, parts, schema, thinking = 'low', ki
 }
 
 /** Brain-dump text in, array of planned task fields out. Throws Error with a readable message. */
-export async function planTasks({ apiKey, lists = [], text, today = new Date(), fetchFn = fetch }) {
-  const raw = await call({ apiKey, system: planPrompt(lists, today), parts: [{ text: String(text).slice(0, LIMITS.input) }], schema: PLAN_SCHEMA, fetchFn });
+export async function planTasks({ apiKey, lists = [], text, today = new Date(), models = MODEL_CHAIN, thinking = 'low', fetchFn = fetch }) {
+  const raw = await call({ apiKey, system: planPrompt(lists, today), parts: [{ text: String(text).slice(0, LIMITS.input) }], schema: PLAN_SCHEMA, models, thinking, fetchFn });
   const tasks = normalizePlan(raw);
   if (!tasks.length) throw new Error('No task found in that. Try saying it differently.');
   return tasks;
@@ -146,7 +158,7 @@ export async function planTasks({ apiKey, lists = [], text, today = new Date(), 
 /** One step that feels too big in, 2-4 smaller steps out. */
 export async function splitStep({ apiKey, task, step, fetchFn = fetch }) {
   const text = `Task: ${task}\nStep that feels too big (${step.est || LIMITS.defMin} min): ${step.text}`;
-  const steps = normalizeSplit(await call({ apiKey, system: SPLIT_PROMPT, parts: [{ text }], schema: SPLIT_SCHEMA, fetchFn }));
+  const steps = normalizeSplit(await call({ apiKey, system: SPLIT_PROMPT, parts: [{ text }], schema: SPLIT_SCHEMA, models: FAST_CHAIN, fetchFn }));
   if (steps.length < 2) throw new Error('Could not split that further.');
   return steps;
 }
@@ -160,7 +172,7 @@ export async function transcribe({ apiKey, audio, mime, draft = '', fetchFn = fe
   const hint = String(draft).trim().slice(0, LIMITS.transcript);
   const ask = hint ? `Transcribe this voice note. A rough live transcript, which may mishear names, was: "${hint}"` : 'Transcribe this voice note.';
   const parts = [{ inlineData: { mimeType: String(mime || 'audio/webm').split(';')[0], data: audio } }, { text: ask }];
-  const raw = await call({ apiKey, system: TRANSCRIBE_PROMPT, parts, schema: TRANSCRIPT_SCHEMA, thinking: 'minimal', kind: 'audio', models: TRANSCRIBE_CHAIN, fetchFn });
+  const raw = await call({ apiKey, system: TRANSCRIBE_PROMPT, parts, schema: TRANSCRIPT_SCHEMA, thinking: 'minimal', kind: 'audio', models: FAST_CHAIN, fetchFn });
   return String((raw && raw.text) || '').trim().slice(0, LIMITS.transcript);
 }
 

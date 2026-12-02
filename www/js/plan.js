@@ -40,3 +40,10 @@ export function rank(data, now) {
     .map(t => ({ t, p: plan(t, data, now) }))
     .sort((a, b) => score(a) - score(b) || a.t.due.localeCompare(b.t.due));
 }
+
+/** With nothing dated waiting: an undated task to work on. Keeps momentum (started first), then stakes, then oldest. */
+export function nextUndated(data) {
+  const started = t => (t.steps || []).some(s => s.done);
+  return data.tasks.filter(t => isOpen(t) && !t.due)
+    .sort((a, b) => started(b) - started(a) || b.stakes - a.stakes || (a.created || 0) - (b.created || 0))[0] || null;
+}

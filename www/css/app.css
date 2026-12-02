@@ -121,7 +121,7 @@ nav button[aria-current=true]{color:var(--act)}
 .focus{padding:6px 22px 0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .state{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:6px 12px;border-radius:99px}
 .state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-.state.go{color:var(--go);background:color-mix(in srgb,var(--go) 12%,transparent)}
+.state.go{color:var(--go);background:color-mix(in srgb,var(--go) 12%,transparent);margin-left:0;width:auto;height:auto;display:inline-flex;border-radius:99px}
 .state.soon{color:var(--soon);background:color-mix(in srgb,var(--soon) 14%,transparent)}
 .state.late{color:var(--late);background:color-mix(in srgb,var(--late) 12%,transparent)}
 .ftask{color:var(--mut);margin:14px 0 4px;font-size:15px}

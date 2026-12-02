@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { iso, parseD } from '../www/js/dates.js';
-import { speedFactor, plan, rank, openSteps, isOpen } from '../www/js/plan.js';
+import { speedFactor, plan, rank, openSteps, isOpen, nextUndated } from '../www/js/plan.js';
 
 const now = parseD('2026-12-01');
 const data = (tasks, log = []) => ({ tasks, log, holidays: '', settings: { workMin: 180, lifeMin: 90 } });
@@ -47,4 +47,16 @@ test('rank puts high stakes ahead of slightly earlier low stakes; skips undated 
 test('task without steps is its own single step', () => {
   assert.equal(openSteps({ id: 'x', title: 'Call bank', steps: [] })[0].text, 'Call bank');
   assert.ok(!isOpen({ id: 'x', title: 'y', done: true, steps: [] }));
+});
+
+test('nextUndated prefers a started task, then higher stakes, then the oldest', () => {
+  const step = done => ({ id: 's' + Math.random(), text: 'x', est: 10, done });
+  const fresh = task({ id: 'fresh', due: '', stakes: 3, created: 1, steps: [step(false)] });
+  const started = task({ id: 'started', due: '', stakes: 1, created: 5, steps: [step(true), step(false)] });
+  const old = task({ id: 'old', due: '', stakes: 1, created: 0, steps: [step(false)] });
+  const dated = task({ id: 'dated', due: '2026-12-10' });
+  assert.equal(nextUndated(data([fresh, old, started, dated])).id, 'started');
+  assert.equal(nextUndated(data([old, fresh])).id, 'fresh');
+  assert.equal(nextUndated(data([task({ id: 'b', due: '', stakes: 1, created: 9 }), old])).id, 'old');
+  assert.equal(nextUndated(data([dated])), null);
 });
