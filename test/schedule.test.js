@@ -88,3 +88,22 @@ test('fmtMin words minutes the way the screens show them', async () => {
   const { fmtMin } = await import('../www/js/ui/fit.js');
   assert.deepEqual([fmtMin(45), fmtMin(60), fmtMin(90), fmtMin(4506), fmtMin(125.4)], ['45 min', '1 h', '1 h 30', '75 h', '2 h 05']);
 });
+
+test('work first: on the same day, work steps come before personal ones; off, the earlier deadline leads', () => {
+  const tasks = [
+    task({ title: 'Personal soon', due: '2026-12-03', steps: steps(30) }),
+    task({ title: 'Work later', kind: 'work', list: 'Work', due: '2026-12-20', steps: steps(30) }),
+  ];
+  assert.deepEqual(upNext(data(tasks, { workFirst: true }), TODAY).map(t => t.title), ['Work later', 'Personal soon']);
+  assert.deepEqual(upNext(data(tasks, { workFirst: false }), TODAY).map(t => t.title), ['Personal soon', 'Work later']);
+});
+
+test('work first never jumps a personal step planned today ahead of work that has no time until tomorrow', () => {
+  const tasks = [
+    task({ title: 'Personal today', due: '2026-12-10', steps: steps(30) }),
+    task({ title: 'Work tomorrow', kind: 'work', due: '2026-12-20', steps: steps(30) }),
+  ];
+  const log = [{ taskId: 'W done', est: 180, date: '2026-12-02' }];
+  const d = data([...tasks, task({ title: 'W done', kind: 'work', done: true })], { workFirst: true }, log);
+  assert.deepEqual(upNext(d, TODAY).map(t => t.title), ['Personal today', 'Work tomorrow']);
+});

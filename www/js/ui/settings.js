@@ -34,6 +34,7 @@ export function view(app) {
     <p class="ghead">Time you have</p>
     <div class="card"><div class="grid2"><div><label for="s-work">Work minutes a day</label><input id="s-work" type="number" inputmode="numeric" value="${s.workMin}"></div>
       <div><label for="s-life">Personal minutes a day</label><input id="s-life" type="number" inputmode="numeric" value="${s.lifeMin}"></div></div>
+      <label class="toggle"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label>
       <p class="small mut" style="margin-top:10px">Shared by all tasks of that kind. The plan fills each day up to this, earliest deadline first, and warns when something won't fit.</p>
       ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From earlier timed steps, you take ${f.f.toFixed(2)}× the estimate.</p>`}</div>
     <p class="ghead">Sri Lanka holidays</p>
@@ -91,6 +92,10 @@ export const actions = {
     app.data = { ...app.data, settings: { ...app.data.settings, widgetAlpha: v } };
     clearTimeout(alphaTimer);
     alphaTimer = setTimeout(() => ctx.commit(app.data), 250); // save once the slider settles
+  },
+  'set:workfirst': (el, app, ctx) => {
+    ctx.say(el.checked ? 'Work comes first.' : 'Earliest deadline comes first.');
+    ctx.commit({ ...app.data, settings: { ...app.data.settings, workFirst: el.checked } });
   },
   'set:wbg': (el, app, ctx) => ctx.commit({ ...app.data, settings: { ...app.data.settings, widgetBg: el.dataset.bg } }),
   'set:save': (el, app, ctx) => { ctx.say('Saved.'); ctx.commit({ ...app.data, holidays: val('s-hol'), settings: readSettings(app) }); window.scrollTo(0, 0); },

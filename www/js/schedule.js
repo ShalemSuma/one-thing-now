@@ -103,9 +103,12 @@ export function schedule(data, now = new Date(), budgets = null) {
     today[kind] = { planned: Math.round(plannedToday), room: Math.round(firstDayRoom) };
   }
   const taskOf = new Map(open.map(t => [t.id, t]));
+  // "Work first" (Settings): among steps planned for the same day, work comes before personal.
+  const workFirst = !data.settings || data.settings.workFirst !== false;
+  const kindRank = t => (workFirst && t.kind === 'life' ? 1 : 0);
   const order = open.map(t => t.id).sort((a, b) => {
     const x = byId[a], y = byId[b], ta = taskOf.get(a), tb = taskOf.get(b);
-    return (x.start || '9999').localeCompare(y.start || '9999') || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
+    return (x.start || '9999').localeCompare(y.start || '9999') || kindRank(ta) - kindRank(tb) || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
   });
   return { order, byId, overload: overload.sort((a, b) => a.by.localeCompare(b.by)), today };
 }

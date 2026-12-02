@@ -41,6 +41,7 @@ export function normalize(raw) {
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
     settings: { workMin: Number(s.workMin) || 180, lifeMin: Number(s.lifeMin) || 90, aiKey: str(s.aiKey, 300).trim(),
+      workFirst: s.workFirst !== false,
       widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight' },
     active: raw.active && raw.active.stepId ? raw.active : null,
   };
