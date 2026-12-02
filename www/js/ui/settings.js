@@ -1,25 +1,22 @@
-// Settings: Claude, reminders, time, holidays, backup, updates.
+// Settings: Gemini, reminders, time, holidays, backup, updates.
 import { speedFactor, FACTOR } from '../plan.js';
 import { permissionState, requestPermission, openExactSetting } from '../notify.js';
 import { exportBackup, parseBackup } from '../backup.js';
-import { MODELS, testKey } from '../claude.js';
+import { testKey } from '../ai.js';
 import { checkForUpdate } from '../updater.js';
 import { BUILD } from '../version.js';
 import { icon } from './icons.js';
-import { esc, val, options, status, topbar, BACK } from './util.js';
+import { esc, val, status, topbar, BACK } from './util.js';
 
 const MIN_CAP = 15, MAX_CAP = 600;
 const clampCap = (v, def) => Math.min(MAX_CAP, Math.max(MIN_CAP, Number(v) || def));
 
-function claudeCard(s) {
+function aiCard(s) {
   return `<div class="card">
-    <p class="small mut">${s.apiKey ? 'Plan and Split call Claude directly with this key.' : 'Plan uses your Claude app and subscription: it opens Claude with your request, you tap Copy on the reply, and the tasks are added when you come back. Free, no key needed.'}</p>
-    <label for="s-key">API key (optional, for one-tap planning)</label>
-    <input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…" value="${esc(s.apiKey)}">
-    <label for="s-model">Model</label>
-    <select id="s-model">${options(Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, m.label])), s.model)}</select>
-    <div class="row" style="margin-top:10px"><button class="btn" data-act="set:test">${icon('key', 18)}Test key</button></div>
-    <p class="small mut" style="margin-top:12px">A key is billed separately from your subscription. To get one: sign in at <b>platform.claude.com</b>, go to API keys, create one, and add $5 of credit. That covers thousands of tasks. Set a monthly limit there too. The key stays on this phone and is never put in backups.</p>
+    <label for="s-key">Gemini API key</label>
+    <input id="s-key" type="password" autocomplete="off" placeholder="Paste your key" value="${esc(s.aiKey)}">
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="set:test">${icon('key', 18)}Test and save</button></div>
+    <p class="small mut" style="margin-top:12px">Powers Plan, smarter splits and voice. Free from <b>aistudio.google.com</b> → Get API key. Stays on this phone, never in backups.</p>
   </div>`;
 }
 
@@ -30,7 +27,7 @@ export function view(app) {
     : p.exact !== 'granted' ? '<span>Notifications on.</span> <button class="btn" data-act="set:exact">Allow exact-time alarms</button>' : 'Notifications and exact alarms are on.';
   return `${topbar('Settings', { left: BACK('tasks') })}
     ${status(app.msg)}
-    <p class="ghead">Claude</p>${claudeCard(s)}
+    <p class="ghead">AI</p>${aiCard(s)}
     <p class="ghead">Reminders</p><div class="card"><div class="row">${notif}</div></div>
     <p class="ghead">Time you have</p>
     <div class="card"><div class="grid2"><div><label for="s-work">Work minutes / day</label><input id="s-work" type="number" inputmode="numeric" value="${s.workMin}"></div>
@@ -52,14 +49,14 @@ export async function refreshPerm(app, ctx) { app.ui.perm = await permissionStat
 
 const readSettings = app => {
   const s = app.data.settings;
-  return { ...s, workMin: clampCap(val('s-work'), s.workMin), lifeMin: clampCap(val('s-life'), s.lifeMin), apiKey: val('s-key').trim(), model: val('s-model') || s.model };
+  return { ...s, workMin: clampCap(val('s-work'), s.workMin), lifeMin: clampCap(val('s-life'), s.lifeMin), aiKey: val('s-key').trim() };
 };
 
 export const actions = {
   'set:save': (el, app, ctx) => { ctx.say('Saved.'); ctx.commit({ ...app.data, holidays: val('s-hol'), settings: readSettings(app) }); window.scrollTo(0, 0); },
   'set:test': async (el, app, ctx) => {
     const settings = readSettings(app);
-    try { ctx.say(await testKey(settings.apiKey)); ctx.commit({ ...app.data, settings }); } catch (e) { ctx.say(e.message, true); }
+    try { ctx.say(await testKey(settings.aiKey)); ctx.commit({ ...app.data, settings }); } catch (e) { ctx.say(e.message, true); }
     window.scrollTo(0, 0);
   },
   'set:perm': async (el, app, ctx) => { await requestPermission(); await refreshPerm(app, ctx); ctx.reconcile(); },
@@ -70,7 +67,7 @@ export const actions = {
     try { app.ui.pendingImport = parseBackup(await file.text()); ctx.render(); } catch (e) { ctx.say(e.message, true); }
     el.value = '';
   },
-  'set:importyes': (el, app, ctx) => { const d = app.ui.pendingImport; app.ui.pendingImport = null; ctx.say(`Restored ${d.tasks.length} tasks.`); ctx.commit({ ...d, settings: { ...d.settings, apiKey: app.data.settings.apiKey } }); },
+  'set:importyes': (el, app, ctx) => { const d = app.ui.pendingImport; app.ui.pendingImport = null; ctx.say(`Restored ${d.tasks.length} tasks.`); ctx.commit({ ...d, settings: { ...d.settings, aiKey: app.data.settings.aiKey } }); },
   'set:importno': (el, app, ctx) => { app.ui.pendingImport = null; ctx.render(); },
   'set:update': async (el, app, ctx) => {
     app.ui.checking = true; ctx.render();

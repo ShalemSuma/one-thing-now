@@ -1,7 +1,7 @@
 // The screen that matters: one task, one step, a focus ring. Readable in five seconds.
 import { rank, speedFactor, openSteps } from '../plan.js';
 import { completeStep, replaceStep, uid } from '../tasks.js';
-import { splitStep } from '../claude.js';
+import { splitStep } from '../ai.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, status, topbar, MENU } from './util.js';
@@ -85,11 +85,11 @@ export const actions = {
   },
   'now:split': async (el, app, ctx) => {
     const c = current(app.data); if (!c) return;
-    const { apiKey, model } = app.data.settings;
-    if (!apiKey) { ctx.say('Smaller now. Add a Claude key in Settings for smarter splits.'); return ctx.commit(replaceStep(app.data, c.t.id, c.s.id, splitLocal(c.s))); }
+    const apiKey = app.data.settings.aiKey;
+    if (!apiKey) { ctx.say('Smaller now. Add your Gemini key in Settings for smarter splits.'); return ctx.commit(replaceStep(app.data, c.t.id, c.s.id, splitLocal(c.s))); }
     app.ui.splitting = true; ctx.render();
     try {
-      const parts = await splitStep({ apiKey, model, task: c.t.title, step: c.s });
+      const parts = await splitStep({ apiKey, task: c.t.title, step: c.s });
       ctx.say(`Split into ${parts.length} smaller steps.`);
       ctx.commit(replaceStep(app.data, c.t.id, c.s.id, parts.map(x => ({ id: uid(), text: x.text, est: x.est, done: false, actual: null }))));
     } catch (e) {

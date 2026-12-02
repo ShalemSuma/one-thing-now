@@ -90,7 +90,7 @@ export function postponeTask(data, id, now = startOfDay(new Date())) {
   return { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, due } : t)) };
 }
 
-/** A task planned by Claude (API or round trip) into a real task. Sheet overrides (date, stakes) win. */
+/** A task planned by Gemini into a real task. Sheet overrides (date, stakes) win. */
 export function taskFromPlan(p, overrides = {}) {
   const due = overrides.date || p.due;
   const list = p.list || (p.kind === 'life' ? 'Personal' : 'Work');

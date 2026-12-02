@@ -5,7 +5,7 @@ import { normalize } from './store.js';
 
 export async function exportBackup(data) {
   const name = `one-thing-now-${iso(new Date())}.json`;
-  const json = JSON.stringify({ ...data, settings: { ...data.settings, apiKey: '' } }, null, 1);
+  const json = JSON.stringify({ ...data, settings: { ...data.settings, aiKey: '' } }, null, 1);
   const fs = plugin('Filesystem'), share = plugin('Share');
   if (fs && share) {
     const { uri } = await fs.writeFile({ path: name, data: json, directory: 'CACHE', encoding: 'utf8' });

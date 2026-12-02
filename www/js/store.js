@@ -4,13 +4,12 @@ import { DEFAULT_HOLIDAYS } from './holidays.js';
 import { isIsoDate } from './dates.js';
 
 const KEY = 'onething.data.v1';
-const MODEL_KEYS = ['haiku', 'sonnet', 'opus'];
 export const SCHEMA_VERSION = 1;
 export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
 
 export const blank = () => ({
   version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], parking: [], log: [], days: {},
-  holidays: DEFAULT_HOLIDAYS, settings: { workMin: 180, lifeMin: 90, apiKey: '', model: 'haiku' }, active: null,
+  holidays: DEFAULT_HOLIDAYS, settings: { workMin: 180, lifeMin: 90, aiKey: '' }, active: null,
 });
 
 const arr = v => (Array.isArray(v) ? v : []);
@@ -41,7 +40,7 @@ export function normalize(raw) {
     log: arr(raw.log).filter(l => l && l.text).slice(-2000),
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
-    settings: { workMin: Number(s.workMin) || 180, lifeMin: Number(s.lifeMin) || 90, apiKey: str(s.apiKey, 300), model: MODEL_KEYS.includes(s.model) ? s.model : 'haiku' },
+    settings: { workMin: Number(s.workMin) || 180, lifeMin: Number(s.lifeMin) || 90, aiKey: str(s.aiKey, 300).trim() },
     active: raw.active && raw.active.stepId ? raw.active : null,
   };
 }

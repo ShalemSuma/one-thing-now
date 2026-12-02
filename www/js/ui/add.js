@@ -1,15 +1,14 @@
 // Quick-add bottom sheet (TickTick style): type or speak, see what was understood, send.
-// The sparkle button sends the text to Claude, which plans tasks, deadlines and small steps.
+// Plan sends the text to Gemini, which plans tasks, deadlines and small steps.
 import { quickParse } from '../quickadd.js';
-import { planTasks, parsePlanText } from '../claude.js';
-import * as rt from './roundtrip.js';
-import { listen } from '../voice.js';
-import { newTask, upsertTask } from '../tasks.js';
+import { planTasks } from '../ai.js';
+import { newTask, upsertTask, taskFromPlan } from '../tasks.js';
 import { iso, addDays, parseD, fmtDay, fmtTime, startOfDay } from '../dates.js';
 import { REPEATS } from '../recur.js';
 import { icon } from './icons.js';
 import { esc, $, status } from './util.js';
-import { closeSheet } from './motion.js';
+import { closeSheet, haptic } from './motion.js';
+import { micButton, toggle as toggleMic, stopAll as stopMic } from './mic.js';
 
 const STAKE_CYCLE = { 0: 3, 3: 2, 2: 1, 1: 0 };
 const STAKE_NAME = { 3: 'High stakes', 2: 'Medium stakes', 1: 'Low stakes' };
@@ -58,8 +57,8 @@ export function sheet(app) {
       <button class="ib" data-act="sheet:stakes" aria-label="Stakes" style="${st ? `color:var(--p${st})` : ''}">${icon('flag')}</button>
       <button class="ib" data-act="sheet:insert" data-t="#" aria-label="Tag">${icon('hash')}</button>
       <button class="ib" data-act="sheet:insert" data-t="~" aria-label="List">${icon('folder')}</button>
-      <button class="ib" data-act="sheet:voice" aria-label="Speak">${icon('mic')}</button>
-      <button class="claude" data-act="sheet:claude"${s.busy ? ' disabled' : ''}>${icon('sparkles', 18)}${s.busy ? 'Planning…' : 'Plan'}</button>
+      ${micButton(app, 'sheet')}
+      <button class="plan" data-act="sheet:plan"${s.busy ? ' disabled' : ''}>${icon('sparkles', 18)}${s.busy ? 'Planning…' : 'Plan'}</button>
       <button class="go" data-act="sheet:add" aria-label="Add"${s.busy ? ' disabled' : ''}>${icon('send')}</button>
     </div>
     ${status(app.msg)}
@@ -70,10 +69,25 @@ const readText = app => { const el = $('qa'); return el ? el.value : app.ui.shee
 const remindFor = (due, time) => (time ? 'at' : due ? 'morning' : 'none');
 const kindFor = list => (/^(personal|home|life)$/i.test(list) ? 'life' : 'work');
 
+/** Add planned tasks: one task opens for checking, several are added at once with Undo. */
+function applyPlan(app, ctx, planned, overrides = {}) {
+  const tasks = planned.map(p => taskFromPlan(p, overrides));
+  haptic('medium');
+  if (tasks.length === 1) {
+    app.ui.draft = tasks[0];
+    ctx.say(tasks[0].due ? 'Planned. Check it, then Add.' : 'No deadline heard. Add one if it has one, then Add.');
+    return ctx.go('edit', { keepDraft: true, keepMsg: true });
+  }
+  app.ui.filter = { kind: 'smart', value: 'all' };
+  ctx.go('tasks');
+  ctx.undoable(tasks.reduce(upsertTask, app.data), `Added ${tasks.length} tasks. Tap one to check it.`);
+}
+
 export const actions = {
   'sheet:open': (el, app, ctx) => { openSheet(app); app.msg = null; ctx.render(); setTimeout(() => $('qa') && $('qa').focus(), 50); },
   'sheet:close': async (el, app, ctx) => {
     if (!app.ui.sheet || app.ui.sheet.busy) return;
+    stopMic(app);
     await closeSheet(); app.ui.sheet = null; app.msg = null; ctx.render();
   },
   'sheet:type': (el, app) => { app.ui.sheet = { ...app.ui.sheet, text: el.value }; $('parsed').innerHTML = chipsHtml(app.ui.sheet); },
@@ -86,23 +100,18 @@ export const actions = {
     ta.value = `${t}${t ? ' ' : ''}${el.dataset.t}`; app.ui.sheet = { ...app.ui.sheet, text: ta.value };
     ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   },
-  'sheet:voice': async (el, app, ctx) => {
-    const before = readText(app).trim();
-    app.ui.listening = true;
-    try {
-      const heard = (await listen()).trim();
-      if (!heard) return ctx.say('Didn\'t catch anything. Tap the mic and try again.');
-      app.ui.sheet = { ...(app.ui.sheet || blankSheet()), text: before ? `${before} ${heard}` : heard };
-      ctx.render();
-      ctx.say('Got it. Tap the arrow to add it, or Plan to let Claude break it into steps.');
-    } catch (e) { ctx.say(e.message, true); }
-    finally { app.ui.listening = false; }
-  },
+  'sheet:voice': (el, app, ctx) => toggleMic(app, ctx, 'sheet', heard => {
+    // Write into the box itself too: render() reads the box back into state before redrawing.
+    const s = app.ui.sheet || blankSheet(), box = $('qa'), before = (box ? box.value : s.text).trim();
+    const text = before ? `${before} ${heard}` : heard;
+    if (box) box.value = text;
+    app.ui.sheet = { ...s, text };
+    ctx.render();
+    ctx.say('Got it. Tap Plan to break it into steps, or the arrow to add it.');
+  }),
   'sheet:add': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
     if (!s.text) return ctx.say('Type or say the task first.', true);
-    const pasted = parsePlanText(s.text);
-    if (pasted) { await closeSheet(); app.ui.sheet = null; return rt.applyPlan(app, ctx, pasted, s); }
     const q = understood(s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const list = q.list || 'Inbox';
@@ -111,16 +120,18 @@ export const actions = {
     app.ui.sheet = null; app.msg = null;
     ctx.undoable(upsertTask(app.data, t), t.due ? `Added "${t.title}".` : `"${t.title}" is in Inbox. Add a deadline to see it on Now.`);
   },
-  'sheet:claude': async (el, app, ctx) => {
+  'sheet:plan': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
-    const { apiKey, model } = app.data.settings;
+    const apiKey = app.data.settings.aiKey;
     if (!s.text) return ctx.say('Say or type what you need to do, even messily.', true);
-    if (!apiKey) return rt.start(app, ctx, s);
+    if (!apiKey) return ctx.say('Plan needs your free Gemini key. Add it in Settings (menu, then Settings).', true);
+    stopMic(app);
     app.ui.sheet = { ...s, busy: true }; app.msg = null; ctx.render();
     try {
-      const planned = await planTasks({ apiKey, model, lists: app.data.lists, text: s.text });
+      const planned = await planTasks({ apiKey, lists: app.data.lists, text: s.text });
+      await closeSheet();
       app.ui.sheet = null;
-      rt.applyPlan(app, ctx, planned, s);
+      applyPlan(app, ctx, planned, s);
     } catch (e) {
       app.ui.sheet = { ...s, busy: false }; ctx.render(); ctx.say(e.message, true);
     }
