@@ -7,11 +7,10 @@ import { esc, val, $, status, topbar, MENU } from './util.js';
 
 const MAX_LEN = 500;
 
+// Nothing above the list: the bar at the bottom is the whole interface. Only problems are shown, just above it.
 export const view = app => `${topbar('Parking lot', { left: MENU })}
-  <p class="lead">Get it out of your head. Deal with it later.</p>
-  <form id="parkf" class="bar parkbar"><input id="parkin" value="${esc(app.ui.parkText || '')}" placeholder="Stray thought…" aria-label="Stray thought" autocomplete="off">
-    ${micButton(app, 'park')}<button class="go" aria-label="Park it">${icon('send')}</button></form>
-  ${status(app.msg)}
+  <div class="parkbar">${status(app.msg)}<form id="parkf" class="bar"><input id="parkin" value="${esc(app.ui.parkText || '')}" placeholder="Stray thought…" aria-label="Stray thought" autocomplete="off">
+    ${micButton(app, 'park')}<button class="go" aria-label="Park it">${icon('send')}</button></form></div>
   <ul class="list" style="margin-top:8px">${app.data.parking.map(p => `<li class="prow"><span>${esc(p.text)}</span>
     <button class="ib" data-act="park:totask" data-id="${p.id}" aria-label="Make it a task">${icon('plus')}</button>
     <button class="ib" data-act="park:clear" data-id="${p.id}" aria-label="Clear">${icon('close')}</button></li>`).join('')}</ul>
@@ -22,7 +21,6 @@ export const actions = {
     const text = val('parkin').trim().slice(0, MAX_LEN);
     if (!text) return;
     app.ui.parkText = ''; $('parkin').value = '';
-    ctx.say('Parked. Back to your one thing.');
     ctx.commit({ ...app.data, parking: [{ id: uid(), text, at: Date.now() }, ...app.data.parking] });
   },
   'park:voice': (el, app, ctx) => toggleMic(app, ctx, 'park', heard => {
@@ -30,7 +28,6 @@ export const actions = {
     app.ui.parkText = cur ? `${cur} ${heard}` : heard;
     if (box) box.value = app.ui.parkText; // render() reads the box back before redrawing
     ctx.render();
-    ctx.say('Got it. Tap the arrow to park it.');
   }),
   'park:clear': (el, app, ctx) => ctx.commit({ ...app.data, parking: app.data.parking.filter(p => p.id !== el.dataset.id) }),
   'park:totask': (el, app, ctx) => {
