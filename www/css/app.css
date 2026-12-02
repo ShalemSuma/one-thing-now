@@ -460,3 +460,19 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .hweek li{display:grid;grid-template-columns:1fr auto 58px;align-items:center;gap:10px;font-size:14px}
 .hweek li>span:last-child{text-align:right}
 .heditor .btn.pri{background:var(--act);color:var(--onact)}
+
+/* Lists (items to get or check off) */
+.addrow{display:flex;gap:8px;align-items:center;margin:4px 0 8px}
+.addrow input{flex:1;min-width:0}
+.addrow .btn{flex:none}
+.lcards{display:flex;flex-direction:column}
+.lcard{width:100%;display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 16px}
+.ilist{list-style:none;margin:0;padding:0 8px 0 4px}
+.irow{display:flex;align-items:center;gap:4px;min-height:48px}
+.irow .itext{flex:1;min-width:0;overflow-wrap:anywhere}
+.irow.done .itext{color:var(--mut);text-decoration:line-through}
+.irow .cb.on::before{background:var(--done);border-color:var(--done)}
+.ib.sm{width:36px;height:36px;color:var(--mut)}
+.nowlist{align-self:stretch;width:100%;box-sizing:border-box;margin:6px 0 4px;padding:8px 8px 6px 10px;border-radius:14px;background:color-mix(in srgb,var(--kind,var(--act)) 6%,var(--surface));text-align:left}
+.nowlist>p{display:flex;align-items:center;gap:6px;margin:2px 6px 0}
+.nowlist .ilist{padding:0}

@@ -4,13 +4,14 @@ import { DEFAULT_HOLIDAYS } from './holidays.js';
 import { isIsoDate } from './dates.js';
 import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
 import { cleanHabits } from './habits.js';
+import { cleanChecklists } from './checklists.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 1;
 export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
 
 export const blank = () => ({
-  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], log: [], days: {},
+  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {},
   holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
@@ -26,7 +27,7 @@ function cleanTask(t) {
     tags: arr(t.tags).map(x => str(x, 40)).filter(Boolean), due: isIsoDate(t.due) ? t.due : '',
     time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
     repeat: str(t.repeat, 10) || 'none', kind: t.kind === 'life' ? 'life' : 'work', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
-    anxious: !!t.anxious, noDeadline: !!t.noDeadline && !isIsoDate(t.due), notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, dropped: !!t.dropped, nudged: !!t.nudged, created: t.created || Date.now(),
+    anxious: !!t.anxious, noDeadline: !!t.noDeadline && !isIsoDate(t.due), notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, dropped: !!t.dropped, nudged: !!t.nudged, checklist: str(t.checklist, 40), created: t.created || Date.now(),
     est: cleanEst(t.est, 240),
     steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: cleanEst(s.est, 240), done: !!s.done, actual: s.actual || null })),
   };
@@ -43,8 +44,10 @@ export function normalize(raw) {
   const tasks = [...kept, ...parkedToInbox(raw.parking).filter(t => !ids.has(t.id))];
   const lists = [...new Set([...DEFAULT_LISTS, ...arr(raw.lists).map(x => str(x, 60)).filter(Boolean), ...tasks.map(t => t.list)])];
   const s = raw.settings || {};
+  const checklists = cleanChecklists(raw.checklists), listIds = new Set(checklists.map(l => l.id));
   return {
-    ...b, tasks, lists,
+    ...b, lists, checklists,
+    tasks: tasks.map(t => (t.checklist && !listIds.has(t.checklist) ? { ...t, checklist: '' } : t)),
     habits: cleanHabits(raw.habits),
     habitLog: arr(raw.habitLog).filter(l => l && l.habitId && typeof l.date === 'string').slice(-5000),
     log: arr(raw.log).filter(l => l && l.text).slice(-2000),

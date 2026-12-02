@@ -2,6 +2,7 @@
 import { filterTasks, groupLabel, completeTask, reopenTask, postponeTask } from '../tasks.js';
 import { completeRow, collapse, swipeBg } from './motion.js';
 import { parseD, fmtTime, iso, addDays, startOfDay } from '../dates.js';
+import { tally } from '../checklists.js';
 import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
 import { esc, val, status, topbar, MENU } from './util.js';
@@ -22,11 +23,20 @@ export function whenLabel(t, now = startOfDay(new Date())) {
   return { text: short, cls: d < now ? 'over' : '' };
 }
 
-export function row(t, { showList = true, enter = null } = {}) {
+/** A small mark on tasks with a list of items attached: ticked of total. */
+function listMark(t, lists) {
+  const l = t.checklist && lists.find(x => x.id === t.checklist);
+  if (!l) return '';
+  const { done, total } = tally(l);
+  return `<span>${icon('list', 13)}${total ? `${done}/${total}` : ''}</span>`;
+}
+
+export function row(t, { showList = true, enter = null, lists = [] } = {}) {
   const w = whenLabel(t);
   const doneSteps = t.steps.filter(s => s.done).length;
   const meta = [
     t.steps.length ? `<span>${icon('check', 13)}${doneSteps}/${t.steps.length}</span>` : '',
+    listMark(t, lists),
     t.repeat !== 'none' ? `<span>${icon('repeat', 13)}</span>` : '',
     t.remind !== 'none' && t.due ? `<span>${icon('bell', 13)}</span>` : '',
     t.stakes === 3 && !t.done ? `<span class="hi" aria-label="High stakes">${icon('flag', 13)}</span>` : '',
@@ -48,7 +58,7 @@ function section(app, name, items, extraCls = '', counter = { n: 0 }) {
   const seen = app.ui.seen;
   const enterOf = t => (seen && seen.has(t.id) ? null : counter.n++);
   return `<button class="sec ${extraCls}${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(name)}" aria-expanded="${!shut}">${icon('chevron', 16)}${esc(name)}<span class="n">${items.length}</span></button>
-    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { showList: (app.ui.filter || DEFAULT_FILTER).kind !== 'list', enter: enterOf(t) })).join('')}</ul>`}`;
+    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { showList: (app.ui.filter || DEFAULT_FILTER).kind !== 'list', enter: enterOf(t), lists: app.data.checklists || [] })).join('')}</ul>`}`;
 }
 
 export function view(app) {

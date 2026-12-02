@@ -7,6 +7,7 @@ import { completeStep, replaceStep, uid } from '../tasks.js';
 import { splitStep } from '../ai.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
+import { nowItems } from './lists.js';
 import { esc, status, topbar, MENU } from './util.js';
 import { wait, haptic } from './motion.js';
 import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
@@ -92,6 +93,7 @@ export function view(app) {
   if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
   const est = Math.round(minsOf(s) * f.f);
+  const items = nowItems(data, t); // a list to get through: shown instead of the ring, so Done stays in reach
   const fresh = app.ui.lastStep !== s.id;
   app.ui.lastStep = s.id;
   return `${head}<section class="focus ${kindCls(t)}${fresh ? ' fresh' : ''}">
@@ -100,7 +102,7 @@ export function view(app) {
     <p class="ftask">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
     ${dots(t)}
-    ${ring(est, progressOf(t))}
+    ${items ? `${items}<p class="mut small">About ${est} min</p>` : ring(est, progressOf(t))}
     <div class="fbtns"><button class="btn pri big" data-act="now:done">${icon('check', 20)}Done</button></div>
     <div class="factions"><button class="link" data-act="now:split"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 16)}${app.ui.splitting ? 'Splitting…' : 'Too big? Split it'}</button></div>
     <p class="cheer" id="cheer" aria-live="polite"></p>

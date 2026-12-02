@@ -60,3 +60,12 @@ test('a 0-minute estimate survives normalising, for tasks and steps', () => {
   assert.equal(d.tasks[0].steps[0].est, 0);
   assert.equal(d.tasks[1].est, 15);
 });
+
+test('item lists are kept, and a task link to a missing list is dropped', () => {
+  const d = normalize({ checklists: [{ id: 'g', name: 'Groceries', items: [{ id: 'i', text: 'milk' }] }],
+    tasks: [{ id: 'a', title: 'Shop', checklist: 'g' }, { id: 'b', title: 'Pack', checklist: 'gone' }] });
+  assert.equal(d.checklists[0].items[0].text, 'milk');
+  assert.equal(d.tasks[0].checklist, 'g');
+  assert.equal(d.tasks[1].checklist, '');
+  assert.deepEqual(normalize({}).checklists, []);
+});

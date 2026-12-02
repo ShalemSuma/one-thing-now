@@ -31,10 +31,10 @@ export function drawer(app) {
   <aside class="drawer" aria-label="Lists">
     <h2>Tasks</h2>
     ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
-    <h4>Lists</h4>${lists.map(l => item(app, { kind: 'list', value: l }, l, 'folder')).join('')}
+    <h4>Task lists</h4>${lists.map(l => item(app, { kind: 'list', value: l }, l, 'folder')).join('')}
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
       ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}
-    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
+    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
   </aside>`;
 }
 
@@ -46,5 +46,6 @@ export const actions = {
     try { localStorage.setItem(TAGS_OPEN, tagsOpen() ? '0' : '1'); } catch (e) { console.error('could not remember tags state', e); }
     ctx.render();
   },
+  'drawer:review': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('day'); },
   'drawer:settings': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('settings'); },
 };

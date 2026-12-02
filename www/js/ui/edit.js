@@ -2,6 +2,7 @@
 import { upsertTask, deleteTask, withTinyStart, uid, completeTask } from '../tasks.js';
 import { REPEATS } from '../recur.js';
 import { minsOf } from '../plan.js';
+import { addList } from '../checklists.js';
 import { REMINDERS } from '../notify.js';
 import { icon } from './icons.js';
 import { esc, val, $, options, status } from './util.js';
@@ -14,6 +15,10 @@ const TASK_EST = { min: 0, max: 240, choices: [0, 5, 10, 15, 30, 60] };
 /** A typed minutes value, clamped; 0 is kept (a quick task), blank or junk falls back. */
 const minsIn = (raw, lim, fallback) => { const n = raw === '' ? NaN : Math.round(Number(raw)); return Number.isFinite(n) ? Math.min(lim.max, Math.max(lim.min, n)) : fallback; };
 const chipLabel = m => (m === 0 ? 'Quick · 0' : m < 60 ? m + ' min' : m / 60 + ' h');
+
+const NEW_LIST = '__new';
+/** None, the lists there are, or a new one named after the task. */
+const listChoices = (data, d) => ({ '': 'None', ...Object.fromEntries((data.checklists || []).map(l => [l.id, l.name])), [NEW_LIST]: '+ New list for this task' });
 
 function prop(ic, label, control, forId = '') {
   return `<div class="prop">${icon(ic, 20)}<${forId ? `label for="${forId}"` : 'span'} class="lbl">${label}</${forId ? 'label' : 'span'}>${control}</div>`;
@@ -56,12 +61,13 @@ export function view(app) {
     <ul class="steps">${d.steps.map(stepRow).join('')}</ul>
     <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>
     <div class="group">
+      ${prop('list', 'Items list', `<select id="e-clist">${options(listChoices(app.data, d), d.checklist || '')}</select>`, 'e-clist')}
       ${prop('flag', 'If it is late', `<div class="seg" role="group" aria-label="Stakes">${STAKES.map(([n, l]) => `<button class="s${n}" aria-pressed="${d.stakes === n}" data-act="edit:stakes" data-n="${n}">${l}</button>`).join('')}</div>`)}
       ${prop('bell', 'Reminder', `<select id="e-remind">${options(REMINDERS, d.remind)}</select>`, 'e-remind')}
       ${prop('repeat', 'Repeat', `<select id="e-repeat">${options(REPEATS, d.repeat)}</select>`, 'e-repeat')}
       ${prop('briefcase', 'Count', `<select id="e-kind">${options(KINDS, d.kind)}</select>`, 'e-kind')}
       ${prop('hash', 'Tags', `<input id="e-tags" value="${esc(d.tags.join(', '))}" placeholder="none">`, 'e-tags')}
-      ${prop('folder', 'New list', '<input id="e-newlist" placeholder="optional">', 'e-newlist')}
+      ${prop('folder', 'New task list', '<input id="e-newlist" placeholder="optional">', 'e-newlist')}
       ${prop('heart', 'Makes me anxious', `<input type="checkbox" id="e-anx"${d.anxious ? ' checked' : ''}>`, 'e-anx')}
     </div>
     <div class="savebar"><button class="btn pri big wide" data-act="edit:save">${isNew ? 'Add task' : 'Save'}</button></div>`;
@@ -73,6 +79,7 @@ function read(d) {
   const est = $('e-est') ? minsIn(val('e-est'), TASK_EST, minsOf(d)) : d.est;
   return { ...d, est, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
     list: val('e-newlist').trim().slice(0, 60) || val('e-list'), kind: val('e-kind'),
+    checklist: $('e-clist') ? val('e-clist') : d.checklist || '',
     tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
 }
 
@@ -99,10 +106,11 @@ export const actions = {
     if (!d.title) return ctx.say('Give the task a name.', true);
     if (d.remind !== 'none' && !d.due) return ctx.say('A reminder needs a deadline. Set a date or turn the reminder off.', true);
     if (d.repeat !== 'none' && !d.due) return ctx.say('A repeating task needs a first date.', true);
-    const t = withTinyStart({ ...d, steps: d.steps.filter(s => s.text) });
+    const made = d.checklist === NEW_LIST ? addList(app.data, d.title) : { data: app.data, id: d.checklist };
+    const t = withTinyStart({ ...d, checklist: made.id || '', steps: d.steps.filter(s => s.text) });
     const isNew = !app.data.tasks.some(x => x.id === t.id);
-    ctx.say('Saved.');
-    ctx.commit(upsertTask(app.data, t));
+    ctx.say(d.checklist === NEW_LIST && made.id ? 'Saved, with a new list. Add its items in Lists.' : 'Saved.');
+    ctx.commit(upsertTask(made.data, t));
     if (isNew && !t.due && startAsk(app, ctx, [t.id], { keepMsg: true })) return;
     ctx.go(t.due ? 'now' : 'tasks', { keepMsg: true });
   },

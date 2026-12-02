@@ -1,0 +1,52 @@
+// Lists of items (shopping, packing): stand-alone, or attached to a task. Pure and immutable.
+import { uid } from './tasks.js';
+
+export const MAX_ITEMS = 200, MAX_LISTS = 100;
+const NAME_MAX = 60, ITEM_MAX = 120;
+
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+const cleanItem = i => (i && typeof i === 'object' && str(i.text, ITEM_MAX) ? { id: str(i.id, 40) || uid(), text: str(i.text, ITEM_MAX), done: !!i.done } : null);
+
+/** Validate untrusted lists (storage, a backup). */
+export const cleanChecklists = raw => (Array.isArray(raw) ? raw : [])
+  .filter(l => l && typeof l === 'object' && l.id).slice(0, MAX_LISTS)
+  .map(l => ({ id: str(l.id, 40), name: str(l.name, NAME_MAX) || 'Untitled list', items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS) }));
+
+/** "milk, eggs\nbread" → ['milk', 'eggs', 'bread']. */
+export const splitItems = text => String(text ?? '').split(/[,\n]/).map(x => x.trim().slice(0, ITEM_MAX)).filter(Boolean);
+
+export const listOf = (data, id) => (data.checklists || []).find(l => l.id === id) || null;
+export const tally = l => ({ done: l ? l.items.filter(i => i.done).length : 0, total: l ? l.items.length : 0 });
+
+const mapList = (data, id, fn) => ({ ...data, checklists: (data.checklists || []).map(l => (l.id === id ? fn(l) : l)) });
+
+export function addList(data, name) {
+  const n = str(name, NAME_MAX);
+  if (!n || (data.checklists || []).length >= MAX_LISTS) return { data, id: null };
+  const id = uid();
+  return { data: { ...data, checklists: [...(data.checklists || []), { id, name: n, items: [] }] }, id };
+}
+
+export const addItems = (data, id, text) => mapList(data, id, l => ({
+  ...l, items: [...l.items, ...splitItems(text).map(t => ({ id: uid(), text: t, done: false }))].slice(0, MAX_ITEMS),
+}));
+export const toggleItem = (data, id, itemId) => mapList(data, id, l => ({ ...l, items: l.items.map(i => (i.id === itemId ? { ...i, done: !i.done } : i)) }));
+export const removeItem = (data, id, itemId) => mapList(data, id, l => ({ ...l, items: l.items.filter(i => i.id !== itemId) }));
+export const clearTicked = (data, id) => mapList(data, id, l => ({ ...l, items: l.items.filter(i => !i.done) }));
+export const untickAll = (data, id) => mapList(data, id, l => ({ ...l, items: l.items.map(i => ({ ...i, done: false })) }));
+export const renameList = (data, id, name) => (str(name, NAME_MAX) ? mapList(data, id, l => ({ ...l, name: str(name, NAME_MAX) })) : data);
+
+/** Delete a list; tasks that had it attached simply lose the link. */
+export const deleteList = (data, id) => ({
+  ...data,
+  checklists: (data.checklists || []).filter(l => l.id !== id),
+  tasks: data.tasks.map(t => (t.checklist === id ? { ...t, checklist: '' } : t)),
+});
+
+/** Attach a list to a task (or detach with ''). An unknown id detaches. */
+export const attachList = (data, taskId, id) => {
+  const ok = id && listOf(data, id) ? id : '';
+  return { ...data, tasks: data.tasks.map(t => (t.id === taskId ? { ...t, checklist: ok } : t)) };
+};
+
+export const tasksWith = (data, id) => data.tasks.filter(t => t.checklist === id && !t.done);

@@ -12,6 +12,7 @@ import * as add from './ui/add.js';
 import * as edit from './ui/edit.js';
 import * as habits from './ui/habits.js';
 import * as day from './ui/day.js';
+import * as lists from './ui/lists.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
@@ -22,9 +23,9 @@ import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
 import { logHabit, dueNow } from './habits.js';
 
-const VIEWS = { now, tasks, edit, habits, day, settings, ask, fit };
+const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
-const TABS = [['habits', 'Habits', 'leaf'], ['day', 'Review', 'moon'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
+const TABS = [['habits', 'Habits', 'leaf'], ['lists', 'Lists', 'list'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
 const FAB_ON = ['now', 'tasks'];
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
@@ -60,7 +61,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
+  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }
@@ -121,7 +122,8 @@ async function maybeCheckForUpdate() {
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) run(el.dataset.act, el); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-input]'); if (el) run(el.dataset.input, el); });
-document.addEventListener('submit', e => e.preventDefault());
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.closest('[data-submit]'); if (f) run(f.dataset.submit, f); });
+document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el) run(el.dataset.change, el); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
 window.addEventListener('pagehide', () => store.flush());
 
@@ -130,6 +132,7 @@ async function onBack(App) {
   if (app.ui.sheet) { stopMic(app); await closeSheet(); app.ui.sheet = null; return render(); }
   if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
   if (app.view === 'now') return App.minimizeApp();
+  if (app.view === 'lists' && app.ui.listOpen) { app.ui.listOpen = null; return render(); }
   ctx.go(app.view === 'edit' || app.view === 'settings' ? (app.ui.prevView === 'edit' ? 'tasks' : app.ui.prevView || 'tasks') : 'now');
 }
 
