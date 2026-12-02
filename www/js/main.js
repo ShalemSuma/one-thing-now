@@ -58,13 +58,17 @@ const ctx = {
 
 const ACTIONS = {
   ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions,
-  go: el => ctx.go(el.dataset.v),
+  go: el => {
+    // The Tasks tab always opens All (lists and tags stay in the menu).
+    if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }
+    ctx.go(el.dataset.v);
+  },
   'quick:close': () => closeQuick(),
 };
 
 function navHtml() {
   const cur = NAV_OF[app.view] || app.view, parked = app.data.parking.length;
-  return TABS.map(([v, label, ic]) => `<button data-act="go" data-v="${v}" aria-current="${cur === v}">${icon(ic, 24)}${label}${v === 'park' && parked ? `<span class="badge">${parked}</span>` : ''}</button>`).join('');
+  return TABS.map(([v, label, ic]) => `<button data-act="go" data-v="${v}" data-tab="1" aria-current="${cur === v}">${icon(ic, 24)}${label}${v === 'park' && parked ? `<span class="badge">${parked}</span>` : ''}</button>`).join('');
 }
 
 let quickClosing = false;

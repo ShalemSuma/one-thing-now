@@ -5,7 +5,9 @@ import { esc } from './util.js';
 import { closeDrawer } from './motion.js';
 
 export const SMART = { today: ['Today', 'today'], tomorrow: ['Tomorrow', 'sunrise'], week: ['Next 7 days', 'week'], inbox: ['Inbox', 'inbox'], all: ['All', 'all'] };
-export const DEFAULT_FILTER = { kind: 'smart', value: 'today' };
+export const DEFAULT_FILTER = { kind: 'smart', value: 'all' }; // the Tasks tab shows everything
+const TAGS_OPEN = 'otn.tagsOpen'; // remembered on this phone
+const tagsOpen = () => { try { return localStorage.getItem(TAGS_OPEN) === '1'; } catch (e) { return false; } };
 
 export function filterTitle(f) {
   if (f.kind === 'smart') return (SMART[f.value] || SMART.all)[0];
@@ -30,7 +32,8 @@ export function drawer(app) {
     <h2>One Thing Now</h2>
     ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
     <h4>Lists</h4>${lists.map(l => item(app, { kind: 'list', value: l }, l, 'folder')).join('')}
-    ${tags.length ? `<h4>Tags</h4>${tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('')}` : ''}
+    ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
+      ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}
     <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
   </aside>`;
 }
@@ -39,5 +42,9 @@ export const actions = {
   'drawer:open': (el, app, ctx) => { app.ui.drawer = true; ctx.render(); },
   'drawer:close': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.render(); },
   'drawer:pick': async (el, app, ctx) => { if (app.ui.drawer) await closeDrawer(); app.ui.drawer = false; app.ui.filter = { kind: el.dataset.k, value: el.dataset.val }; app.ui.query = ''; ctx.go('tasks'); },
+  'drawer:tags': (el, app, ctx) => {
+    try { localStorage.setItem(TAGS_OPEN, tagsOpen() ? '0' : '1'); } catch (e) { console.error('could not remember tags state', e); }
+    ctx.render();
+  },
   'drawer:settings': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('settings'); },
 };

@@ -364,3 +364,9 @@ input[type=range]{padding:0;background:none;accent-color:var(--act);height:32px}
 .estrow{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .estrow .mins{width:110px}
 .dchip .ldot{margin:0 2px 0 4px}
+
+/* Menu: Tags fold away so Settings stays close */
+.dfold{display:flex;align-items:center;gap:8px;width:100%;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;margin:12px 0 2px;padding:10px 12px;min-height:40px;border-radius:10px}
+.dfold .n{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+.dfold .ic{transition:transform 160ms var(--ease-out)}
+.dfold.shut .ic{transform:rotate(-90deg)}
