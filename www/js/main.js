@@ -16,6 +16,7 @@ import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
 import * as fit from './ui/fit.js';
+import * as stale from './ui/stale.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
@@ -46,7 +47,7 @@ const ctx = {
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
     stopMic(app);
-    Object.assign(app.ui, { confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
+    Object.assign(app.ui, { pace: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
     const changed = app.view !== view;
     app.view = VIEWS[view] ? view : 'now';
     if (changed) app.ui.seen = null;
@@ -58,7 +59,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions,
+  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }

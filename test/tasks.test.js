@@ -61,7 +61,7 @@ test('smart lists, search and grouping', () => {
   assert.deepEqual(names({ kind: 'list', value: 'Work' }), ['D']);
   assert.deepEqual(names({ kind: 'tag', value: 'bank' }), ['B']);
   assert.deepEqual(names({ kind: 'smart', value: 'all' }, 'BANK'), ['B']);
-  assert.deepEqual(tasks.map(t => groupLabel(t, now)), ['Overdue', 'Tomorrow', 'No deadline', 'Later']);
+  assert.deepEqual(tasks.map(t => groupLabel(t, now)), ['Still open', 'Tomorrow', 'No deadline', 'Later']);
 });
 
 test('normalize rejects junk and keeps valid data', () => {

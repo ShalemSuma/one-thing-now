@@ -4,6 +4,7 @@
 // Recomputed from today on every render, so undone steps roll over to the next day by themselves.
 import { iso, addDays, parseD, startOfDay, holidaySet, counts } from './dates.js';
 import { speedFactor, openSteps, isOpen } from './plan.js';
+import { modeOf, roomToday } from './daymode.js';
 
 export const KINDS = ['work', 'life'];
 const MAX_DAYS = 730;            // stop planning two years out
@@ -80,13 +81,14 @@ export function schedule(data, now = new Date(), budgets = null) {
   const hs = holidaySet(data.holidays || '');
   const f = speedFactor(data.log).f;
   const used = usedToday(data, todayIso);
+  const mode = modeOf(data, today0); // low-energy halves today, a pause day empties it
   const open = data.tasks.filter(isOpen);
   const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + (s.est || 15), 0) * f]));
   const byId = {}, overload = [], today = {};
   let seq = 0; // position in the plan, to break ties
   for (const kind of KINDS) {
     const budget = budgets && budgets[kind] ? budgets[kind] : budgetOf(data.settings || {}, kind);
-    const firstDayRoom = counts(today0, kind, hs) ? Math.max(0, budget - used[kind]) : 0;
+    const firstDayRoom = counts(today0, kind, hs) ? Math.max(0, roomToday(budget, mode) - used[kind]) : 0;
     const mine = open.filter(t => (t.kind === 'life' ? 'life' : 'work') === kind);
     const dated = mine.filter(t => t.due).sort(byDeadline);
     const ordered = [...dated, ...mine.filter(t => !t.due).sort(startedFirst)];

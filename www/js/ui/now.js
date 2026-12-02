@@ -9,18 +9,26 @@ import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, status, topbar, MENU } from './util.js';
 import { wait, haptic } from './motion.js';
+import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
+import { PACE, recordPace } from '../pace.js';
+import { staleCard } from './stale.js';
 
 const CELEBRATE_MS = 650;
 
-const LABEL = { go: 'Due', soon: 'Tight · due', late: "Won't fit · due", over: 'Overdue · was due' };
+const LABEL = { go: 'Due', soon: 'Tight · due', late: "Won't fit · due", over: 'Still open · was due' };
+const MODE_LABEL = { normal: 'Normal day', low: 'Low energy', pause: 'Pause day' };
+const MODE_ICON = { normal: 'sunrise', low: 'heart', pause: 'moon' };
 const CHEERS = ['Nice.', 'One less.', 'Done. Breathe.', 'Good work.', 'That counts.'];
 const SPLIT_MAX = 10, DEFAULT_EST = 15;
 const R = 94;
 
 /** The step to do now: first in the day-by-day plan. p is the task's plan entry; plan is the whole plan. */
+// On a low-energy day, the first short step planned for today comes first.
 export function current(data) {
   const plan = schedule(data);
-  const id = plan.order[0];
+  const today = iso(new Date());
+  const short = id => { const t = data.tasks.find(x => x.id === id), s = t && openSteps(t)[0]; return s && (s.est || DEFAULT_EST) <= LOW_STEP_MAX && plan.byId[id].start <= today; };
+  const id = (modeOf(data) === 'low' && plan.order.find(short)) || plan.order[0];
   const t = id && data.tasks.find(x => x.id === id);
   return t ? { t, p: plan.byId[id], s: openSteps(t)[0], plan } : null;
 }
@@ -31,7 +39,7 @@ const kindCls = t => (t.kind === 'life' ? 'k-life' : 'k-work');
 function stateLine(t, p) {
   if (p.status === 'none') return `<span class="due">No deadline · ${esc(t.list)}</span>`;
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
-  return `<span class="due ${p.status}">${LABEL[p.status]} ${esc(due)}</span>`;
+  return `<span class="due s-${p.status}">${LABEL[p.status]} ${esc(due)}</span>`;
 }
 
 /** Today's planned time as a thin two-colour bar (teal work, lilac personal): concrete, not a countdown. */
@@ -65,26 +73,46 @@ export function view(app) {
   const c = current(data);
   const undated = needsDeadline(data.tasks).length;
   const nudge = undated ? `<button class="link" data-act="ask:open">${icon('calendar', 16)}Add deadlines (${undated} without)</button>` : '';
-  const head = topbar('Now', { left: MENU });
-  if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
+  const mode = modeOf(data);
+  const head = topbar('Now', { left: MENU, right: modeButton(mode) }) + (app.ui.modeOpen ? modePicker(mode) : '');
+  if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
+    <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
+  if (!c) return `${head}${paceRow(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
   const est = Math.round((s.est || DEFAULT_EST) * f.f);
   const fresh = app.ui.lastStep !== s.id;
   app.ui.lastStep = s.id;
   return `${head}<section class="focus ${kindCls(t)}${fresh ? ' fresh' : ''}">
     ${stateLine(t, p)}
-    <p class="ftask">${s.text === t.title ? 'One step' : esc(t.title)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
+    ${mode === 'low' ? '<p class="lowline">Low-energy day: short steps first, half the time.</p>' : ''}
+    <p class="ftask">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
     ${dots(t)}
     ${ring(est, progressOf(t))}
     <div class="fbtns"><button class="btn pri big" data-act="now:done">${icon('check', 20)}Done</button></div>
     <div class="factions"><button class="link" data-act="now:split"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 16)}${app.ui.splitting ? 'Splitting…' : 'Too big? Split it'}</button></div>
     <p class="cheer" id="cheer" aria-live="polite"></p>
+    ${paceRow(app)}
+    ${staleCard(app, t.id)}
     ${todayBar(plan, p)}
     ${overloadLine(plan)}
     ${status(app.msg)}
     ${nudge}
   </section>`;
+}
+
+const stepCount = t => (t.steps.length > 1 ? ` · ${t.steps.filter(x => x.done).length}/${t.steps.length}` : '');
+
+const modeButton = mode => `<button class="modechip m-${mode}" data-act="now:modes" aria-expanded="false" aria-label="How is today? ${MODE_LABEL[mode]}">${icon(MODE_ICON[mode], 16)}${mode === 'normal' ? 'Today' : MODE_LABEL[mode]}</button>`;
+const modePicker = mode => `<div class="modes" role="group" aria-label="How is today?">${Object.keys(MODE_LABEL).map(m =>
+  `<button class="chip" aria-pressed="${m === mode}" data-act="now:setmode" data-m="${m}">${icon(MODE_ICON[m], 15)}${MODE_LABEL[m]}</button>`).join('')}</div>`;
+
+/** After Done: one optional tap for how long the step really took. Ignored means "as planned". */
+function paceRow(app) {
+  const p = app.ui.pace;
+  if (!p || !app.data.log.some(l => l.at === p.at)) return '';
+  return `<div class="pace"><p>"${esc(p.text)}" took:</p><div class="chips">${PACE.map(x =>
+    `<button class="chip" data-act="now:pace" data-k="${x.key}"${x.key === 'planned' ? ' aria-pressed="true"' : ''}>${x.label}</button>`).join('')}</div></div>`;
 }
 
 function splitLocal(s) {
@@ -104,8 +132,25 @@ export const actions = {
     haptic('medium');
     await wait(CELEBRATE_MS);
     app.msg = null;
-    ctx.undoable(completeStep(app.data, c.t.id, c.s.id, null), word);
+    // Logged "as planned" (the minutes shown); the pace row can correct it.
+    const shown = Math.round((c.s.est || DEFAULT_EST) * speedFactor(app.data.log).f), at = Date.now();
+    app.ui.pace = { at, shown, text: c.s.text.length > 60 ? c.s.text.slice(0, 57) + '…' : c.s.text };
+    ctx.undoable(completeStep(app.data, c.t.id, c.s.id, shown, at), word);
   },
+  'now:pace': (el, app, ctx) => {
+    const p = app.ui.pace; app.ui.pace = null;
+    if (!p) return ctx.render();
+    if (el.dataset.k !== 'planned') ctx.commit(recordPace(app.data, p.at, el.dataset.k, p.shown)); else ctx.render();
+    const cheer = document.getElementById('cheer'); if (cheer) cheer.textContent = 'Noted. Plans will use it.';
+  },
+  'now:modes': (el, app, ctx) => { app.ui.modeOpen = !app.ui.modeOpen; ctx.render(); },
+  'now:setmode': (el, app, ctx) => {
+    const m = el.dataset.m;
+    app.ui.modeOpen = false; app.ui.peek = false;
+    app.msg = null; // each mode's screen says what it means
+    ctx.commit(setMode(app.data, m));
+  },
+  'now:peek': (el, app, ctx) => { app.ui.peek = true; ctx.render(); },
   'now:split': async (el, app, ctx) => {
     const c = current(app.data); if (!c) return;
     const apiKey = app.data.settings.aiKey;

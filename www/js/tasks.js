@@ -52,7 +52,7 @@ export function completeTask(data, taskId, now = Date.now()) {
   return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: null };
 }
 
-export const reopenTask = (data, id) => ({ ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, done: false, doneAt: null, steps: t.steps.map(s => ({ ...s, done: false })) } : t)) });
+export const reopenTask = (data, id) => ({ ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, done: false, doneAt: null, dropped: false, steps: t.steps.map(s => ({ ...s, done: false })) } : t)) });
 
 export function replaceStep(data, taskId, stepId, parts) {
   return { ...data, active: null, tasks: data.tasks.map(t => (t.id !== taskId ? t : { ...t, steps: t.steps.length ? t.steps.flatMap(s => (s.id === stepId ? parts : [s])) : parts })) };
@@ -77,7 +77,7 @@ export function filterTasks(tasks, filter, query = '', now = startOfDay(new Date
 export function groupLabel(t, now = startOfDay(new Date())) {
   if (!t.due) return 'No deadline';
   const d = parseD(t.due);
-  if (d < now) return 'Overdue';
+  if (d < now) return 'Still open'; // past its date: named gently, never red
   if (t.due === iso(now)) return 'Today';
   if (t.due === iso(addDays(now, 1))) return 'Tomorrow';
   if (d <= addDays(now, 7)) return 'Next 7 days';

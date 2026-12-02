@@ -5,8 +5,9 @@ import { parseD, fmtTime, iso, addDays, startOfDay } from '../dates.js';
 import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
 import { esc, val, status, topbar, MENU } from './util.js';
+import { staleCard } from './stale.js';
 
-const GROUP_ORDER = ['Overdue', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
+const GROUP_ORDER = ['Still open', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
 const DONE_SHOWN = 30;
 // In the All view, far-off groups start folded so the backlog does not shout.
 const FOLDED_IN_ALL = ['Later', 'No deadline'];
@@ -32,6 +33,7 @@ export function row(t, { showList = true, enter = null } = {}) {
     showList && t.list !== 'Inbox' ? `<span class="${t.kind === 'life' ? 'k-life' : 'k-work'}"><i class="ldot"></i>${esc(t.list)}</span>` : '',
     ...t.tags.map(x => `<span class="pill">${esc(x)}</span>`),
     t.anxious ? '<span class="pill warm">go small</span>' : '',
+    t.dropped ? '<span class="pill">let go</span>' : '',
   ].filter(Boolean).join('');
   const cb = t.done ? `<button class="cb on" aria-label="Reopen ${esc(t.title)}" data-act="tasks:reopen" data-id="${t.id}"></button>`
     : `<button class="cb ${t.kind === 'life' ? 'k-life' : 'k-work'}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;
@@ -66,7 +68,8 @@ export function view(app) {
   return `${topbar(filterTitle(f), { left: MENU, right })}
     ${searching ? `<div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Search tasks" value="${esc(app.ui.query || '')}" data-input="tasks:search" aria-label="Search tasks"></div>` : ''}
     ${status(app.msg)}
-    ${groups.map(([g, ts]) => section(app, g, ts, g === 'Overdue' ? 'overdue' : '', counter)).join('') || empty}
+    ${app.ui.query ? '' : staleCard(app)}
+    ${groups.map(([g, ts]) => section(app, g, ts, '', counter)).join('') || empty}
     ${done.length ? section({ ...app, ui: { ...app.ui, shut: app.ui.showDone ? [] : ['Completed'] } }, 'Completed', done, '', counter).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
 }
 

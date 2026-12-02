@@ -1,5 +1,8 @@
 // End-of-day review: what got done, what got in the way, one note for tomorrow.
-import { iso } from '../dates.js';
+import { iso, parseD } from '../dates.js';
+import { weekDays, recentWeeks } from '../progress.js';
+import { fmtMin } from './fit.js';
+import { modeOf } from '../daymode.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 
@@ -8,6 +11,28 @@ export const REASONS = [['Step was too big', 'Too big'], ['Got interrupted', 'In
   ['Unclear what to do', 'Unclear'], ['Low energy', 'Low energy'], ['Something urgent came up', 'Urgent thing']];
 
 const todayLabel = () => new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+const WEEKS_SHOWN = 4;
+const dayLetter = d => parseD(d).toLocaleDateString('en-GB', { weekday: 'narrow' });
+const weekLabel = (start, i) => (i === 0 ? 'This week' : i === 1 ? 'Last week' : parseD(start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+const amount = w => (w.steps ? `${w.steps} ${w.steps === 1 ? 'step' : 'steps'}${w.mins ? ` · ${fmtMin(w.mins)}` : ''}` : 'Nothing logged');
+
+/** This week as seven quiet columns (an empty day is just empty, a pause day shows a moon), then a few weeks of totals. */
+function weekView(data) {
+  const days = weekDays(data.log), weeks = recentWeeks(data.log, new Date(), WEEKS_SHOWN);
+  const top = Math.max(1, ...days.map(d => d.mins));
+  const maxW = Math.max(1, ...weeks.map(w => w.mins));
+  const col = d => {
+    const pause = modeOf(data, parseD(d.date)) === 'pause';
+    const h = d.mins ? Math.max(8, Math.round((d.mins / top) * 100)) : 0;
+    return `<div class="wcol${d.today ? ' now' : ''}${d.future ? ' fut' : ''}" title="${esc(amount(d))}"><div class="wbar">${pause && !d.mins ? icon('moon', 14) : `<i style="height:${h}%"></i>`}</div><span>${dayLetter(d.date)}</span></div>`;
+  };
+  return `<p class="ghead">Progress</p><div class="card week">
+    <p class="wsum"><b>${esc(amount(weeks[0]))}</b> this week</p>
+    <div class="wcols" aria-hidden="true">${days.map(col).join('')}</div>
+    <ul class="wlist">${weeks.map((w, i) => `<li><span>${esc(weekLabel(w.start, i))}</span><i><b style="width:${Math.round((w.mins / maxW) * 100)}%"></b></i><span class="mut small">${esc(amount(w))}</span></li>`).join('')}</ul>
+  </div>`;
+}
 
 export function view(app) {
   const d = iso(new Date());
@@ -19,6 +44,7 @@ export function view(app) {
     <p class="rdate">${esc(todayLabel())}</p>
     ${done.length ? `<div class="stats"><div class="stat"><b>${done.length}</b><span>${done.length === 1 ? 'step' : 'steps'}</span></div><div class="stat"><b>${mins}</b><span>min of work</span></div></div>` : '<p class="rest">Nothing ticked off today. Rest is allowed.</p>'}
     ${done.length ? `<ul class="list rdone">${done.map(l => `<li class="prow"><span class="ok">${icon('check', 16)}</span><span>${esc(l.text)}</span><span class="mut small">${l.actual || l.est ? (l.actual || l.est) + 'm' : ''}</span></li>`).join('')}</ul>` : ''}
+    ${weekView(app.data)}
     <p class="ghead">What got in the way?</p>
     <div class="chips pad">${REASONS.map(([v, label]) => `<button class="chip" aria-pressed="${sel.includes(v)}" data-act="day:reason" data-r="${esc(v)}">${esc(label)}</button>`).join('')}</div>
     <div class="card rnote"><textarea id="note" rows="2" placeholder="Note for tomorrow" aria-label="Note for tomorrow">${esc(rec.note || '')}</textarea></div>

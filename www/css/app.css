@@ -329,7 +329,7 @@ html.quick #nav{display:none}
 /* Now: quiet due line (no filled pills), living ring, today bar, gentle overload line */
 .due{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:14px;color:var(--mut)}
 .due::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--kind,var(--mut))}
-.due.soon{color:var(--tight)}.due.late,.due.over{color:var(--late)}
+.due.s-soon{color:var(--tight)}.due.s-late{color:var(--late)}
 .focus .dots i.d{background:var(--kind,var(--act))}
 .ring .fg{stroke:var(--kind,var(--act));transition:stroke-dashoffset 600ms var(--ease-out),stroke 200ms}
 .celebrate .btn.pri{background:var(--done);transition:background 200ms}
@@ -387,3 +387,41 @@ input[type=range]{padding:0;background:none;accent-color:var(--act);height:32px}
 .parkbar .status:empty{margin:0}
 body.typing-park nav{display:none}
 body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
+
+/* Past-date tasks: named "Still open" and never red */
+.when.over{color:var(--mut)}
+.due.s-over{color:var(--mut)}
+.stale{width:calc(100% - 24px);margin:8px 12px 4px;padding:14px;border-radius:16px;background:var(--surface);text-align:left;font-size:14.5px}
+.stale p{margin:0 0 10px}
+.stale .chips{margin-bottom:8px}
+.stale .chip{font-size:13.5px;min-height:34px;padding:6px 12px}
+.stale .link{font-size:13.5px;color:var(--mut)}
+.focus .stale{margin:14px 0 4px;width:100%}
+
+/* How is today: normal, low energy, pause */
+.modechip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-size:13.5px;font-weight:600;color:var(--mut);background:var(--surface);min-height:36px;margin-right:6px}
+.modechip.m-low{color:var(--tight)}.modechip.m-pause{color:var(--life)}
+.modes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:4px 12px 8px;animation:rise 200ms var(--ease-out) both}
+.lowline{margin:6px 0 0;font-size:13px;color:var(--tight)}
+.rest-day .ic{color:var(--life)}
+
+/* After Done: how long it really took */
+.pace{margin:2px 0 4px;animation:rise 220ms var(--ease-out) both}
+.pace p{margin:0 0 8px;font-size:13.5px;color:var(--mut)}
+.pace .chips{justify-content:center}
+.pace .chips{gap:6px}.pace .chip{font-size:13px;min-height:34px;padding:6px 10px}
+
+/* Review: progress across weeks (no streaks) */
+.week{display:flex;flex-direction:column;gap:12px}
+.wsum{margin:0;color:var(--mut)}.wsum b{color:var(--ink);font-size:18px}
+.wcols{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.wcol{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mut)}
+.wbar{height:64px;width:100%;max-width:26px;border-radius:8px;background:color-mix(in srgb,var(--line) 55%,transparent);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.wbar i{display:block;width:100%;background:var(--done);border-radius:8px 8px 0 0}
+.wbar .ic{color:var(--life);margin-bottom:6px}
+.wcol.now span{color:var(--ink);font-weight:700}
+.wcol.fut .wbar{opacity:.45}
+.wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wlist li{display:grid;grid-template-columns:84px 1fr auto;align-items:center;gap:10px;font-size:13.5px}
+.wlist i{height:6px;border-radius:99px;background:var(--line);overflow:hidden;display:block}
+.wlist i b{display:block;height:6px;background:var(--done);border-radius:99px}
