@@ -56,7 +56,7 @@ export function view(app) {
     ${d.steps.length ? '' : `<p class="ghead">Time it takes</p>
     <div class="estrow pad"><div class="chiprow">${TASK_EST.choices.map(m => `<button class="chip" aria-pressed="${minsOf(d) === m}" data-act="edit:est" data-m="${m}">${chipLabel(m)}</button>`).join('')}</div>
       <label class="small mut" for="e-est">Or minutes</label><input id="e-est" class="mins" type="number" inputmode="numeric" min="${TASK_EST.min}" max="${TASK_EST.max}" value="${minsOf(d)}"></div>`}
-    ${!d.steps.length && minsOf(d) === 0 ? '<p class="small mut pad">Quick tasks go to the very front, so they get done straight away.</p>' : ''}
+    ${!d.steps.length && minsOf(d) === 0 ? '<p class="small mut pad">Give it a time (the clock at the top) and from then on it jumps to the front of Now. Without a time it waits its turn like any other task.</p>' : ''}
     <p class="ghead" style="display:flex;justify-content:space-between"><span>Steps</span><span>${minutes ? `about ${minutes} min` : ''}</span></p>
     <ul class="steps">${d.steps.map(stepRow).join('')}</ul>
     <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>

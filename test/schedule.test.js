@@ -121,29 +121,43 @@ test('the default day: work fits into weekday blocks, closed blocks are gone, we
   assert.equal(evening.today.work.room, 180);
 });
 
-test('a 0-minute task goes to the very front, above work and earlier deadlines', () => {
-  const d = data([
-    task({ title: 'Work', kind: 'work', list: 'Work', due: '2026-12-02', steps: steps(60) }),
-    task({ title: 'Text Sam', due: '2026-12-20', steps: steps(0) }),
-  ]);
-  const s = schedule(d, TODAY);
-  assert.deepEqual(s.order, ['Text Sam', 'Work']);
-  assert.deepEqual([s.byId['Text Sam'].start, s.byId['Text Sam'].finish], ['2026-12-02', '2026-12-02']);
+const AT_10 = new Date(2026, 11, 2, 10), AT_15 = new Date(2026, 11, 2, 15);
+const workDueToday = () => task({ title: 'Work', kind: 'work', list: 'Work', due: '2026-12-02', steps: steps(60) });
+
+test('a 0-minute task with a time jumps to the very front once that time comes, above work', () => {
+  const d = data([workDueToday(), task({ title: 'Text Sam', due: '2026-12-02', time: '14:00', steps: steps(0) })]);
+  assert.deepEqual(schedule(d, AT_10).order, ['Work', 'Text Sam']); // not yet: it waits its turn
+  assert.deepEqual(schedule(d, AT_15).order, ['Text Sam', 'Work']); // 14:00 has passed: it goes first
 });
 
-test('a 0-minute task is still first when today has no room left', () => {
-  const d = data([task({ title: 'Big', due: '2026-12-09', steps: steps(60) }), task({ title: 'Quick', steps: steps(0) })], { blocks: dayOf(0, 0) });
-  const s = schedule(d, TODAY);
+test('a 0-minute task stays at the front after its time, on later days too', () => {
+  const d = data([workDueToday(), task({ title: 'Text Sam', due: '2026-12-01', time: '09:00', steps: steps(0) })]);
+  assert.equal(schedule(d, AT_10).order[0], 'Text Sam');
+});
+
+test('a 0-minute task with a date in the future does not jump, whatever the time of day', () => {
+  const d = data([workDueToday(), task({ title: 'Later', due: '2026-12-05', time: '08:00', steps: steps(0) })]);
+  assert.equal(schedule(d, AT_15).order[0], 'Work');
+});
+
+test('a 0-minute task with a time but no date counts from that time today', () => {
+  const d = data([workDueToday(), task({ title: 'Call', time: '12:00', est: 0 })]);
+  assert.equal(schedule(d, AT_10).order[0], 'Work');
+  assert.equal(schedule(d, AT_15).order[0], 'Call');
+});
+
+test('0-minute tasks without a time do not clog the front: they take their normal place', () => {
+  const d = data([workDueToday(), task({ title: 'Ping', due: '2026-12-20', est: 0 })]);
+  const s = schedule(d, AT_15);
+  assert.deepEqual(s.order, ['Work', 'Ping']);
+  assert.equal(s.byId.Ping.left, 0);
+});
+
+test('a jumped 0-minute task is still first when today has no room left', () => {
+  const d = data([task({ title: 'Big', due: '2026-12-09', steps: steps(60) }), task({ title: 'Quick', time: '09:00', steps: steps(0) })], { blocks: dayOf(0, 0) });
+  const s = schedule(d, AT_10);
   assert.equal(s.order[0], 'Quick');
   assert.equal(s.byId.Quick.start, '2026-12-02');
-});
-
-test('a task with no steps and est 0 counts as quick and takes no time', () => {
-  const d = data([task({ title: 'Long', due: '2026-12-03', steps: steps(90) }), task({ title: 'Ping', est: 0 })]);
-  const s = schedule(d, TODAY);
-  assert.equal(s.order[0], 'Ping');
-  assert.equal(s.byId.Ping.left, 0);
-  assert.equal(s.today.life.planned, 90);
 });
 
 test('an undated 0-minute Inbox task is planned, not left waiting in the Inbox', () => {

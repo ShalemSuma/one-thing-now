@@ -42,9 +42,18 @@ function fill(tasks, left, dayCap, firstDayRoom, today0) {
   return { out, plannedToday };
 }
 
-/** A quick task starts today even when today's blocks are full or closed; with nothing else to do it also finishes today. */
-function quickToday(t, r, need, todayIso) {
-  if (!isQuick(t)) return r;
+/**
+ * A quick (0-minute) task with a time jumps to the front once that time has come: its date at that time,
+ * or today at that time when it has no date. Without a time it waits its normal turn, so quick tasks never clog the front.
+ */
+export function quickNow(t, now) {
+  if (!isQuick(t) || !t.time) return false;
+  return `${t.due || iso(now)}T${t.time}` <= `${iso(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+/** A quick task that has jumped starts today even when today's blocks are full or closed; with nothing else to do it also finishes today. */
+function quickToday(t, r, need, todayIso, now) {
+  if (!quickNow(t, now)) return r;
   return { ...r, start: todayIso, finish: need <= EPS ? todayIso : r.finish };
 }
 
@@ -95,7 +104,7 @@ export function schedule(data, now = new Date(), extra = null) {
     const left = { ...need };
     const { out, plannedToday } = fill(ordered, left, dayCap, firstDayRoom, today0);
     for (const t of ordered) {
-      const r = quickToday(t, out[t.id] || { start: '', finish: '', days: {} }, need[t.id], todayIso);
+      const r = quickToday(t, out[t.id] || { start: '', finish: '', days: {} }, need[t.id], todayIso, now);
       const dayBefore = t.due ? iso(addDays(parseD(t.due), -1)) : '';
       const status = !t.due ? 'none' : t.due < todayIso ? 'over' : !r.finish || r.finish > t.due ? 'late' : r.finish >= dayBefore ? 'soon' : 'go';
       byId[t.id] = { ...r, left: Math.round(need[t.id]), status, kind, seq: seq++ };
@@ -108,7 +117,7 @@ export function schedule(data, now = new Date(), extra = null) {
   // "Work first" (Settings): among steps planned for the same day, work comes before personal.
   const workFirst = !data.settings || data.settings.workFirst !== false;
   const kindRank = t => (workFirst && t.kind === 'life' ? 1 : 0);
-  const quickRank = t => (isQuick(t) ? 1 : 0); // 0-minute tasks first, above work
+  const quickRank = t => (quickNow(t, now) ? 1 : 0); // a quick task whose time has come goes first, above work
   const order = open.map(t => t.id).sort((a, b) => {
     const x = byId[a], y = byId[b], ta = taskOf.get(a), tb = taskOf.get(b);
     return quickRank(tb) - quickRank(ta) || (x.start || '9999').localeCompare(y.start || '9999') || kindRank(ta) - kindRank(tb) || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
