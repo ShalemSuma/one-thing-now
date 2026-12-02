@@ -6,7 +6,7 @@ import { upNext } from '../www/js/schedule.js';
 const now = new Date(2026, 11, 2);
 const step = (text, done = false, est = 20) => ({ id: text, text, est, done });
 const task = o => ({ id: o.title, list: 'Work', kind: 'work', stakes: 2, due: '', time: '', done: false, created: 1, steps: [], ...o });
-const data = tasks => ({ tasks, log: [], holidays: '', settings: { workMin: 180, lifeMin: 90 } });
+const data = tasks => ({ tasks, log: [], holidays: '', settings: { blocks: [{ id: 'w', name: 'W', start: '00:00', min: 180, weekday: 'work', weekend: 'off' }, { id: 'l', name: 'L', start: '00:00', min: 90, weekday: 'life', weekend: 'life' }] } });
 
 test('upNext lists dated tasks by urgency, then undated ones (started first)', () => {
   const d = data([

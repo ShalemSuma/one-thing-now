@@ -1,7 +1,8 @@
 // "Make it fit": shown when there is more to do than time before a deadline.
-// Three ways out, each one tap: move deadlines to when the plan can finish them, give more time per day,
+// Three ways out, each one tap: move deadlines to when the plan can finish them, make a block longer,
 // or take a task off the clock. Nothing changes without a tap.
-import { schedule, suggestedMoves, budgetThatFits } from '../schedule.js';
+import { schedule, suggestedMoves, extraThatFits } from '../schedule.js';
+import { cleanBlocks, addTime } from '../blocks.js';
 import { setDeadline } from '../deadlines.js';
 import { parseD, fmtDay } from '../dates.js';
 import { icon } from './icons.js';
@@ -39,17 +40,17 @@ export function view(app) {
     return `${head}<div class="empty">${icon('check', 56)}<b>Everything fits</b>Your tasks fit the time you have before each deadline.
       <p><button class="btn pri" data-act="go" data-v="now">${icon('target', 18)}Go to Now</button></p></div>${status(app.msg)}`;
   }
-  const s = data.settings;
-  const per = { work: s.workMin, life: s.lifeMin };
-  const summary = plan.overload.map(o => `<p><b>Before ${esc(day(o.by))}:</b> ${fmtMin(o.need)} of ${KIND_NAME[o.kind]} tasks are due, and ${fmtMin(per[o.kind])} a day gives ${fmtMin(o.room)}.</p>`).join('');
+  const blocks = cleanBlocks(data.settings.blocks);
+  const summary = plan.overload.map(o => `<p><b>Before ${esc(day(o.by))}:</b> ${fmtMin(o.need)} of ${KIND_NAME[o.kind]} tasks are due, and your ${KIND_NAME[o.kind]} blocks give ${fmtMin(o.room)}.</p>`).join('');
   const moves = suggestedMoves(plan, data);
   const moveRows = moves.map(m => `<li class="fitrow"><div><b>${esc(m.title)}</b><span class="mut small">${esc(day(m.from))} → ${esc(day(m.to))}</span></div>
       <div class="row"><button class="btn" data-act="fit:move" data-id="${esc(m.id)}" data-to="${m.to}">Move</button><button class="link" data-act="fit:none" data-id="${esc(m.id)}">No deadline</button></div></li>`).join('');
   const budgets = plan.overload.map(o => {
-    const b = budgetThatFits(data, o.kind);
-    return b ? `<p>${KIND_NAME[o.kind][0].toUpperCase() + KIND_NAME[o.kind].slice(1)}: ${fmtMin(per[o.kind])} → ${fmtMin(b)} a day fits everything.</p>
-      <button class="btn" data-act="fit:budget" data-k="${o.kind}" data-m="${b}">Use ${fmtMin(b)} a day</button>`
-      : `<p>Even 10 hours a day would not fit the ${KIND_NAME[o.kind]} tasks. Move some deadlines.</p>`;
+    const m = extraThatFits(data, o.kind);
+    const grown = m ? addTime(blocks, o.kind, m).find((b, i) => b.min !== blocks[i].min) : null;
+    return grown ? `<p>${fmtMin(m)} more a day for ${KIND_NAME[o.kind]} tasks fits everything: ${esc(grown.name)} becomes ${fmtMin(grown.min)}.</p>
+      <button class="btn" data-act="fit:budget" data-k="${o.kind}" data-m="${m}">Make ${esc(grown.name)} ${fmtMin(grown.min)}</button>`
+      : `<p>Even 10 more hours a day would not fit the ${KIND_NAME[o.kind]} tasks. Move some deadlines.</p>`;
   }).join('');
   return `${head}${status(app.msg)}
     <div class="card">${summary}</div>
@@ -57,7 +58,7 @@ export function view(app) {
     <div class="card"><p class="small mut">To the day the plan can finish them. The most urgent deadlines stay.</p>
       <ul class="list fit">${moveRows}</ul>
       ${moves.length > 1 ? `<button class="btn pri wide" data-act="fit:all">Move all ${moves.length}</button>` : ''}</div>
-    <p class="ghead">More time per day</p>
+    <p class="ghead">A longer block</p>
     <div class="card">${budgets}</div>
     <p class="ghead">Or drop a task</p>
     <div class="card"><p class="small mut">Open it from Tasks and delete it, or set it to no deadline above.</p></div>`;
@@ -75,8 +76,9 @@ export const actions = {
     ctx.commit({ ...app.data, tasks: app.data.tasks.map(t => (to.has(t.id) ? setDeadline(t, to.get(t.id)) : t)) });
   },
   'fit:budget': (el, app, ctx) => {
-    const key = el.dataset.k === 'work' ? 'workMin' : 'lifeMin';
-    ctx.say(`Now planning ${fmtMin(Number(el.dataset.m))} a day.`);
-    ctx.commit({ ...app.data, settings: { ...app.data.settings, [key]: Number(el.dataset.m) } });
+    const m = Number(el.dataset.m), kind = el.dataset.k === 'life' ? 'life' : 'work';
+    if (!(m > 0)) return;
+    ctx.say(`Block lengthened by ${fmtMin(m)}. Change it any time in Settings → Your day.`);
+    ctx.commit({ ...app.data, settings: { ...app.data.settings, blocks: addTime(cleanBlocks(app.data.settings.blocks), kind, m) } });
   },
 };

@@ -4,10 +4,11 @@ import { parseD } from './dates.js';
 import { schedule } from './schedule.js';
 import { openSteps, speedFactor } from './plan.js';
 import { modeOf } from './daymode.js';
+import { agenda } from './agenda.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'Morning of (8:00)' };
-const DEFAULT_TIME = '09:00', MORNING = '08:00', CARD_TIME = '09:00', CARD_DAYS = 7, MAX_SCHEDULED = 200;
+const DEFAULT_TIME = '09:00', MORNING = '08:00', CARD_TIME = '08:30', CARD_DAYS = 7, MAX_SCHEDULED = 200;
 const OFFSET_MIN = { at: 0, '10m': -10, '1h': -60, '1d': -1440 };
 
 const at = (dateIso, hhmm) => { const d = parseD(dateIso); const [h, m] = hhmm.split(':').map(Number); d.setHours(h, m, 0, 0); return d; };
@@ -21,23 +22,46 @@ export function reminderAt(t) {
 
 const hashId = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000; };
 
-/** What the plan has on a given day, in plan order. */
-const plannedOn = (plan, date) => plan.order.filter(id => { const p = plan.byId[id]; return p.start && p.start <= date && (p.finish || p.start) >= date; });
+const MAX_NAMES = 2;
+const words = m => (m < 60 ? `${Math.round(m)} min` : `${Math.round(m / 6) / 10} h`.replace('.0 h', ' h'));
+const names = (items, byId) => {
+  const titles = [...new Set(items.map(x => byId.get(x.id).title))];
+  return titles.slice(0, MAX_NAMES).join(', ') + (titles.length > MAX_NAMES ? ` +${titles.length - MAX_NAMES}` : '');
+};
 
-/** One 9:00 card per day for the next week: the first thing planned and how many things are on. Skips pause days. */
-export function morningCards(data, now = new Date()) {
+/** First open step of a task, with the minutes the app would show for it. */
+function firstStep(t, f) {
+  const s = openSteps(t)[0];
+  return s ? `${s.text} · about ${Math.round((s.est || 15) * f)} min` : '';
+}
+
+/**
+ * For each of the coming days: an 8:30 card with the day's blocks, and a reminder as each block starts
+ * ("After lunch → Eval set"), only for blocks with something planned. Nothing on a pause day.
+ */
+export function dayNotifications(data, now = new Date()) {
   const plan = schedule(data, now), f = speedFactor(data.log).f;
   const byId = new Map(data.tasks.map(t => [t.id, t]));
   const out = [];
   for (let i = 0; i < CARD_DAYS; i++) {
-    const day = addDays(startOfDay(now), i), date = iso(day), when = at(date, CARD_TIME);
-    if (when <= now || modeOf(data, day) === 'pause') continue;
-    const ids = plannedOn(plan, date);
-    if (!ids.length) continue;
-    const t = byId.get(ids[0]), more = ids.length > 1 ? ` · ${ids.length} things planned` : '';
-    const s = openSteps(t)[0];
-    const body = i === 0 && s ? `First step: ${s.text} · about ${Math.round((s.est || 15) * f)} min${more}` : `Open the app for the first small step${more}`;
-    out.push({ id: hashId(`morning:${date}`), kind: 'morning', title: `Today: ${t.title}`, body, schedule: { at: when, allowWhileIdle: true } });
+    const day = addDays(startOfDay(now), i), date = iso(day);
+    if (modeOf(data, day) === 'pause') continue;
+    const blocks = agenda(data, plan, day, i === 0 ? now : day);
+    if (!blocks.length) continue;
+    const card = at(date, CARD_TIME);
+    if (card > now) {
+      const first = byId.get(blocks[0].items[0].id);
+      out.push({ id: hashId(`morning:${date}`), kind: 'morning', title: `Today: ${first.title}`,
+        body: blocks.map(b => `${b.name}: ${names(b.items, byId)}`).join(' · '), schedule: { at: card, allowWhileIdle: true } });
+    }
+    blocks.forEach((b, k) => {
+      const when = at(date, b.start);
+      if (when <= now) return;
+      const t = byId.get(b.items[0].id), total = b.items.reduce((a, x) => a + x.mins, 0);
+      const step = k === 0 || !blocks.slice(0, k).some(p => p.items.some(x => x.id === t.id)) ? firstStep(t, f) : '';
+      out.push({ id: hashId(`block:${date}:${b.id}`), kind: 'block', title: `${b.name} → ${t.title}`,
+        body: step ? `Open: ${step}` : `About ${words(total)} planned in this block`, schedule: { at: when, allowWhileIdle: true } });
+    });
   }
   return out;
 }
@@ -49,7 +73,7 @@ export function wanted(data, now = new Date()) {
     const when = reminderAt(t);
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
-  out.push(...morningCards(data, now));
+  out.push(...dayNotifications(data, now));
   return out.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);
 }
 

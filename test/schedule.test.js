@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { schedule, upNext, budgetThatFits, suggestedMoves } from '../www/js/schedule.js';
+import { schedule, upNext, extraThatFits, suggestedMoves } from '../www/js/schedule.js';
 
 const TODAY = new Date(2026, 11, 2); // Wednesday 2 Dec 2026
 let n = 0;
 const steps = (...mins) => mins.map(m => ({ id: `s${n++}`, text: 'x', est: m, done: false }));
 const task = o => ({ id: o.title, list: 'Personal', kind: 'life', stakes: 2, due: '', time: '', done: false, created: n++, steps: [], ...o });
-const data = (tasks, settings = {}, log = []) => ({ tasks, log, holidays: '', settings: { workMin: 180, lifeMin: 90, ...settings } });
+const dayOf = (work, life) => [{ id: 'w', name: 'W', start: '00:00', min: work, weekday: 'work', weekend: 'off' }, { id: 'l', name: 'L', start: '00:00', min: life, weekday: 'life', weekend: 'life' }];
+const data = (tasks, settings = {}, log = []) => ({ tasks, log, holidays: '', settings: { blocks: dayOf(180, 90), ...settings } });
 
 test('time is shared: two tasks due the same day are planned one after the other, earliest deadline first', () => {
   const d = data([
@@ -30,7 +31,7 @@ test('too much before a deadline is reported with the hours needed and the room 
 });
 
 test('work only uses business days and the holiday list', () => {
-  const d = { ...data([task({ title: 'W', kind: 'work', due: '2026-12-08', steps: steps(60, 60, 60, 60) })], { workMin: 120 }), holidays: '2026-12-07 Test holiday' };
+  const d = { ...data([task({ title: 'W', kind: 'work', due: '2026-12-08', steps: steps(60, 60, 60, 60) })], { blocks: dayOf(120, 90) }), holidays: '2026-12-07 Test holiday' };
   const s = schedule(d, new Date(2026, 11, 4)); // Fri: 2 h Fri, weekend skipped, Mon is a holiday, 2 h Tue
   assert.deepEqual([s.byId.W.start, s.byId.W.finish, s.byId.W.status], ['2026-12-04', '2026-12-08', 'soon']);
 });
@@ -62,7 +63,7 @@ test('overdue tasks come first and are marked overdue, but do not count as overl
   assert.equal(s.overload.length, 0);
 });
 
-test('fixes: the daily time that fits everything, and new dates for what does not fit', () => {
+test('fixes: the extra daily time that fits everything, and new dates for what does not fit', () => {
   const d = data([
     task({ title: 'Urgent', due: '2026-12-03', steps: steps(90, 90) }),
     task({ title: 'Later', due: '2026-12-04', steps: steps(90) }),
@@ -73,8 +74,9 @@ test('fixes: the daily time that fits everything, and new dates for what does no
   const s = schedule(tight, TODAY);
   assert.equal(s.overload[0].by, '2026-12-04');
   assert.deepEqual(suggestedMoves(s, tight), [{ id: 'Extra', title: 'Extra', from: '2026-12-04', to: '2026-12-05' }]);
-  assert.equal(budgetThatFits(tight, 'life', TODAY), 110); // 5.5 h over 3 days
-  assert.equal(budgetThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), 'life', TODAY), null);
+  assert.equal(extraThatFits(tight, 'life', TODAY), 20); // 5.5 h over 3 days: 110 a day, 20 more than now
+  assert.equal(extraThatFits(d, 'life', TODAY), 0);
+  assert.equal(extraThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), 'life', TODAY), null);
 });
 
 test('steps done earlier and the pace factor change the time needed', () => {
@@ -106,4 +108,15 @@ test('work first never jumps a personal step planned today ahead of work that ha
   const log = [{ taskId: 'W done', est: 180, date: '2026-12-02' }];
   const d = data([...tasks, task({ title: 'W done', kind: 'work', done: true })], { workFirst: true }, log);
   assert.deepEqual(upNext(d, TODAY).map(t => t.title), ['Personal today', 'Work tomorrow']);
+});
+
+test('the default day: work fits into weekday blocks, closed blocks are gone, weekends are personal', () => {
+  const t = (title, kind, mins, due) => task({ title, kind, list: kind === 'work' ? 'Work' : 'Personal', due, steps: steps(...mins) });
+  const d = { tasks: [t('Report', 'work', [60, 60, 60, 60, 60, 60], '2026-12-10'), t('Read', 'life', [60, 60], '2026-12-10')], log: [], holidays: '', settings: {} };
+  const morning = schedule(d, new Date(2026, 11, 4, 8)); // Fri 08:00: 5 h of work blocks ahead
+  assert.deepEqual([morning.today.work.room, morning.today.life.room], [300, 60]);
+  assert.deepEqual([morning.byId.Report.start, morning.byId.Report.finish], ['2026-12-04', '2026-12-07']); // weekend skipped
+  assert.equal(morning.byId.Read.finish, '2026-12-05'); // Saturday's lunch block is personal
+  const evening = schedule(d, new Date(2026, 11, 4, 14)); // breakfast block closed, lunch open
+  assert.equal(evening.today.work.room, 180);
 });

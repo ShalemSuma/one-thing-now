@@ -2,6 +2,7 @@
 import { plugin } from './native.js';
 import { DEFAULT_HOLIDAYS } from './holidays.js';
 import { isIsoDate } from './dates.js';
+import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 1;
@@ -9,7 +10,7 @@ export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
 
 export const blank = () => ({
   version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], parking: [], log: [], days: {},
-  holidays: DEFAULT_HOLIDAYS, settings: { workMin: 180, lifeMin: 90, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
+  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
 const arr = v => (Array.isArray(v) ? v : []);
@@ -41,7 +42,7 @@ export function normalize(raw) {
     log: arr(raw.log).filter(l => l && l.text).slice(-2000),
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
-    settings: { workMin: Number(s.workMin) || 180, lifeMin: Number(s.lifeMin) || 90, aiKey: str(s.aiKey, 300).trim(),
+    settings: { blocks: cleanBlocks(s.blocks), aiKey: str(s.aiKey, 300).trim(),
       workFirst: s.workFirst !== false,
       widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight' },
     active: raw.active && raw.active.stepId ? raw.active : null,

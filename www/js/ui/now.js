@@ -12,6 +12,8 @@ import { wait, haptic } from './motion.js';
 import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
 import { PACE, recordPace } from '../pace.js';
 import { staleCard } from './stale.js';
+import { cleanBlocks, openBlock } from '../blocks.js';
+import { holidaySet } from '../dates.js';
 
 const CELEBRATE_MS = 650;
 
@@ -40,6 +42,14 @@ function stateLine(t, p) {
   if (p.status === 'none') return `<span class="due">No deadline · ${esc(t.list)}</span>`;
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
   return `<span class="due s-${p.status}">${LABEL[p.status]} ${esc(due)}</span>`;
+}
+
+/** Which block you are in and what is left of it: "After lunch · 1 h 40 left". */
+function blockLine(data) {
+  const kinds = new Map(data.tasks.map(t => [t.id, t.kind === 'life' ? 'life' : 'work']));
+  const b = openBlock(cleanBlocks(data.settings.blocks), new Date(), holidaySet(data.holidays || ''), data.log, id => kinds.get(id), modeOf(data));
+  if (!b) return '';
+  return `<p class="blkline k-${b.kind}">${esc(b.name)} · ${b.left ? `${fmtMin(b.left)} left` : 'this block is done'}</p>`;
 }
 
 /** Today's planned time as a thin two-colour bar (teal work, lilac personal): concrete, not a countdown. */
@@ -95,6 +105,7 @@ export function view(app) {
     ${paceRow(app)}
     ${staleCard(app, t.id)}
     ${todayBar(plan, p)}
+    ${blockLine(data)}
     ${overloadLine(plan)}
     ${status(app.msg)}
     ${nudge}

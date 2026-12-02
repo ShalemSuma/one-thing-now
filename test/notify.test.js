@@ -13,29 +13,33 @@ test('reminder times', () => {
   assert.equal(reminderAt(newTask({ remind: 'at' })), null);
 });
 
-test('wanted: future reminders plus one 9:00 morning card per planned day, not one nudge per task', () => {
+test('wanted: reminders, an 8:30 card with the day\'s blocks, and a reminder as each block starts', () => {
   const big = { id: 's', text: 'Write intro', est: 90, done: false };
   const data = { ...blank(), holidays: '', tasks: [
     newTask({ id: 'a', title: 'Rent', due: '2026-12-20', remind: 'at', est: 10 }),
     newTask({ id: 'b', title: 'Old', due: '2026-11-01', remind: 'at', done: true }),
     newTask({ id: 'c', title: 'Essay', kind: 'life', due: '2026-12-20', steps: [big, { ...big, id: 't', text: 'Edit' }] }),
   ] };
-  const list = wanted(data, new Date(2026, 11, 1, 7)); // Tue 07:00: today's card is still ahead
+  const list = wanted(data, new Date(2026, 11, 1, 7)); // Tue 07:00
   assert.ok(list.some(n => n.title === 'Rent'));
   assert.ok(!list.some(n => n.title === 'Old'));
-  assert.ok(!list.some(n => /^Start today/.test(n.title)));
-  const cards = list.filter(n => n.kind === 'morning');
-  assert.equal(cards[0].schedule.at.getTime(), new Date(2026, 11, 1, 9).getTime());
-  assert.equal(cards[0].title, 'Today: Rent');
-  assert.match(cards[0].body, /First step: Rent · about 10 min · 2 things planned/);
-  assert.equal(new Set(cards.map(n => n.schedule.at.toDateString())).size, cards.length); // one per day
-  assert.ok(!wanted(data, new Date(2026, 11, 1, 10)).some(n => n.kind === 'morning' && n.schedule.at.getDate() === 1)); // 09:00 passed
+  const today = list.filter(n => n.schedule.at.getDate() === 1);
+  const card = today.find(n => n.kind === 'morning');
+  assert.equal(card.schedule.at.getHours() * 60 + card.schedule.at.getMinutes(), 8 * 60 + 30);
+  assert.equal(card.title, 'Today: Rent');
+  assert.equal(card.body, 'After breakfast: Rent · After dinner: Essay');
+  const blocks = today.filter(n => n.kind === 'block');
+  assert.deepEqual(blocks.map(n => [n.title, n.schedule.at.getHours()]), [['After breakfast → Rent', 9], ['After dinner → Essay', 20]]);
+  assert.equal(blocks[0].body, 'Open: Rent · about 10 min');
+  assert.equal(blocks[1].body, 'Open: Write intro · about 90 min');
+  const later = wanted(data, new Date(2026, 11, 1, 10)).filter(n => n.schedule.at.getDate() === 1);
+  assert.deepEqual(later.map(n => n.title), ['After dinner → Essay']); // the card and 9:00 have passed
   assert.equal(new Set(list.map(n => n.id)).size, list.length);
 });
 
-test('no morning card on a pause day', () => {
+test('no day notifications on a pause day', () => {
   const data = { ...blank(), holidays: '', days: { '2026-12-01': { mode: 'pause' } }, tasks: [newTask({ id: 'a', title: 'Rent', due: '2026-12-20', est: 10 })] };
-  const cards = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.kind === 'morning');
-  assert.ok(cards.length > 0);
-  assert.ok(!cards.some(n => n.schedule.at.getDate() === 1));
+  const days = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.kind);
+  assert.ok(days.length > 0);
+  assert.ok(!days.some(n => n.schedule.at.getDate() === 1));
 });

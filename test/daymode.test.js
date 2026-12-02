@@ -4,7 +4,8 @@ import { modeOf, setMode, roomToday, LOW_STEP_MAX } from '../www/js/daymode.js';
 import { schedule } from '../www/js/schedule.js';
 
 const TODAY = new Date(2026, 11, 2);
-const base = (days = {}) => ({ tasks: [], log: [], holidays: '', days, settings: { workMin: 180, lifeMin: 90 } });
+const dayOf = (work, life) => [{ id: 'w', name: 'W', start: '00:00', min: work, weekday: 'work', weekend: 'off' }, { id: 'l', name: 'L', start: '00:00', min: life, weekday: 'life', weekend: 'life' }];
+const base = (days = {}) => ({ tasks: [], log: [], holidays: '', days, settings: { blocks: dayOf(180, 90) } });
 
 test('mode is per day and keeps the review notes', () => {
   const d = base({ '2026-12-02': { reasons: ['Avoided it'], note: 'x' } });

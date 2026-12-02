@@ -425,3 +425,14 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .wlist li{display:grid;grid-template-columns:84px 1fr auto;align-items:center;gap:10px;font-size:13.5px}
 .wlist i{height:6px;border-radius:99px;background:var(--line);overflow:hidden;display:block}
 .wlist i b{display:block;height:6px;background:var(--done);border-radius:99px}
+
+/* Settings → Your day */
+.blk{padding:4px 0 14px}
+.blk+.blk{border-top:1px solid var(--line);padding-top:14px}
+.blkhead{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.blkhead input{font-weight:700}
+.blk .grid2{margin-top:8px}
+.blocks>.link{margin:2px 0 6px}
+.blkline{margin:6px 0 0;font-size:12.5px;color:var(--mut)}
+.blkline::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--kind);margin-right:6px;vertical-align:middle}
+.blkline.k-life{--kind:var(--life)}.blkline.k-work{--kind:var(--work)}

@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCKS } from '../www/js/blocks.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -30,6 +31,6 @@ test('a task keeps its own time (tasks without steps), clamped', () => {
 test('a fresh install has every setting, so screens never show undefined', () => {
   const { blank } = { blank: () => normalize(null) };
   const s = blank().settings;
-  assert.deepEqual(s, { workMin: 180, lifeMin: 90, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' });
+  assert.deepEqual(s, { blocks: DEFAULT_BLOCKS, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' });
   assert.deepEqual(normalize({ tasks: [] }).settings, s);
 });

@@ -1,4 +1,4 @@
-// Settings: Gemini, reminders, time, holidays, backup, updates.
+// Settings: Gemini, reminders, your day's blocks, holidays, backup, updates.
 import { speedFactor, FACTOR } from '../plan.js';
 import { permissionState, requestPermission, openExactSetting } from '../notify.js';
 import { exportBackup, parseImport, mergeTasks } from '../backup.js';
@@ -9,9 +9,7 @@ import { checkForUpdate } from '../updater.js';
 import { BUILD } from '../version.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, BACK } from './util.js';
-
-const MIN_CAP = 15, MAX_CAP = 600;
-const clampCap = (v, def) => Math.min(MAX_CAP, Math.max(MIN_CAP, Number(v) || def));
+import { blocksCard, readBlocks, blockActions } from './blocks.js';
 
 function aiCard(s) {
   return `<div class="card">
@@ -31,12 +29,11 @@ export function view(app) {
     ${status(app.msg)}
     <p class="ghead">AI</p>${aiCard(s)}
     <p class="ghead">Reminders</p><div class="card"><div class="row">${notif}</div></div>
-    <p class="ghead">Time you have</p>
-    <div class="card"><div class="grid2"><div><label for="s-work">Work minutes a day</label><input id="s-work" type="number" inputmode="numeric" value="${s.workMin}"></div>
-      <div><label for="s-life">Personal minutes a day</label><input id="s-life" type="number" inputmode="numeric" value="${s.lifeMin}"></div></div>
-      <label class="toggle"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label>
-      <p class="small mut" style="margin-top:10px">Shared by all tasks of that kind. The plan fills each day up to this, earliest deadline first, and warns when something won't fit.</p>
-      ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From earlier timed steps, you take ${f.f.toFixed(2)}× the estimate.</p>`}</div>
+    <p class="ghead">Your day</p>
+    ${blocksCard(s)}
+    <div class="card" style="margin-top:10px">
+      <label class="toggle" style="margin-top:0"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label>
+      ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From what you said after Done, steps take you ${f.f.toFixed(2)}× the estimate. Plans use this.</p>`}</div>
     <p class="ghead">Sri Lanka holidays</p>
     <div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="6">${esc(app.data.holidays)}</textarea></div>
     <div class="pad" style="margin-top:14px"><button class="btn pri wide" data-act="set:save">Save settings</button></div>
@@ -62,7 +59,7 @@ export async function refreshPerm(app, ctx) { app.ui.perm = await permissionStat
 
 const readSettings = app => {
   const s = app.data.settings;
-  return { ...s, workMin: clampCap(val('s-work'), s.workMin), lifeMin: clampCap(val('s-life'), s.lifeMin), aiKey: val('s-key').trim() };
+  return { ...s, blocks: readBlocks(s), aiKey: val('s-key').trim() };
 };
 
 /** Adding is the safe default; replacing is only offered for a full backup. */
@@ -89,6 +86,7 @@ export function addImported(app, ctx, tasks) {
 let alphaTimer = null;
 
 export const actions = {
+  ...blockActions,
   'set:walpha': (el, app, ctx) => {
     const v = Number(el.value);
     const label = document.getElementById('s-walpha-v'); if (label) label.textContent = `${v}%`;
