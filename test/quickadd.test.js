@@ -47,3 +47,26 @@ test('minutes: "0 min" means a quick task; nothing said means no estimate', () =
   assert.equal(quickParse('Write memo 20m', now).est, 20);
   assert.equal(quickParse('Write memo', now).est, null);
 });
+
+test('day and month names only count as whole words, never inside a longer word', () => {
+  const at = new Date(2026, 11, 3); // Thursday
+  for (const s of ['Call Sunil', 'Fix the monitor', 'Buy wedding gift', 'Satisfy the reviewer', 'Friends dinner', 'Buy sunscreen', 'Thank Tuesdays team', 'True up the budget']) {
+    const r = quickParse(s, at);
+    assert.deepEqual([r.title, r.due], [s, ''], s);
+  }
+  assert.deepEqual([quickParse('Go to market 5 stalls', at).title, quickParse('Go to market 5 stalls', at).due], ['Go to market 5 stalls', '']);
+  assert.deepEqual([quickParse('Decide 2 things', at).title, quickParse('Decide 2 things', at).due], ['Decide 2 things', '']);
+});
+
+test('real day and month words still work, short and long', () => {
+  const at = new Date(2026, 11, 3); // Thursday
+  assert.equal(quickParse('Call bank sun', at).due, '2026-12-06');
+  assert.equal(quickParse('Call bank sunday', at).due, '2026-12-06');
+  assert.equal(quickParse('Pay rent next mon', at).due, '2026-12-14');
+  assert.equal(quickParse('Pay rent wednesday', at).due, '2026-12-09');
+  assert.equal(quickParse('Trip thurs', at).due, '2026-12-03');
+  assert.equal(quickParse('Trip tues', at).due, '2026-12-08');
+  assert.equal(quickParse('Report march 5', at).due, '2027-03-05');
+  assert.equal(quickParse('Report 5 sept', at).due, '2027-09-05');
+  assert.equal(quickParse('Report dec 20', at).due, '2026-12-20');
+});

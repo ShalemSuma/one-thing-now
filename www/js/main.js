@@ -27,7 +27,8 @@ const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
 const TABS = [['habits', 'Habits', 'leaf'], ['lists', 'Lists', 'list'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
-const FAB_ON = ['now', 'tasks'];
+// The + button: the same place on every tab, adding what that tab holds.
+const FAB = { now: ['sheet:open', 'Add task'], tasks: ['sheet:open', 'Add task'], habits: ['habit:new', 'Add a habit'], lists: ['clist:sheet', 'New list'] };
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
 
 // quick: running as the home-screen widget's add pop-up (only the add bar and the deadline question).
@@ -97,7 +98,8 @@ function renderQuick() {
 function render(opts = {}) {
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
   if (app.quick) return renderQuick();
-  const fab = FAB_ON.includes(app.view) && !app.ui.sheet ? `<button class="fab" data-act="sheet:open" aria-label="Add task">${icon('plus', 28)}</button>` : '';
+  const f = FAB[app.view], hidden = app.ui.sheet || (app.view === 'habits' && app.ui.hedit) || (app.view === 'lists' && app.ui.listOpen);
+  const fab = f && !hidden ? `<button class="fab" data-act="${f[0]}" aria-label="${f[1]}">${icon('plus', 28)}</button>` : '';
   $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
   $('nav').innerHTML = navHtml();
   app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;

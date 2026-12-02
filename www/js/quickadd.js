@@ -3,6 +3,10 @@ import { iso, addDays, startOfDay } from './dates.js';
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// Whole words only, so "Sunil", "monitor" or "market" are never read as dates.
+const DAY_WORDS = '(sun|sunday|mon|monday|tue|tues|tuesday|wed|weds|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday)';
+const MONTH_WORDS = '(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)';
+const monthOf = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
 const STAKE_WORDS = { low: 1, med: 2, medium: 2, high: 3 };
 const REPEAT_PATTERNS = [
   [/\b(every ?day|daily)\b/i, 'daily'],
@@ -31,9 +35,9 @@ function parseDate(state, now) {
     [/\bin (\d{1,3}) (day|days|week|weeks)\b/i, m => addDays(now, Number(m[1]) * (/week/i.test(m[2]) ? 7 : 1))],
     [/\b(\d{4})-(\d{2})-(\d{2})\b/, m => new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))],
     [/\b(\d{1,2})\/(\d{1,2})\b/, m => futureDate(now, Number(m[2]) - 1, Number(m[1]))],
-    [new RegExp(`\\b(${MONTHS.join('|')})[a-z]* (\\d{1,2})\\b`, 'i'), m => futureDate(now, MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()), Number(m[2]))],
-    [new RegExp(`\\b(\\d{1,2}) (${MONTHS.join('|')})[a-z]*\\b`, 'i'), m => futureDate(now, MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()), Number(m[1]))],
-    [new RegExp(`\\b(next )?(${DAYS.join('|')})[a-z]*\\b`, 'i'), m => {
+    [new RegExp(`\\b${MONTH_WORDS} (\\d{1,2})\\b`, 'i'), m => futureDate(now, monthOf(m[1]), Number(m[2]))],
+    [new RegExp(`\\b(\\d{1,2}) ${MONTH_WORDS}\\b`, 'i'), m => futureDate(now, monthOf(m[2]), Number(m[1]))],
+    [new RegExp(`\\b(next )?${DAY_WORDS}\\b`, 'i'), m => {
       const want = DAYS.indexOf(m[2].slice(0, 3).toLowerCase());
       const diff = (want - now.getDay() + 7) % 7;
       return addDays(now, diff + (m[1] ? 7 : 0));

@@ -476,3 +476,16 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .nowlist{align-self:stretch;width:100%;box-sizing:border-box;margin:6px 0 4px;padding:8px 8px 6px 10px;border-radius:14px;background:color-mix(in srgb,var(--kind,var(--act)) 6%,var(--surface));text-align:left}
 .nowlist>p{display:flex;align-items:center;gap:6px;margin:2px 6px 0}
 .nowlist .ilist{padding:0}
+
+/* Add sheet: one button per setting, then that setting's choices */
+.setrow{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.setc{padding:6px 11px;font-size:13.5px;min-height:34px;color:var(--mut)}
+.setc .ic{opacity:.85}
+.setc[aria-pressed=true]{color:var(--act)}
+.setc.open{outline:2px solid var(--act);outline-offset:-2px}
+.chip input{background:none;border:none;padding:0;width:auto;min-height:0;color:inherit;font:inherit}
+.sheethint{margin:-4px 2px 8px}
+.sheetkind{margin:0 0 10px}
+.sheetname{width:100%;font-size:17px;background:none;border:none;padding:10px 2px 14px}
+.sheet form .tools{justify-content:space-between}
+.sheetkind{align-items:center}

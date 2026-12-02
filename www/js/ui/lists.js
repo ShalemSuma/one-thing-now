@@ -3,6 +3,7 @@ import { addList, addItems, toggleItem, removeItem, clearTicked, untickAll, rena
 import { newTask } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
+import { closeSheet } from './motion.js';
 
 const countText = l => { const { done, total } = tally(l); return !total ? 'Empty' : done ? `${done} of ${total} ticked` : `${total} ${total === 1 ? 'item' : 'items'}`; };
 
@@ -30,10 +31,9 @@ function overview(app) {
       <span class="mut small">${countText(l)}${used.length ? ` · for ${esc(used.map(t => t.title).join(', '))}` : ''}</span></button></li>`;
   };
   return `${topbar('Lists', { left: MENU })}
-    <form class="addrow pad" data-submit="clist:new"><input id="cl-new" placeholder="New list, e.g. Groceries" maxlength="60" aria-label="New list name"><button class="btn" type="submit">${icon('plus', 18)}Add</button></form>
     ${status(app.msg)}
     ${lists.length ? `<ul class="list lcards">${lists.map(card).join('')}</ul>`
-      : `<div class="empty">${icon('list', 56)}<b>No lists yet</b>Shopping, packing, anything you get or check off in one go. Attach a list to a task and it shows on Now when that task comes up.</div>`}`;
+      : `<div class="empty">${icon('list', 56)}<b>No lists yet</b>Shopping, packing, anything you get or check off in one go. Tap + to make one. Attach a list to a task and it shows on Now when that task comes up.</div>`}`;
 }
 
 function detail(app, l) {
@@ -52,16 +52,30 @@ function detail(app, l) {
       : `<p class="pad small mut">Not attached to a task. It can stay that way, or:</p><div class="pad"><button class="btn" data-act="clist:task" data-l="${l.id}">${icon('plus', 18)}Make a task for this list</button></div>`}`;
 }
 
+/** The bottom sheet the + button opens on the Lists tab: just a name. */
+export function newListSheet(app) {
+  const s = app.ui.sheet;
+  return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
+  <section class="sheet" role="dialog" aria-label="New list"><div class="grab" aria-hidden="true"></div>
+    <form data-submit="clist:new"><input id="qa" class="sheetname" value="${esc(s.text || '')}" placeholder="New list, e.g. Groceries" maxlength="60" aria-label="List name" autocomplete="off">
+    <div class="tools"><span class="small mut">Add the items next</span><button class="go" type="submit" aria-label="Make the list">${icon('send')}</button></div></form>
+    ${status(app.msg)}
+  </section>`;
+}
+
 export function view(app) {
   const l = app.ui.listOpen && listOf(app.data, app.ui.listOpen);
   return l ? detail(app, l) : overview(app);
 }
 
 export const actions = {
-  'clist:new': (el, app, ctx) => {
-    const { data, id } = addList(app.data, val('cl-new'));
+  'clist:sheet': (el, app, ctx) => { app.ui.sheet = { kind: 'list', text: '' }; app.msg = null; ctx.render(); setTimeout(() => { const i = document.getElementById('qa'); if (i) i.focus(); }, 50); },
+  'clist:new': async (el, app, ctx) => {
+    const { data, id } = addList(app.data, val('qa'));
     if (!id) return ctx.say('Give the list a name.', true);
-    app.ui.listOpen = id; ctx.commit(data); ctx.render({ keepFocus: 'cl-item' });
+    await closeSheet();
+    app.ui.sheet = null; app.ui.listOpen = id;
+    ctx.commit(data); ctx.render({ keepFocus: 'cl-item' });
   },
   'clist:open': (el, app, ctx) => { app.ui.listOpen = el.dataset.l; if (app.view === 'lists') { ctx.render(); window.scrollTo(0, 0); } else ctx.go('lists'); },
   'clist:close': (el, app, ctx) => { app.ui.listOpen = null; ctx.render(); window.scrollTo(0, 0); },

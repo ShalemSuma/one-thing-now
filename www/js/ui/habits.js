@@ -52,11 +52,10 @@ function editor(d) {
 
 export function view(app) {
   const { data } = app, habits = cleanHabits(data.habits), today = habitDay(new Date());
-  const add = `<button class="ib" data-act="habit:new" aria-label="Add a habit">${icon('plus')}</button>`;
   const names = new Set(habits.map(h => h.name.toLowerCase()));
   const ideas = SUGGESTED.filter(s => !names.has(s.name.toLowerCase()));
   const section = (title, list) => (list.length ? `<p class="ghead">${title}</p><ul class="list hlist">${list.map(h => row(data, h, today)).join('')}</ul>` : '');
-  return `${topbar('Habits', { left: MENU, right: add })}
+  return `${topbar('Habits', { left: MENU })}
     ${status(app.msg)}
     ${app.ui.hedit ? editor(app.ui.hedit) : ''}
     ${section('At set times', habits.filter(h => h.type === 'time').sort((a, b) => a.time.localeCompare(b.time)))}
@@ -91,7 +90,7 @@ function readDraft(app) {
 const saveHabits = (app, ctx, habits) => ctx.commit({ ...app.data, habits: cleanHabits(habits) });
 
 export const actions = {
-  'habit:new': (el, app, ctx) => { app.ui.hedit = { ...NEW }; ctx.render({ keepFocus: 'h-name' }); },
+  'habit:new': (el, app, ctx) => { app.ui.hedit = { ...NEW }; ctx.render({ keepFocus: 'h-name' }); window.scrollTo(0, 0); },
   'habit:edit': (el, app, ctx) => { const h = cleanHabits(app.data.habits).find(x => x.id === el.dataset.id); if (h) { app.ui.hedit = { ...h }; ctx.render(); window.scrollTo(0, 0); } },
   'habit:cancel': (el, app, ctx) => { app.ui.hedit = null; ctx.render(); },
   'habit:type': (el, app, ctx) => { app.ui.hedit = { ...readDraft(app), type: el.dataset.t }; ctx.render(); },

@@ -92,3 +92,14 @@ test('taskFromPlan applies overrides, reminders and the tiny anxious start', asy
   const o = taskFromPlan({ ...p, anxious: false }, { date: '2026-12-09', stakes: 3 });
   assert.equal(o.due, '2026-12-09'); assert.equal(o.stakes, 3); assert.equal(o.repeat, 'weekly'); assert.equal(o.remind, 'morning');
 });
+
+import { listKind } from '../www/js/tasks.js';
+
+test('listKind: a list counts like its most recent task, else by its name', () => {
+  const data = { tasks: [{ list: 'Study', kind: 'work', created: 1 }, { list: 'Study', kind: 'life', created: 2 }] };
+  assert.equal(listKind(data, 'Study'), 'life');
+  assert.equal(listKind(data, 'Personal'), 'life');
+  assert.equal(listKind(data, 'Home'), 'life');
+  assert.equal(listKind(data, 'Work'), 'work');
+  assert.equal(listKind(data, 'Clients'), 'work');
+});

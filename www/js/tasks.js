@@ -92,9 +92,18 @@ export function postponeTask(data, id, now = startOfDay(new Date())) {
 
 /** A task planned by Gemini into a real task. Sheet overrides (date, stakes) win. */
 export function taskFromPlan(p, overrides = {}) {
-  const due = overrides.date || p.due;
-  const list = p.list || (p.kind === 'life' ? 'Personal' : 'Work');
+  // What was set with the sheet's buttons wins over what the model planned.
+  const due = overrides.date || p.due, time = overrides.time || p.time;
+  const list = overrides.list || p.list || (p.kind === 'life' ? 'Personal' : 'Work');
+  const kind = overrides.kind || p.kind;
   const steps = p.steps.map(x => ({ id: uid(), text: x.text, est: x.est, done: false, actual: null }));
-  return withTinyStart(newTask({ title: p.title, due, time: p.time, tags: p.tags, list, kind: p.kind, stakes: overrides.stakes || p.stakes,
-    anxious: p.anxious, repeat: due ? p.repeat : 'none', remind: p.time ? 'at' : due ? 'morning' : 'none', steps }));
+  return withTinyStart(newTask({ title: p.title, due, time, tags: p.tags, list, kind, stakes: overrides.stakes || p.stakes,
+    anxious: p.anxious, repeat: due ? p.repeat : 'none', remind: time ? 'at' : due ? 'morning' : 'none', steps }));
+}
+
+/** Whether a list counts as work or personal time: like its most recent task, else by its name. */
+export function listKind(data, list) {
+  const last = data.tasks.filter(t => t.list === list).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
+  if (last) return last.kind === 'life' ? 'life' : 'work';
+  return /^(personal|home|life|family|health|study|errands)$/i.test(list) ? 'life' : 'work';
 }
