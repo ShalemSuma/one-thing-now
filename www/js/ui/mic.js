@@ -9,7 +9,8 @@ import { haptic } from './motion.js';
 
 const NOTHING = "Didn't catch anything. Tap the mic and try again.";
 const BOXES = { sheet: 'qa', park: 'parkin' };
-const POLISH_WAIT_MS = 6000; // past this, keep the live words rather than make the person wait
+const POLISH_WAIT_MS = 6000;
+const LIVE_CHECK_MS = 5000; // by now a working live session has connected and received audio // past this, keep the live words rather than make the person wait
 
 let live = null; // { session, base }: base is what was typed before recording started
 
@@ -39,6 +40,17 @@ async function phoneRecogniser(app, ctx, apply) {
   finally { app.ui.listening = false; }
 }
 
+const liveOff = (ctx, why) => ctx.say(`Live text is off: ${why}. Your words will appear after you tap Stop.`);
+
+/** Explain a live session that connected nowhere or got no audio, so the cause can be reported. */
+function checkLive(ctx, session) {
+  if (!live || live.session !== session) return;
+  const st = session.status();
+  if (st.failed || st.text) return;
+  if (!st.chunks) return liveOff(ctx, 'no sound is reaching the live stream');
+  if (!st.ready) return liveOff(ctx, `Gemini Live did not answer (${st.chunks} audio chunks waiting)`);
+}
+
 /** Start the recorder and a live session whose words are written straight into the box. */
 async function begin(app, ctx, target, apply) {
   const box = document.getElementById(BOXES[target]);
@@ -46,15 +58,16 @@ async function begin(app, ctx, target, apply) {
   const early = [];
   let session = null;
   const onPcm = b => (session ? session.send(b) : early.push(b));
-  const { rate } = await startRecording(() => toggle(app, ctx, target, apply), onPcm);
-  if (rate) {
-    session = openLive({
-      apiKey: app.data.settings.aiKey, rate, vocab: app.data.lists,
-      onText: t => { const el = document.getElementById(BOXES[target]); if (el && live) el.value = joinText(base, t); },
-    });
-    early.forEach(b => session.send(b));
-    live = { session, base };
-  }
+  const { rate, why } = await startRecording(() => toggle(app, ctx, target, apply), onPcm);
+  if (!rate) { liveOff(ctx, why || 'not supported here'); return; }
+  session = openLive({
+    apiKey: app.data.settings.aiKey, rate, vocab: app.data.lists,
+    onText: t => { const el = document.getElementById(BOXES[target]); if (el && live) el.value = joinText(base, t); },
+    onFail: reason => { if (live && live.session === session) liveOff(ctx, reason); },
+  });
+  early.forEach(b => session.send(b));
+  live = { session, base };
+  setTimeout(() => checkLive(ctx, session), LIVE_CHECK_MS);
 }
 
 /** Clean up the full recording (better with names and filler words); keep `draft` if that fails. */
@@ -90,8 +103,9 @@ export async function toggle(app, ctx, target, apply) {
   if (!apiKey || !canRecord()) return phoneRecogniser(app, ctx, apply);
   if (app.ui.rec && app.ui.rec.busy) return;
   if (!isRecording()) {
+    app.msg = null;
     try { await begin(app, ctx, target, apply); } catch (e) { return ctx.say(e.message, true); }
-    app.ui.rec = { target }; app.msg = null;
+    app.ui.rec = { target };
     haptic('light'); ctx.render();
     return;
   }

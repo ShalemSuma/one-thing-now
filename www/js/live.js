@@ -41,12 +41,12 @@ export function pcmToBase64(buffer) {
  * Open a live session. `send(pcmBuffer)` streams 16-bit PCM; `finish()` resolves { ok, text }.
  * ok=false means the connection failed, so the caller should fall back to transcribing the recording.
  */
-export function openLive({ apiKey, rate, vocab = [], onText = () => {}, WS = globalThis.WebSocket }) {
-  let state = emptyLive(), ready = false, failed = !apiKey || !WS, ending = false, queue = [], poke = null;
+export function openLive({ apiKey, rate, vocab = [], onText = () => {}, onFail = () => {}, WS = globalThis.WebSocket }) {
+  let state = emptyLive(), ready = false, failed = !apiKey || !WS, ending = false, queue = [], poke = null, sent = 0, heard = 0;
   const ws = failed ? null : new WS(`${URL_BASE}?key=${encodeURIComponent(apiKey)}`);
   const push = m => { try { ws.send(JSON.stringify(m)); } catch (e) { fail(e); } };
   const fail = why => {
-    if (!failed) console.error('live transcription stopped', why);
+    if (!failed) { console.error('live transcription stopped', why); if (!ending) onFail(String(why && why.message ? why.message : why)); }
     failed = true; queue = [];
     if (poke) poke();
   };
@@ -61,16 +61,18 @@ export function openLive({ apiKey, rate, vocab = [], onText = () => {}, WS = glo
         if (ending) push({ realtimeInput: { audioStreamEnd: true } });
         return;
       }
+      heard += 1;
       const next = reduceLive(state, m);
       if (next !== state) { state = next; onText(liveText(state)); }
       if (poke) poke();
     };
-    ws.onerror = () => fail('socket error');
-    ws.onclose = e => { if (!ending || e.code !== 1000) fail(`closed ${e.code} ${e.reason || ''}`); };
+    ws.onerror = () => fail('could not connect to Gemini Live');
+    ws.onclose = e => { if (!ending || e.code !== 1000) fail(`Gemini Live closed (${e.code}${e.reason ? ': ' + String(e.reason).slice(0, 120) : ''})`); };
   }
 
   const send = buffer => {
     if (failed || ending) return;
+    sent += 1;
     const m = audioMessage(pcmToBase64(buffer), rate);
     if (ready) push(m); else queue.push(m);
   };
@@ -94,5 +96,7 @@ export function openLive({ apiKey, rate, vocab = [], onText = () => {}, WS = glo
   });
 
   const cancel = () => { ending = true; failed = true; queue = []; close(); };
-  return { send, finish, cancel };
+  /** For diagnosing a silent live view on a phone. */
+  const status = () => ({ ready, failed, chunks: sent, replies: heard, text: liveText(state) });
+  return { send, finish, cancel, status };
 }

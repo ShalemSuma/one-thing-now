@@ -21,37 +21,51 @@ function releaseMic(s) {
   s.stream.getTracks().forEach(t => t.stop());
 }
 
-/** Feed raw 16-bit PCM to `onPcm(buffer)` while recording. Returns the AudioContext, or null if unsupported. */
-async function tapPcm(stream, onPcm) {
+const RESUME_WAIT_MS = 2000;
+
+/** Make the audio context during the tap itself: WebViews may refuse to start audio once the tap is over. */
+function makeAudioContext() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!onPcm || !AC || typeof AudioWorkletNode === 'undefined') return null;
-  let ctx = null;
+  if (!AC || typeof AudioWorkletNode === 'undefined') return { ctx: null, why: 'this phone has no audio worklet' };
   try {
-    ctx = new AC({ sampleRate: PCM_RATE });
+    const ctx = new AC({ sampleRate: PCM_RATE });
+    ctx.resume().catch(() => {});
+    return { ctx, why: '' };
+  } catch (e) {
+    return { ctx: null, why: `audio context failed (${e.name || e.message})` };
+  }
+}
+
+/** Feed raw 16-bit PCM to `onPcm(buffer)` while recording. Resolves { ctx, why }: ctx is null if it failed. */
+async function tapPcm(ctx, stream, onPcm) {
+  try {
     await ctx.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url));
     const node = new AudioWorkletNode(ctx, 'pcm-tap');
     node.port.onmessage = e => onPcm(e.data);
     ctx.createMediaStreamSource(stream).connect(node);
     node.connect(ctx.destination); // outputs silence; keeps the node running
-    await ctx.resume();
-    return ctx;
+    await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, RESUME_WAIT_MS))]);
+    if (ctx.state !== 'running') throw new Error(`audio is ${ctx.state}`);
+    return { ctx, why: '' };
   } catch (e) {
     console.error('live audio tap failed', e);
-    if (ctx) ctx.close().catch(() => {});
-    return null;
+    ctx.close().catch(() => {});
+    return { ctx: null, why: `audio tap failed (${e.message || e.name})` };
   }
 }
 
 /**
  * Start recording. `onLimit` fires if it runs past MAX_RECORD_MS, so the caller can stop it.
- * With `onPcm`, raw PCM is streamed too; resolves { rate } (0 when streaming is unavailable).
+ * With `onPcm`, raw PCM is streamed too; resolves { rate, why } (rate 0 when streaming is unavailable, why says why).
  */
 export async function startRecording(onLimit, onPcm) {
-  if (session) return { rate: 0 };
+  if (session) return { rate: 0, why: 'already recording' };
+  const made = onPcm ? makeAudioContext() : { ctx: null, why: '' };
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
+    if (made.ctx) made.ctx.close().catch(() => {});
     console.error('microphone failed', e);
     throw new Error(e && e.name === 'NotAllowedError' ? 'Microphone permission is off. Allow it in Android settings, or type instead.' : 'Could not start the microphone.');
   }
@@ -64,10 +78,11 @@ export async function startRecording(onLimit, onPcm) {
   const pcm = []; // kept for the final transcription: uncompressed audio is transcribed more accurately
   const s = { mr, stream, stopped, startedAt: Date.now(), timer: setTimeout(() => onLimit && onLimit(), MAX_RECORD_MS), audio: null, pcm };
   session = s;
-  const audio = await tapPcm(stream, onPcm && (b => { pcm.push(b.slice(0)); onPcm(b); }));
-  if (session !== s) { if (audio) audio.close().catch(() => {}); return { rate: 0 }; } // cancelled meanwhile
+  const tap = made.ctx ? await tapPcm(made.ctx, stream, b => { pcm.push(b.slice(0)); onPcm(b); }) : { ctx: null, why: made.why };
+  const audio = tap.ctx;
+  if (session !== s) { if (audio) audio.close().catch(() => {}); return { rate: 0, why: 'cancelled' }; } // cancelled meanwhile
   session = { ...s, audio };
-  return { rate: audio ? audio.sampleRate : 0 };
+  return { rate: audio ? audio.sampleRate : 0, why: tap.why };
 }
 
 const toBase64 = blob => new Promise((resolve, reject) => {

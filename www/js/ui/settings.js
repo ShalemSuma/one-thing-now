@@ -37,7 +37,7 @@ export function view(app) {
     <div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="6">${esc(app.data.holidays)}</textarea></div>
     <div class="pad" style="margin-top:14px"><button class="btn pri wide" data-act="set:save">Save settings</button></div>
     <p class="ghead">Backup</p>
-    <div class="card"><div class="row"><button class="btn" data-act="set:export">${icon('download', 18)}Export</button><label class="btn" for="s-import">Import</label><input id="s-import" type="file" accept="application/json,.json" hidden></div>
+    <div class="card"><div class="row"><button class="btn" data-act="set:export">${icon('download', 18)}Export</button><button class="btn" data-act="set:pick">Import</button><input id="s-import" type="file" hidden></div>
     ${app.ui.pendingImport ? `<div class="confirm" style="margin:12px 0 0"><p>Replace everything with the backup (${app.ui.pendingImport.tasks.length} tasks)?</p><div class="row"><button class="btn danger" data-act="set:importyes">Replace</button><button class="btn" data-act="set:importno">Keep current</button></div></div>` : ''}</div>
     <p class="ghead">App</p>
     <div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>
@@ -62,6 +62,14 @@ export const actions = {
   'set:perm': async (el, app, ctx) => { await requestPermission(); await refreshPerm(app, ctx); ctx.reconcile(); },
   'set:exact': async (el, app, ctx) => { await openExactSetting(); await refreshPerm(app, ctx); },
   'set:export': async (el, app, ctx) => { try { ctx.say(await exportBackup(app.data)); } catch (e) { console.error('export failed', e); ctx.say('Could not export the backup.', true); } window.scrollTo(0, 0); },
+  // Picking a file pauses the app; the resume redraw replaces the input before 'change' fires,
+  // so the listener goes on this exact element rather than relying on a document-level one.
+  'set:pick': (el, app, ctx) => {
+    const input = document.getElementById('s-import'); if (!input) return;
+    app.ui.picking = true;
+    input.onchange = () => { app.ui.picking = false; actions['set:file'](input, app, ctx); };
+    input.click();
+  },
   'set:file': async (el, app, ctx) => {
     const file = el.files && el.files[0]; if (!file) return;
     try { app.ui.pendingImport = parseBackup(await file.text()); ctx.render(); } catch (e) { ctx.say(e.message, true); }

@@ -75,3 +75,26 @@ test('finish keeps an unfinished sentence when no final arrives', async () => {
   ws.onopen(); ws.emit({ setupComplete: {} }); ws.emit(interim('pick up rice'));
   assert.deepEqual(await live.finish({ quietMs: 10, maxMs: 60 }), { ok: true, text: 'pick up rice' });
 });
+
+test('a connection failure is reported once with its reason; status counts traffic', async () => {
+  const reasons = [];
+  const live = openLive({ apiKey: 'k', rate: 16000, onFail: r => reasons.push(r), WS: FakeWS });
+  const ws = FakeWS.last;
+  live.send(new Int16Array([1]).buffer);
+  assert.deepEqual(live.status(), { ready: false, failed: false, chunks: 1, replies: 0, text: '' });
+  ws.onclose({ code: 1008, reason: 'Quota exceeded' });
+  ws.onerror();
+  assert.deepEqual(reasons, ['Gemini Live closed (1008: Quota exceeded)']);
+  assert.equal(live.status().failed, true);
+});
+
+test('closing normally after finish is not reported as a failure', async () => {
+  const reasons = [];
+  const live = openLive({ apiKey: 'k', rate: 16000, onFail: r => reasons.push(r), WS: FakeWS });
+  const ws = FakeWS.last;
+  ws.onopen(); ws.emit({ setupComplete: {} });
+  const done = live.finish({ quietMs: 5, maxMs: 30 });
+  ws.onclose({ code: 1000 });
+  await done;
+  assert.deepEqual(reasons, []);
+});

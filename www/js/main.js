@@ -90,7 +90,6 @@ async function maybeCheckForUpdate() {
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) run(el.dataset.act, el); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-input]'); if (el) run(el.dataset.input, el); });
-document.addEventListener('change', e => { if (e.target.id === 's-import') run('set:file', e.target); });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'parkf') run('park:add', e.target); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
 window.addEventListener('pagehide', () => store.flush());
@@ -122,7 +121,7 @@ async function boot() {
     App.addListener('resume', async () => {
       await store.flush();
       // The speech popup and the mic permission prompt pause the app; reloading now would lose the words.
-      if (app.ui.listening || app.ui.rec) return;
+      if (app.ui.listening || app.ui.rec || app.ui.picking) { app.ui.picking = false; return; }
       try { if (await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
       render(); ctx.reconcile(); maybeCheckForUpdate();
     });
