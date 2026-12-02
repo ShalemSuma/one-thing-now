@@ -9,7 +9,7 @@ export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
 
 export const blank = () => ({
   version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], parking: [], log: [], days: {},
-  holidays: DEFAULT_HOLIDAYS, settings: { workMin: 180, lifeMin: 90, aiKey: '' }, active: null,
+  holidays: DEFAULT_HOLIDAYS, settings: { workMin: 180, lifeMin: 90, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
 const arr = v => (Array.isArray(v) ? v : []);

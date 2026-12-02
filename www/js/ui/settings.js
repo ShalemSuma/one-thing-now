@@ -46,8 +46,11 @@ export function view(app) {
       <p class="small mut" style="margin:12px 0 6px">Background</p>
       <div class="row">${Object.entries({ midnight: 'Dark', soft: 'Soft blue', accent: 'Blue' }).map(([k, label]) => `<button class="swatch" aria-pressed="${s.widgetBg === k}" data-act="set:wbg" data-bg="${k}" style="--sw:${WIDGET_BGS[k]}"><i></i>${label}</button>`).join('')}</div>
       <p class="small mut" style="margin-top:10px">Changes show on the widget within a second.</p></div>
-    <p class="ghead">Backup</p>
-    <div class="card"><div class="row"><button class="btn" data-act="set:export">${icon('download', 18)}Export</button><button class="btn" data-act="set:pick">Import</button><input id="s-import" type="file" hidden></div>
+    <p class="ghead">Backup and import</p>
+    <div class="card">
+      <button class="act" data-act="set:export">${icon('upload', 22)}<span><b>Save a backup</b><span class="small mut">All your tasks in one file. Keep it in Drive, email or Files. Your Gemini key is left out.</span></span></button>
+      <button class="act" data-act="set:pick">${icon('download', 22)}<span><b>Add tasks from a file</b><span class="small mut">A backup, or a task list from Claude. Adds to what you have; replacing everything is only offered for a full backup.</span></span></button>
+      <input id="s-import" type="file" hidden>
     ${importConfirm(app.ui.pendingImport)}</div>
     <p class="ghead">App</p>
     <div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>

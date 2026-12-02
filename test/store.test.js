@@ -26,3 +26,10 @@ test('a task keeps its own time (tasks without steps), clamped', () => {
   const d = normalize({ tasks: [{ id: 'a', title: 'x', est: 5 }, { id: 'b', title: 'y', est: 900 }, { id: 'c', title: 'z' }] });
   assert.deepEqual(d.tasks.map(t => t.est), [5, 240, 15]);
 });
+
+test('a fresh install has every setting, so screens never show undefined', () => {
+  const { blank } = { blank: () => normalize(null) };
+  const s = blank().settings;
+  assert.deepEqual(s, { workMin: 180, lifeMin: 90, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' });
+  assert.deepEqual(normalize({ tasks: [] }).settings, s);
+});

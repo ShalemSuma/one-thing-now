@@ -38,6 +38,7 @@ const PATHS = {
   clock: `${c(12, 12, 9)}M12 7v5l3 2`,
   key: `${c(8, 15, 4)}M11 12l9-9M17 6l3 3`,
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  upload: 'M12 15V3M7 8l5-5 5 5M5 21h14',
   tag: `M3 12V4h8l10 10-8 8z${c(7.5, 7.5, 1)}`,
   wave: 'M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2',
 };

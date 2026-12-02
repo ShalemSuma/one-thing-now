@@ -370,3 +370,10 @@ input[type=range]{padding:0;background:none;accent-color:var(--act);height:32px}
 .dfold .n{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
 .dfold .ic{transition:transform 160ms var(--ease-out)}
 .dfold.shut .ic{transform:rotate(-90deg)}
+
+/* Settings: actions with an icon, a name and what it does */
+.act{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:12px 4px;border-radius:12px}
+.act+.act{border-top:1px solid var(--line)}
+.act .ic{color:var(--act);margin-top:2px}
+.act>span{display:flex;flex-direction:column;gap:2px}
+.act:active{background:var(--raise)}
