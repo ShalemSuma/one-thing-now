@@ -10,6 +10,8 @@ import { esc, $, status } from './util.js';
 import { closeSheet, haptic } from './motion.js';
 import { micButton, toggle as toggleMic, stopAll as stopMic } from './mic.js';
 import { startAsk } from './ask.js';
+import { parseImport } from '../backup.js';
+import { addImported } from './settings.js';
 
 const STAKE_CYCLE = { 0: 3, 3: 2, 2: 1, 1: 0 };
 const STAKE_NAME = { 3: 'High stakes', 2: 'Medium stakes', 1: 'Low stakes' };
@@ -85,6 +87,15 @@ function applyPlan(app, ctx, planned, overrides = {}) {
   if (!startAsk(app, ctx, tasks.map(t => t.id), { keepMsg: true })) ctx.go('tasks', { keepMsg: true });
 }
 
+/** A task list pasted into the bar (for example JSON from a Claude chat) is added as tasks, not as one title. */
+async function addPasted(app, ctx, text) {
+  let parsed;
+  try { parsed = parseImport(text); } catch (e) { return ctx.say(`${e.message} Paste the whole JSON, or type a task.`, true); }
+  await closeSheet();
+  app.ui.sheet = null; app.msg = null;
+  addImported(app, ctx, parsed.tasks);
+}
+
 export const actions = {
   'sheet:open': (el, app, ctx) => { openSheet(app); app.msg = null; ctx.render(); setTimeout(() => $('qa') && $('qa').focus(), 50); },
   'sheet:close': async (el, app, ctx) => {
@@ -114,6 +125,7 @@ export const actions = {
   'sheet:add': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
     if (!s.text) return ctx.say('Type or say the task first.', true);
+    if (/^(```|\{|\[)/.test(s.text)) return addPasted(app, ctx, s.text);
     const q = understood(s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const list = q.list || 'Inbox';

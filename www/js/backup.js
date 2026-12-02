@@ -2,6 +2,11 @@
 import { plugin } from './native.js';
 import { iso } from './dates.js';
 import { normalize } from './store.js';
+import { newTask, upsertTask, uid } from './tasks.js';
+
+/** The format Claude (or anything else) produces to add tasks without touching the rest. */
+export const TASKS_FORMAT = 'one-thing-now-tasks';
+const MAX_IMPORT = 100;
 
 export async function exportBackup(data) {
   const name = `one-thing-now-${iso(new Date())}.json`;
@@ -18,10 +23,48 @@ export async function exportBackup(data) {
   return 'Backup downloaded.';
 }
 
-/** Parse a backup file's text. Throws a readable Error when it is not a backup. */
-export function parseBackup(text) {
+const stripFence = text => String(text).trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '');
+
+/** Fill in what a hand-written or generated task leaves out, then validate it like stored data. */
+function fromGenerated(raw) {
+  const t = raw && typeof raw === 'object' ? raw : {};
+  const due = typeof t.due === 'string' ? t.due : '';
+  const steps = (Array.isArray(t.steps) ? t.steps : []).map(s => ({ id: uid(), text: String((s && s.text) || '').trim(), est: Math.min(60, Math.max(2, Math.round(Number(s && (s.est ?? s.minutes)) || 15))), done: false, actual: null }));
+  return newTask({
+    title: String(t.title || '').trim(), list: String(t.list || '').trim() || 'Inbox', kind: t.kind === 'life' ? 'life' : 'work',
+    tags: (Array.isArray(t.tags) ? t.tags : []).map(x => String(x).toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean).slice(0, 5),
+    due, time: typeof t.time === 'string' ? t.time : '', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2, anxious: t.anxious === true,
+    notes: typeof t.notes === 'string' ? t.notes : '', remind: due ? (t.time ? 'at' : 'morning') : 'none', steps,
+  });
+}
+
+/**
+ * Read an import: a full backup ({ kind: 'backup', data, tasks }) or a tasks file / pasted list
+ * ({ kind: 'tasks', tasks }). Throws a readable Error otherwise.
+ */
+export function parseImport(text) {
   let raw;
-  try { raw = JSON.parse(text); } catch (e) { throw new Error('That file is not a backup (not JSON).'); }
-  if (!raw || !Array.isArray(raw.tasks)) throw new Error('That file is not a One Thing Now backup.');
-  return normalize(raw);
+  try { raw = JSON.parse(stripFence(text)); } catch (e) { throw new Error('That is not a One Thing Now file (not JSON).'); }
+  const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.tasks) ? raw.tasks : null;
+  if (!list) throw new Error('That file has no tasks in it.');
+  const isBackup = !Array.isArray(raw) && raw.format !== TASKS_FORMAT && (raw.settings || raw.version) && list.every(t => t && t.id);
+  if (isBackup) { const data = normalize(raw); return { kind: 'backup', data, tasks: data.tasks }; }
+  const tasks = normalize({ tasks: list.slice(0, MAX_IMPORT).map(fromGenerated) }).tasks.filter(t => t.title && t.title !== 'Untitled');
+  if (!tasks.length) throw new Error('That file has no tasks in it.');
+  return { kind: 'tasks', tasks };
+}
+
+/** Kept for full-backup callers. */
+export function parseBackup(text) {
+  const r = parseImport(text);
+  if (r.kind !== 'backup') throw new Error('That file is a task list, not a full backup.');
+  return r.data;
+}
+
+/** Add tasks to what is there. Skips ids already present and open tasks with the same title (a second import). */
+export function mergeTasks(data, tasks) {
+  const ids = new Set(data.tasks.map(t => t.id));
+  const titles = new Set(data.tasks.filter(t => !t.done).map(t => t.title.trim().toLowerCase()));
+  const added = tasks.filter(t => !ids.has(t.id) && !titles.has(t.title.trim().toLowerCase()));
+  return { data: added.reduce(upsertTask, data), added, skipped: tasks.length - added.length };
 }

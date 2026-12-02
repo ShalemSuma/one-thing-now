@@ -1,7 +1,8 @@
 // Settings: Gemini, reminders, time, holidays, backup, updates.
 import { speedFactor, FACTOR } from '../plan.js';
 import { permissionState, requestPermission, openExactSetting } from '../notify.js';
-import { exportBackup, parseBackup } from '../backup.js';
+import { exportBackup, parseImport, mergeTasks } from '../backup.js';
+import { startAsk } from './ask.js';
 import { testKey } from '../ai.js';
 import { checkForUpdate } from '../updater.js';
 import { BUILD } from '../version.js';
@@ -39,7 +40,7 @@ export function view(app) {
     <div class="pad" style="margin-top:14px"><button class="btn pri wide" data-act="set:save">Save settings</button></div>
     <p class="ghead">Backup</p>
     <div class="card"><div class="row"><button class="btn" data-act="set:export">${icon('download', 18)}Export</button><button class="btn" data-act="set:pick">Import</button><input id="s-import" type="file" hidden></div>
-    ${app.ui.pendingImport ? `<div class="confirm" style="margin:12px 0 0"><p>Replace everything with the backup (${app.ui.pendingImport.tasks.length} tasks)?</p><div class="row"><button class="btn danger" data-act="set:importyes">Replace</button><button class="btn" data-act="set:importno">Keep current</button></div></div>` : ''}</div>
+    ${importConfirm(app.ui.pendingImport)}</div>
     <p class="ghead">App</p>
     <div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>
       <p class="small mut">If a version needs a fresh install: <b>github.com/ShalemSuma/one-thing-now/releases</b>, download the .apk, open it.</p>
@@ -52,6 +53,27 @@ const readSettings = app => {
   const s = app.data.settings;
   return { ...s, workMin: clampCap(val('s-work'), s.workMin), lifeMin: clampCap(val('s-life'), s.lifeMin), aiKey: val('s-key').trim() };
 };
+
+/** Adding is the safe default; replacing is only offered for a full backup. */
+function importConfirm(p) {
+  if (!p) return '';
+  const n = p.tasks.length, plural = n === 1 ? '' : 's';
+  const replace = p.kind === 'backup' ? `<button class="btn danger" data-act="set:importyes">Replace everything</button>` : '';
+  const what = p.kind === 'backup' ? `This backup has ${n} task${plural}. Add them to your list, or replace everything with it?` : `Add ${n} task${plural} to your list? Your other tasks stay.`;
+  return `<div class="confirm" style="margin:12px 0 0"><p>${what}</p><div class="row"><button class="btn pri" data-act="set:importadd">Add ${n} task${plural}</button>${replace}<button class="btn" data-act="set:importno">Cancel</button></div></div>`;
+}
+
+/** Merge imported tasks into the list, then ask for any deadlines they lack. Shared with the add bar. */
+export function addImported(app, ctx, tasks) {
+  const { data, added, skipped } = mergeTasks(app.data, tasks);
+  const note = skipped ? ` (${skipped} already there)` : '';
+  if (!added.length) return ctx.say(`Nothing new to add${note}.`);
+  ctx.undoable(data, `Added ${added.length} task${added.length === 1 ? '' : 's'}${note}.`);
+  if (!startAsk(app, ctx, added.map(t => t.id), { keepMsg: true })) {
+    app.ui.filter = { kind: 'smart', value: 'all' };
+    ctx.go('tasks', { keepMsg: true });
+  }
+}
 
 export const actions = {
   'set:save': (el, app, ctx) => { ctx.say('Saved.'); ctx.commit({ ...app.data, holidays: val('s-hol'), settings: readSettings(app) }); window.scrollTo(0, 0); },
@@ -73,10 +95,16 @@ export const actions = {
   },
   'set:file': async (el, app, ctx) => {
     const file = el.files && el.files[0]; if (!file) return;
-    try { app.ui.pendingImport = parseBackup(await file.text()); ctx.render(); } catch (e) { ctx.say(e.message, true); }
+    try { app.ui.pendingImport = parseImport(await file.text()); ctx.render(); } catch (e) { ctx.say(e.message, true); }
     el.value = '';
   },
-  'set:importyes': (el, app, ctx) => { const d = app.ui.pendingImport; app.ui.pendingImport = null; ctx.say(`Restored ${d.tasks.length} tasks.`); ctx.commit({ ...d, settings: { ...d.settings, aiKey: app.data.settings.aiKey } }); },
+  'set:importadd': (el, app, ctx) => { const p = app.ui.pendingImport; app.ui.pendingImport = null; addImported(app, ctx, p.tasks); },
+  'set:importyes': (el, app, ctx) => {
+    const p = app.ui.pendingImport; if (!p || p.kind !== 'backup') return;
+    app.ui.pendingImport = null;
+    ctx.say(`Restored ${p.data.tasks.length} tasks.`);
+    ctx.commit({ ...p.data, settings: { ...p.data.settings, aiKey: app.data.settings.aiKey } });
+  },
   'set:importno': (el, app, ctx) => { app.ui.pendingImport = null; ctx.render(); },
   'set:update': async (el, app, ctx) => {
     app.ui.checking = true; ctx.render();
