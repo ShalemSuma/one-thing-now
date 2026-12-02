@@ -436,3 +436,27 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .blkline{margin:6px 0 0;font-size:12.5px;color:var(--mut)}
 .blkline::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--kind);margin-right:6px;vertical-align:middle}
 .blkline.k-life{--kind:var(--life)}.blkline.k-work{--kind:var(--work)}
+
+/* Habits */
+.badge.calm{background:var(--act);color:var(--onact)}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13.5px;border-radius:10px}
+.link.sm{min-height:34px;font-size:13.5px;color:var(--mut)}
+.hstrip{display:flex;flex-direction:column;gap:6px;margin:2px 12px 6px}
+.hitem,.brk{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:14px;background:color-mix(in srgb,var(--done) 9%,var(--surface));font-size:14px;text-align:left}
+.hitem>span,.brk>span{flex:1;min-width:0}
+.hitem .ic,.brk .ic{color:var(--done);flex:none}
+.brk{width:100%;margin:6px 0 2px;animation:rise 220ms var(--ease-out) both}
+.hlist .hrow{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.hmain{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}
+.hcount{min-width:44px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--done) 14%,var(--surface));color:var(--done);font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}
+.hdots{display:inline-flex;gap:3px;flex:none}
+.hdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.hdots i.on{background:var(--done)}
+.heditor{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.heditor .grid2{margin-top:8px}
+.seg{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
+.chip.day{min-width:38px;justify-content:center;padding:7px 0}
+.hweek{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.hweek li{display:grid;grid-template-columns:1fr auto 58px;align-items:center;gap:10px;font-size:14px}
+.hweek li>span:last-child{text-align:right}
+.heditor .btn.pri{background:var(--act);color:var(--onact)}

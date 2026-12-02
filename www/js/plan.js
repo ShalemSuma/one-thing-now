@@ -13,3 +13,5 @@ export function speedFactor(log) {
 
 export const openSteps = t => (t.steps && t.steps.length ? t.steps.filter(s => !s.done) : (t.done ? [] : [{ id: t.id, text: t.title, est: t.est || 15 }]));
 export const isOpen = t => !t.done && openSteps(t).length > 0;
+/** Inbox tasks without a date are not planned yet: they wait in the Inbox until given a list or a date. */
+export const isUnplanned = t => t.list === 'Inbox' && !t.due;

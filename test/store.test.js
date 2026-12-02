@@ -34,3 +34,22 @@ test('a fresh install has every setting, so screens never show undefined', () =>
   assert.deepEqual(s, { blocks: DEFAULT_BLOCKS, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' });
   assert.deepEqual(normalize({ tasks: [] }).settings, s);
 });
+
+test('parked thoughts from older versions become Inbox tasks; habits are validated', async () => {
+  const { normalize } = await import('../www/js/store.js');
+  const d = normalize({ tasks: [], parking: [{ id: 'x1', text: 'Call the bank', at: 5 }], habits: [{ name: 'Vitamins', type: 'time', time: '08:30' }], habitLog: [{ habitId: 'a', date: '2026-12-02', done: true }, { bad: 1 }] });
+  assert.deepEqual(d.tasks.map(t => [t.title, t.list, t.due]), [['Call the bank', 'Inbox', '']]);
+  assert.equal(d.parking, undefined);
+  assert.equal(d.habits[0].name, 'Vitamins');
+  assert.equal(d.habitLog.length, 1);
+});
+
+test('undated Inbox tasks stay out of the plan and are not asked for a deadline', async () => {
+  const { schedule } = await import('../www/js/schedule.js');
+  const { needsDeadline } = await import('../www/js/deadlines.js');
+  const { newTask } = await import('../www/js/tasks.js');
+  const tasks = [newTask({ id: 'i', title: 'Idea', list: 'Inbox' }), newTask({ id: 'd', title: 'Dated', list: 'Inbox', due: '2026-12-20' }), newTask({ id: 'w', title: 'Work', list: 'Work' })];
+  const s = schedule({ tasks, log: [], holidays: '', settings: {} }, new Date(2026, 11, 2, 8));
+  assert.deepEqual(s.order.sort(), ['d', 'w']);
+  assert.deepEqual(needsDeadline(tasks).map(t => t.id), ['w']);
+});

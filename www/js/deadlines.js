@@ -4,10 +4,10 @@ import { openSteps } from './plan.js';
 
 const FRIDAY = 5, WEEK = 7, MONTH_END_MIN_DAYS = 8;
 
-/** Open tasks with no deadline that have not been marked "no deadline on purpose", optionally limited to ids. */
+/** Open tasks with no deadline that have not been marked "no deadline on purpose" (Inbox tasks wait unplanned), optionally limited to ids. */
 export function needsDeadline(tasks, ids = null) {
   const only = ids ? new Set(ids) : null;
-  return tasks.filter(t => !t.done && !t.due && !t.noDeadline && (!only || only.has(t.id)));
+  return tasks.filter(t => !t.done && !t.due && !t.noDeadline && t.list !== 'Inbox' && (!only || only.has(t.id)));
 }
 
 /** One-tap choices from today. Unique dates, soonest first. */

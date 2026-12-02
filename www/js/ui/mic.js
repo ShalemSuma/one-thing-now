@@ -1,4 +1,4 @@
-// One mic button for the add sheet and the parking lot.
+// The mic button in the add sheet.
 // Tap to record and the words appear in the box as you speak (Gemini Live); tap Stop when done.
 // After Stop the whole recording is transcribed once more for a cleaner final text. Without a key, the phone's recogniser is used.
 import { transcribe } from '../ai.js';
@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { haptic } from './motion.js';
 
 const NOTHING = "Didn't catch anything. Tap the mic and try again.";
-const BOXES = { sheet: 'qa', park: 'parkin' };
+const BOXES = { sheet: 'qa' };
 const POLISH_WAIT_MS = 6000;
 const LIVE_CHECK_MS = 5000; // by now a working live session has connected and received audio // past this, keep the live words rather than make the person wait
 

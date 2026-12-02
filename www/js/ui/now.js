@@ -14,6 +14,8 @@ import { PACE, recordPace } from '../pace.js';
 import { staleCard } from './stale.js';
 import { cleanBlocks, openBlock } from '../blocks.js';
 import { holidaySet } from '../dates.js';
+import { habitStrip, breakCard } from './habits.js';
+import { breakFor } from '../habits.js';
 
 const CELEBRATE_MS = 650;
 
@@ -84,10 +86,10 @@ export function view(app) {
   const undated = needsDeadline(data.tasks).length;
   const nudge = undated ? `<button class="link" data-act="ask:open">${icon('calendar', 16)}Add deadlines (${undated} without)</button>` : '';
   const mode = modeOf(data);
-  const head = topbar('Now', { left: MENU, right: modeButton(mode) }) + (app.ui.modeOpen ? modePicker(mode) : '');
+  const head = topbar('Now', { left: MENU, right: modeButton(mode) }) + (app.ui.modeOpen ? modePicker(mode) : '') + habitStrip(app);
   if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
-  if (!c) return `${head}${paceRow(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
+  if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
   const est = Math.round((s.est || DEFAULT_EST) * f.f);
   const fresh = app.ui.lastStep !== s.id;
@@ -103,6 +105,7 @@ export function view(app) {
     <div class="factions"><button class="link" data-act="now:split"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 16)}${app.ui.splitting ? 'Splitting…' : 'Too big? Split it'}</button></div>
     <p class="cheer" id="cheer" aria-live="polite"></p>
     ${paceRow(app)}
+    ${breakCard(app)}
     ${staleCard(app, t.id)}
     ${todayBar(plan, p)}
     ${blockLine(data)}
@@ -146,6 +149,8 @@ export const actions = {
     // Logged "as planned" (the minutes shown); the pace row can correct it.
     const shown = Math.round((c.s.est || DEFAULT_EST) * speedFactor(app.data.log).f), at = Date.now();
     app.ui.pace = { at, shown, text: c.s.text.length > 60 ? c.s.text.slice(0, 57) + '…' : c.s.text };
+    const brk = breakFor(app.data, shown); // a between-tasks habit, if this step was long enough
+    app.ui.brk = brk ? { id: brk.id, name: brk.name, min: brk.min } : null;
     ctx.undoable(completeStep(app.data, c.t.id, c.s.id, shown, at), word);
   },
   'now:pace': (el, app, ctx) => {

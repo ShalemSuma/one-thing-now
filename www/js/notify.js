@@ -5,6 +5,7 @@ import { schedule } from './schedule.js';
 import { openSteps, speedFactor } from './plan.js';
 import { modeOf } from './daymode.js';
 import { agenda } from './agenda.js';
+import { habitNotifications } from './habits.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'Morning of (8:00)' };
@@ -73,8 +74,15 @@ export function wanted(data, now = new Date()) {
     const when = reminderAt(t);
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
-  out.push(...dayNotifications(data, now));
+  out.push(...dayNotifications(data, now), ...habitNotifications(data, now, hashId));
   return out.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);
+}
+
+/** The Done button on habit reminders. */
+export async function registerActions() {
+  const ln = plugin('LocalNotifications');
+  if (!ln || !ln.registerActionTypes) return;
+  try { await ln.registerActionTypes({ types: [{ id: 'HABIT', actions: [{ id: 'done', title: 'Done' }] }] }); } catch (e) { console.error('notification actions failed', e); }
 }
 
 export async function permissionState() {

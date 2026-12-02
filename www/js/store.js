@@ -3,13 +3,14 @@ import { plugin } from './native.js';
 import { DEFAULT_HOLIDAYS } from './holidays.js';
 import { isIsoDate } from './dates.js';
 import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
+import { cleanHabits } from './habits.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 1;
 export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
 
 export const blank = () => ({
-  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], parking: [], log: [], days: {},
+  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], log: [], days: {},
   holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
@@ -29,16 +30,21 @@ function cleanTask(t) {
   };
 }
 
+/** The old Parking lot became the Inbox: each parked thought turns into an Inbox task with no date. */
+const parkedToInbox = parking => arr(parking).filter(p => p && p.text).map(p => cleanTask({ id: `p-${str(p.id, 36)}`, title: str(p.text, 200), list: 'Inbox', created: p.at || Date.now() }));
+
 /** Validate untrusted data (storage or an imported backup) into the current schema. */
 export function normalize(raw) {
   const b = blank();
   if (!raw || typeof raw !== 'object') return b;
-  const tasks = arr(raw.tasks).map(cleanTask).filter(Boolean);
+  const kept = arr(raw.tasks).map(cleanTask).filter(Boolean), ids = new Set(kept.map(t => t.id));
+  const tasks = [...kept, ...parkedToInbox(raw.parking).filter(t => !ids.has(t.id))];
   const lists = [...new Set([...DEFAULT_LISTS, ...arr(raw.lists).map(x => str(x, 60)).filter(Boolean), ...tasks.map(t => t.list)])];
   const s = raw.settings || {};
   return {
     ...b, tasks, lists,
-    parking: arr(raw.parking).filter(p => p && p.text).map(p => ({ id: str(p.id, 40), text: str(p.text, 500), at: p.at || Date.now() })),
+    habits: cleanHabits(raw.habits),
+    habitLog: arr(raw.habitLog).filter(l => l && l.habitId && typeof l.date === 'string').slice(-5000),
     log: arr(raw.log).filter(l => l && l.text).slice(-2000),
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,

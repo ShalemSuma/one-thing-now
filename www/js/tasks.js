@@ -66,7 +66,7 @@ export function filterTasks(tasks, filter, query = '', now = startOfDay(new Date
     today: t => t.due && t.due <= today,
     tomorrow: t => t.due === tomorrow,
     week: t => t.due && t.due <= week,
-    inbox: t => t.list === 'Inbox' || !t.due,
+    inbox: t => t.list === 'Inbox',
     all: () => true,
   };
   const match = filter.kind === 'list' ? t => t.list === filter.value : filter.kind === 'tag' ? t => t.tags.includes(filter.value) : smart[filter.value] || smart.all;

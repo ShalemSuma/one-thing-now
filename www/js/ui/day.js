@@ -3,6 +3,7 @@ import { iso, parseD } from '../dates.js';
 import { weekDays, recentWeeks } from '../progress.js';
 import { fmtMin } from './fit.js';
 import { modeOf } from '../daymode.js';
+import { cleanHabits, weekOf } from '../habits.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 
@@ -34,6 +35,17 @@ function weekView(data) {
   </div>`;
 }
 
+/** Each habit's week as dots, with how many: a count, never a streak. */
+function habitsWeek(data) {
+  const hs = cleanHabits(data.habits);
+  if (!hs.length) return '';
+  const rows = hs.map(h => {
+    const w = weekOf(data, h.id), n = h.type === 'time' ? w.filter(Boolean).length : w.reduce((a, b) => a + b, 0);
+    return `<li><span>${esc(h.name)}</span><span class="hdots">${w.map(x => `<i class="${x ? 'on' : ''}"></i>`).join('')}</span><span class="mut small">${n} ${h.type === 'time' ? (n === 1 ? 'day' : 'days') : (n === 1 ? 'time' : 'times')}</span></li>`;
+  }).join('');
+  return `<p class="ghead">Habits this week</p><div class="card"><ul class="hweek">${rows}</ul></div>`;
+}
+
 export function view(app) {
   const d = iso(new Date());
   const done = app.data.log.filter(l => l.date === d);
@@ -45,6 +57,7 @@ export function view(app) {
     ${done.length ? `<div class="stats"><div class="stat"><b>${done.length}</b><span>${done.length === 1 ? 'step' : 'steps'}</span></div><div class="stat"><b>${mins}</b><span>min of work</span></div></div>` : '<p class="rest">Nothing ticked off today. Rest is allowed.</p>'}
     ${done.length ? `<ul class="list rdone">${done.map(l => `<li class="prow"><span class="ok">${icon('check', 16)}</span><span>${esc(l.text)}</span><span class="mut small">${l.actual || l.est ? (l.actual || l.est) + 'm' : ''}</span></li>`).join('')}</ul>` : ''}
     ${weekView(app.data)}
+    ${habitsWeek(app.data)}
     <p class="ghead">What got in the way?</p>
     <div class="chips pad">${REASONS.map(([v, label]) => `<button class="chip" aria-pressed="${sel.includes(v)}" data-act="day:reason" data-r="${esc(v)}">${esc(label)}</button>`).join('')}</div>
     <div class="card rnote"><textarea id="note" rows="2" placeholder="Note for tomorrow" aria-label="Note for tomorrow">${esc(rec.note || '')}</textarea></div>

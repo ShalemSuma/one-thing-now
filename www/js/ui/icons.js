@@ -3,6 +3,7 @@ const c = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 
 
 const PATHS = {
   menu: 'M4 6h16M4 12h16M4 18h16',
+  leaf: 'M5 19c0-8.5 6-14 15-14 0 9-6 15-14 15H5zM5 19l8-8',
   search: `${c(11, 11, 7)}M20 20l-4-4`,
   plus: 'M12 5v14M5 12h14',
   check: 'M5 12.5l4.5 4.5L19 7.5',

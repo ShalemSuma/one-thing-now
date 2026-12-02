@@ -1,6 +1,6 @@
 // App controller: state, routing, event delegation, lifecycle, live updates.
 import * as store from './store.js';
-import { reconcile } from './notify.js';
+import { reconcile, registerActions } from './notify.js';
 import { plugin, isNative } from './native.js';
 import { markBooted, applyReady, checkForUpdate } from './updater.js';
 import { icon } from './ui/icons.js';
@@ -10,7 +10,7 @@ import * as now from './ui/now.js';
 import * as tasks from './ui/tasks.js';
 import * as add from './ui/add.js';
 import * as edit from './ui/edit.js';
-import * as park from './ui/park.js';
+import * as habits from './ui/habits.js';
 import * as day from './ui/day.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
@@ -20,10 +20,11 @@ import * as stale from './ui/stale.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
+import { logHabit, dueNow } from './habits.js';
 
-const VIEWS = { now, tasks, edit, park, day, settings, ask, fit };
+const VIEWS = { now, tasks, edit, habits, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
-const TABS = [['park', 'Park', 'note'], ['day', 'Review', 'moon'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
+const TABS = [['habits', 'Habits', 'leaf'], ['day', 'Review', 'moon'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
 const FAB_ON = ['now', 'tasks'];
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
@@ -47,7 +48,7 @@ const ctx = {
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
     stopMic(app);
-    Object.assign(app.ui, { pace: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
+    Object.assign(app.ui, { pace: null, brk: null, hedit: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
     const changed = app.view !== view;
     app.view = VIEWS[view] ? view : 'now';
     if (changed) app.ui.seen = null;
@@ -59,7 +60,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
+  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }
@@ -69,8 +70,8 @@ const ACTIONS = {
 };
 
 function navHtml() {
-  const cur = NAV_OF[app.view] || app.view, parked = app.data.parking.length;
-  return TABS.map(([v, label, ic]) => `<button data-act="go" data-v="${v}" data-tab="1" aria-current="${cur === v}">${icon(ic, 24)}${label}${v === 'park' && parked ? `<span class="badge">${parked}</span>` : ''}</button>`).join('');
+  const cur = NAV_OF[app.view] || app.view, due = dueNow(app.data).length;
+  return TABS.map(([v, label, ic]) => `<button data-act="go" data-v="${v}" data-tab="1" aria-current="${cur === v}">${icon(ic, 24)}${label}${v === 'habits' && due ? `<span class="badge calm">${due}</span>` : ''}</button>`).join('');
 }
 
 let quickClosing = false;
@@ -95,14 +96,11 @@ function renderQuick() {
 function render(opts = {}) {
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
   if (app.quick) return renderQuick();
-  if ($('parkin')) app.ui.parkText = $('parkin').value;
   const fab = FAB_ON.includes(app.view) && !app.ui.sheet ? `<button class="fab" data-act="sheet:open" aria-label="Add task">${icon('plus', 28)}</button>` : '';
   $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
   $('nav').innerHTML = navHtml();
   app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;
   if (opts.keepFocus) { const el = $(opts.keepFocus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
-  // A redraw can remove the focused Park input without a focusout event; keep the tabs in step.
-  document.body.classList.toggle('typing-park', !!document.activeElement && document.activeElement.id === 'parkin');
 }
 
 async function run(name, el) {
@@ -123,10 +121,7 @@ async function maybeCheckForUpdate() {
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) run(el.dataset.act, el); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-input]'); if (el) run(el.dataset.input, el); });
-// While typing a stray thought, the Park bar sits on the keyboard and the tabs step aside.
-document.addEventListener('focusin', e => { if (e.target.id === 'parkin') document.body.classList.add('typing-park'); });
-document.addEventListener('focusout', e => { if (e.target.id === 'parkin') document.body.classList.remove('typing-park'); });
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'parkf') run('park:add', e.target); });
+document.addEventListener('submit', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
 window.addEventListener('pagehide', () => store.flush());
 
@@ -203,7 +198,13 @@ async function boot() {
   const ln = plugin('LocalNotifications');
   if (ln) {
     try { const p = await ln.checkPermissions(); if (p.display === 'prompt' || p.display === 'prompt-with-rationale') await ln.requestPermissions(); } catch (e) { console.error('notification permission failed', e); }
-    ln.addListener('localNotificationActionPerformed', () => ctx.go('now'));
+    await registerActions();
+    // A habit reminder's Done button records the habit; any other tap opens Now.
+    ln.addListener('localNotificationActionPerformed', a => {
+      const ex = (a && a.notification && a.notification.extra) || {};
+      if (a && a.actionId === 'done' && ex.habitId) { ctx.commit(logHabit(app.data, ex.habitId, true, new Date(), ex.date)); snack('Habit done.'); return; }
+      ctx.go('now');
+    });
   }
   reconcile(app.data);
   maybeCheckForUpdate();
