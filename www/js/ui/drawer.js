@@ -29,7 +29,7 @@ export function drawer(app) {
   const tags = [...new Set(app.data.tasks.filter(t => !t.done).flatMap(t => t.tags))].sort();
   return `<div class="scrim drawer-scrim" data-act="drawer:close"></div>
   <aside class="drawer" aria-label="Lists">
-    <h2>One Thing Now</h2>
+    <h2>Tasks</h2>
     ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
     <h4>Lists</h4>${lists.map(l => item(app, { kind: 'list', value: l }, l, 'folder')).join('')}
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>

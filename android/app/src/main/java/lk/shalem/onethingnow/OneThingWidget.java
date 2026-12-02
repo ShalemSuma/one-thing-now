@@ -75,7 +75,7 @@ public class OneThingWidget extends AppWidgetProvider {
 
         JSONObject snap = read(context);
         applyStyle(v, snap == null ? null : snap.optJSONObject("style"));
-        if (snap == null) return empty(v, "Open One Thing Now once to show your step here.");
+        if (snap == null) return empty(v, "Open Tasks once to show your step here.");
         JSONObject now = snap.optJSONObject("now");
         if (now == null) return empty(v, "All clear ✨  Tap + to add.");
 

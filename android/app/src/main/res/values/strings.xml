@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">One Thing Now</string>
-    <string name="title_activity_main">One Thing Now</string>
+    <string name="app_name">Tasks</string>
+    <string name="title_activity_main">Tasks</string>
     <string name="package_name">lk.shalem.onethingnow</string>
     <string name="custom_url_scheme">lk.shalem.onethingnow</string>
     <string name="widget_title">Now</string>

@@ -1,6 +1,6 @@
 {
   "appId": "lk.shalem.onethingnow",
-  "appName": "One Thing Now",
+  "appName": "Tasks",
   "webDir": "www",
   "plugins": {
     "LocalNotifications": { "smallIcon": "ic_stat_icon", "iconColor": "#1F4FE0" }

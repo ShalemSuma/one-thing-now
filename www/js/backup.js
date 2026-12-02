@@ -9,12 +9,12 @@ export const TASKS_FORMAT = 'one-thing-now-tasks';
 const MAX_IMPORT = 100;
 
 export async function exportBackup(data) {
-  const name = `one-thing-now-${iso(new Date())}.json`;
+  const name = `tasks-backup-${iso(new Date())}.json`;
   const json = JSON.stringify({ ...data, settings: { ...data.settings, aiKey: '' } }, null, 1);
   const fs = plugin('Filesystem'), share = plugin('Share');
   if (fs && share) {
     const { uri } = await fs.writeFile({ path: name, data: json, directory: 'CACHE', encoding: 'utf8' });
-    await share.share({ title: 'One Thing Now backup', files: [uri] });
+    await share.share({ title: 'Tasks backup', files: [uri] });
     return 'Choose where to keep the backup (Drive, email, Files).';
   }
   const a = document.createElement('a');
@@ -44,7 +44,7 @@ function fromGenerated(raw) {
  */
 export function parseImport(text) {
   let raw;
-  try { raw = JSON.parse(stripFence(text)); } catch (e) { throw new Error('That is not a One Thing Now file (not JSON).'); }
+  try { raw = JSON.parse(stripFence(text)); } catch (e) { throw new Error('That is not a Tasks file (not JSON).'); }
   const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.tasks) ? raw.tasks : null;
   if (!list) throw new Error('That file has no tasks in it.');
   const isBackup = !Array.isArray(raw) && raw.format !== TASKS_FORMAT && (raw.settings || raw.version) && list.every(t => t && t.id);
