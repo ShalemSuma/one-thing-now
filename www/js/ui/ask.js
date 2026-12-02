@@ -5,6 +5,8 @@ import { parseD, fmtDay } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, topbar, BACK } from './util.js';
 import { haptic } from './motion.js';
+import { schedule } from '../schedule.js';
+import { overloadBanner } from './fit.js';
 
 /** Open the prompt for these task ids (or every task missing a deadline). Returns false when none need one. */
 export function startAsk(app, ctx, ids = null, opts = {}) {
@@ -27,7 +29,7 @@ export function view(app) {
   const head = topbar('Deadlines', { left: BACK('now') });
   if (!t) {
     const set = a ? a.queue.filter(id => (app.data.tasks.find(x => x.id === id) || {}).due).length : 0;
-    return `${head}<div class="empty">${icon('calendar', 56)}<b>All set</b>${set ? `${set} deadline${set === 1 ? '' : 's'} added.` : 'Nothing left to ask.'}
+    return `${head}${app.quick ? '' : overloadBanner(schedule(app.data))}<div class="empty">${icon('calendar', 56)}<b>All set</b>${set ? `${set} deadline${set === 1 ? '' : 's'} added.` : 'Nothing left to ask.'}
       <p><button class="btn pri" data-act="go" data-v="now">${icon('target', 18)}Go to Now</button></p></div>`;
   }
   const opts = deadlineOptions();

@@ -30,8 +30,9 @@ export function view(app) {
     <p class="ghead">AI</p>${aiCard(s)}
     <p class="ghead">Reminders</p><div class="card"><div class="row">${notif}</div></div>
     <p class="ghead">Time you have</p>
-    <div class="card"><div class="grid2"><div><label for="s-work">Work minutes / day</label><input id="s-work" type="number" inputmode="numeric" value="${s.workMin}"></div>
-      <div><label for="s-life">Personal minutes / day</label><input id="s-life" type="number" inputmode="numeric" value="${s.lifeMin}"></div></div>
+    <div class="card"><div class="grid2"><div><label for="s-work">Work minutes a day</label><input id="s-work" type="number" inputmode="numeric" value="${s.workMin}"></div>
+      <div><label for="s-life">Personal minutes a day</label><input id="s-life" type="number" inputmode="numeric" value="${s.lifeMin}"></div></div>
+      <p class="small mut" style="margin-top:10px">Shared by all tasks of that kind. The plan fills each day up to this, earliest deadline first, and warns when something won't fit.</p>
       ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From earlier timed steps, you take ${f.f.toFixed(2)}× the estimate.</p>`}</div>
     <p class="ghead">Sri Lanka holidays</p>
     <div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="6">${esc(app.data.holidays)}</textarea></div>

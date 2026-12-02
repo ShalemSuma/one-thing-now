@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { schedule, upNext, budgetThatFits, suggestedMoves } from '../www/js/schedule.js';
+
+const TODAY = new Date(2026, 11, 2); // Wednesday 2 Dec 2026
+let n = 0;
+const steps = (...mins) => mins.map(m => ({ id: `s${n++}`, text: 'x', est: m, done: false }));
+const task = o => ({ id: o.title, list: 'Personal', kind: 'life', stakes: 2, due: '', time: '', done: false, created: n++, steps: [], ...o });
+const data = (tasks, settings = {}, log = []) => ({ tasks, log, holidays: '', settings: { workMin: 180, lifeMin: 90, ...settings } });
+
+test('time is shared: two tasks due the same day are planned one after the other, earliest deadline first', () => {
+  const d = data([
+    task({ title: 'B', due: '2026-12-06', steps: steps(90, 90) }),
+    task({ title: 'A', due: '2026-12-04', steps: steps(90) }),
+  ]);
+  const s = schedule(d, TODAY);
+  assert.deepEqual(s.order, ['A', 'B']);
+  assert.deepEqual([s.byId.A.start, s.byId.A.finish, s.byId.A.status], ['2026-12-02', '2026-12-02', 'go']);
+  assert.deepEqual([s.byId.B.start, s.byId.B.finish], ['2026-12-03', '2026-12-04']);
+  assert.equal(s.overload.length, 0);
+});
+
+test('too much before a deadline is reported with the hours needed and the room there is', () => {
+  // 6 h of personal work due Friday; 90 min a day Wed-Fri gives 4.5 h.
+  const d = data([task({ title: 'Big', due: '2026-12-04', steps: steps(60, 60, 60, 60, 60, 60) })]);
+  const s = schedule(d, TODAY);
+  assert.equal(s.byId.Big.status, 'late');
+  assert.equal(s.byId.Big.finish, '2026-12-05');
+  assert.deepEqual(s.overload, [{ kind: 'life', by: '2026-12-04', need: 360, room: 270, ids: ['Big'] }]);
+});
+
+test('work only uses business days and the holiday list', () => {
+  const d = { ...data([task({ title: 'W', kind: 'work', due: '2026-12-08', steps: steps(60, 60, 60, 60) })], { workMin: 120 }), holidays: '2026-12-07 Test holiday' };
+  const s = schedule(d, new Date(2026, 11, 4)); // Fri: 2 h Fri, weekend skipped, Mon is a holiday, 2 h Tue
+  assert.deepEqual([s.byId.W.start, s.byId.W.finish, s.byId.W.status], ['2026-12-04', '2026-12-08', 'soon']);
+});
+
+test("today's budget shrinks by what was already done today", () => {
+  const d = data([task({ title: 'A', due: '2026-12-10', steps: steps(60) })], {}, [{ taskId: 'A', est: 60, date: '2026-12-02' }]);
+  const s = schedule(d, TODAY);
+  // 90 - 60 = 30 minutes left today, so the hour is split over today and tomorrow.
+  assert.deepEqual([s.byId.A.start, s.byId.A.finish], ['2026-12-02', '2026-12-03']);
+  assert.equal(s.today.life.room, 30);
+});
+
+test('undated tasks fill the time after dated ones; Now order follows the plan', () => {
+  const d = data([
+    task({ title: 'Undated', steps: steps(30) }),
+    task({ title: 'Work soon', kind: 'work', due: '2026-12-03', steps: steps(30) }),
+    task({ title: 'Life later', due: '2026-12-20', steps: steps(30) }),
+    task({ title: 'Done', done: true, due: '2026-12-02' }),
+  ]);
+  assert.deepEqual(upNext(d, TODAY).map(t => t.title), ['Work soon', 'Life later', 'Undated']);
+  assert.equal(schedule(d, TODAY).byId.Undated.status, 'none');
+});
+
+test('overdue tasks come first and are marked overdue, but do not count as overload', () => {
+  const d = data([task({ title: 'Old', due: '2026-11-30', steps: steps(30) }), task({ title: 'New', due: '2026-12-09', steps: steps(30) })]);
+  const s = schedule(d, TODAY);
+  assert.equal(s.order[0], 'Old');
+  assert.equal(s.byId.Old.status, 'over');
+  assert.equal(s.overload.length, 0);
+});
+
+test('fixes: the daily time that fits everything, and new dates for what does not fit', () => {
+  const d = data([
+    task({ title: 'Urgent', due: '2026-12-03', steps: steps(90, 90) }),
+    task({ title: 'Later', due: '2026-12-04', steps: steps(90) }),
+  ]);
+  // Urgent needs 3 h by Thu (room 3 h); with Later that is 4.5 h by Fri (room 4.5 h): fits exactly.
+  assert.equal(schedule(d, TODAY).overload.length, 0);
+  const tight = data([...d.tasks, task({ title: 'Extra', due: '2026-12-04', steps: steps(60) })]);
+  const s = schedule(tight, TODAY);
+  assert.equal(s.overload[0].by, '2026-12-04');
+  assert.deepEqual(suggestedMoves(s, tight), [{ id: 'Extra', title: 'Extra', from: '2026-12-04', to: '2026-12-05' }]);
+  assert.equal(budgetThatFits(tight, 'life', TODAY), 110); // 5.5 h over 3 days
+  assert.equal(budgetThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), 'life', TODAY), null);
+});
+
+test('steps done earlier and the pace factor change the time needed', () => {
+  const t = task({ title: 'A', due: '2026-12-31', steps: [{ id: 'd', text: 'x', est: 60, done: true }, ...steps(30)] });
+  assert.equal(schedule(data([t]), TODAY).byId.A.left, 30);
+  const slow = [1, 2, 3].map(() => ({ est: 10, actual: 20, date: '2026-11-01' }));
+  assert.equal(schedule(data([t], {}, slow), TODAY).byId.A.left, 60);
+});
+
+test('fmtMin words minutes the way the screens show them', async () => {
+  const { fmtMin } = await import('../www/js/ui/fit.js');
+  assert.deepEqual([fmtMin(45), fmtMin(60), fmtMin(90), fmtMin(4506), fmtMin(125.4)], ['45 min', '1 h', '1 h 30', '75 h', '2 h 05']);
+});

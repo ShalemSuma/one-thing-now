@@ -15,12 +15,13 @@ import * as day from './ui/day.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
+import * as fit from './ui/fit.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, isQuickAdd, closeQuickAdd } from './widget.js';
 
-const VIEWS = { now, tasks, edit, park, day, settings, ask };
+const VIEWS = { now, tasks, edit, park, day, settings, ask, fit };
 const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
-const NAV_OF = { edit: 'tasks', settings: 'tasks' };
+const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
 const FAB_ON = ['now', 'tasks'];
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
 
@@ -55,7 +56,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions,
+  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions,
   go: el => ctx.go(el.dataset.v),
   'quick:close': () => closeQuick(),
 };

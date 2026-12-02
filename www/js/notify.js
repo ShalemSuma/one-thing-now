@@ -1,7 +1,7 @@
 // Reminders via native local notifications (fire even when the app is closed).
 import { plugin } from './native.js';
 import { parseD } from './dates.js';
-import { rank } from './plan.js';
+import { schedule } from './schedule.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'Morning of (8:00)' };
 const DEFAULT_TIME = '09:00', MORNING = '08:00', START_NUDGE = '09:00', MAX_SCHEDULED = 200;
@@ -25,8 +25,11 @@ export function wanted(data, now = new Date()) {
     const when = reminderAt(t);
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
-  for (const { t, p } of rank(data)) {
-    const when = at(`${p.startBy.getFullYear()}-${String(p.startBy.getMonth() + 1).padStart(2, '0')}-${String(p.startBy.getDate()).padStart(2, '0')}`, START_NUDGE);
+  const plan = schedule(data, now);
+  for (const t of data.tasks) {
+    const p = plan.byId[t.id];
+    if (!p || !p.start || !t.due) continue;
+    const when = at(p.start, START_NUDGE);
     if (when > now) out.push({ id: hashId(t.id + ':s'), title: `Start today: ${t.title}`, body: 'Open the app for the first small step.', schedule: { at: when, allowWhileIdle: true } });
   }
   return out.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);

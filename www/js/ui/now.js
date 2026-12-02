@@ -1,5 +1,7 @@
 // The screen that matters: one task, one step, a focus ring. Readable in five seconds.
-import { rank, speedFactor, openSteps, nextUndated } from '../plan.js';
+import { speedFactor, openSteps } from '../plan.js';
+import { schedule } from '../schedule.js';
+import { overloadBanner, fmtMin } from './fit.js';
 import { needsDeadline } from '../deadlines.js';
 import { completeStep, replaceStep, uid } from '../tasks.js';
 import { splitStep } from '../ai.js';
@@ -10,22 +12,30 @@ import { wait, haptic } from './motion.js';
 
 const CELEBRATE_MS = 650;
 
-const LABEL = { go: 'On track', soon: 'Start today', late: 'Behind: using buffer', over: 'Overdue' };
+const LABEL = { go: 'On track', soon: 'Tight', late: "Won't fit by the deadline", over: 'Overdue' };
 const SPLIT_MAX = 10, DEFAULT_EST = 15;
 const R = 94;
 
-/** The step to do now: the most urgent dated task, or else an undated one (p is null then). */
+/** The step to do now: first in the day-by-day plan. p is the task's plan entry; plan is the whole plan. */
 export function current(data) {
-  const top = rank(data)[0];
-  if (top) return { ...top, s: openSteps(top.t)[0] };
-  const t = nextUndated(data);
-  return t ? { t, p: null, s: openSteps(t)[0] } : null;
+  const plan = schedule(data);
+  const id = plan.order[0];
+  const t = id && data.tasks.find(x => x.id === id);
+  return t ? { t, p: plan.byId[id], s: openSteps(t)[0], plan } : null;
 }
 
 function stateLine(t, p) {
-  if (!p) return `<span class="state go">No deadline · ${esc(t.list)}</span>`;
+  if (p.status === 'none') return `<span class="state go">No deadline · ${esc(t.list)}</span>`;
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
-  return `<span class="state ${p.status}">${t.due < iso(new Date()) ? LABEL.over : LABEL[p.status]} · due ${esc(due)}</span>`;
+  const cls = p.status === 'over' ? 'late' : p.status;
+  return `<span class="state ${cls}">${LABEL[p.status]} · due ${esc(due)}</span>`;
+}
+
+/** What today's time holds, so the plan is visible. */
+function todayLine(plan, p) {
+  const parts = [['work', 'work'], ['life', 'personal']].filter(([k]) => plan.today[k].planned > 0).map(([k, name]) => `${fmtMin(plan.today[k].planned)} ${name}`);
+  if (p.start && p.start > iso(new Date())) return `<p class="mut small">Today's time is used. This is next, if you want to keep going.</p>`;
+  return parts.length ? `<p class="mut small">Planned today: ${parts.join(' · ')}</p>` : '';
 }
 
 // No timer: the step and its rough size, then Done whenever it is done.
@@ -48,12 +58,12 @@ export function view(app) {
   const nudge = undated ? `<button class="link" data-act="ask:open">${icon('calendar', 16)}Add deadlines (${undated} without)</button>` : '';
   const head = topbar('Now', { left: MENU });
   if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
-  const { t, p, s } = c, f = speedFactor(data.log);
+  const { t, p, s, plan } = c, f = speedFactor(data.log);
   const est = Math.round((s.est || DEFAULT_EST) * f.f);
   const left = openSteps(t).length - 1;
   const fresh = app.ui.lastStep !== s.id;
   app.ui.lastStep = s.id;
-  return `${head}<section class="focus${fresh ? ' fresh' : ''}">
+  return `${head}${overloadBanner(plan)}<section class="focus${fresh ? ' fresh' : ''}">
     ${stateLine(t, p)}
     <p class="ftask">${s.text === t.title ? 'One step' : esc(t.title)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
@@ -62,6 +72,7 @@ export function view(app) {
     <div class="fbtns"><button class="btn pri big" data-act="now:done">${icon('check', 20)}Done</button></div>
     <div class="factions"><button class="link" data-act="now:split"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 16)}${app.ui.splitting ? 'Splitting…' : 'Too big? Split it'}</button></div>
     ${left > 0 ? `<p class="mut small">${left} more step${left === 1 ? '' : 's'} after this</p>` : ''}
+    ${todayLine(plan, p)}
     ${status(app.msg)}
     ${nudge}
   </section>`;

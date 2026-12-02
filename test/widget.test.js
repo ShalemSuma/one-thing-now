@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { widgetSnapshot } from '../www/js/widget.js';
-import { upNext } from '../www/js/plan.js';
+import { upNext } from '../www/js/schedule.js';
 
 const now = new Date(2026, 11, 2);
 const step = (text, done = false, est = 20) => ({ id: text, text, est, done });

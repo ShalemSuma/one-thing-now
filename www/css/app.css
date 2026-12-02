@@ -306,3 +306,11 @@ html.quick #nav{display:none}
 .quickask{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .quickask .top{display:none}
 .quickask .ask{padding-top:0}
+
+/* Overload banner and the Make it fit screen */
+.banner{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:4px 16px 8px;padding:12px 14px;border-radius:16px;width:calc(100% - 32px);
+  background:color-mix(in srgb,var(--late) 12%,transparent);color:var(--late);font-size:14px;font-weight:600;line-height:1.35}
+.banner b{display:block;margin-top:4px;text-decoration:underline}
+.fitrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0}
+.fitrow>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fitrow .row{flex:none;gap:6px}

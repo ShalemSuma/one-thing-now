@@ -13,11 +13,18 @@ test('reminder times', () => {
   assert.equal(reminderAt(newTask({ remind: 'at' })), null);
 });
 
-test('wanted includes future reminders and start-by nudges only', () => {
-  const data = { ...blank(), holidays: '', tasks: [newTask({ id: 'a', title: 'Rent', due: '2026-12-20', remind: 'at' }), newTask({ id: 'b', title: 'Old', due: '2026-11-01', remind: 'at' })] };
-  const list = wanted(data, new Date(2026, 11, 1, 10));
+test('wanted includes future reminders and a nudge on the day the plan starts a task', () => {
+  const big = { id: 's', text: 'Write', est: 90, done: false };
+  const data = { ...blank(), holidays: '', tasks: [
+    newTask({ id: 'a', title: 'Rent', due: '2026-12-20', remind: 'at' }),
+    newTask({ id: 'b', title: 'Old', due: '2026-11-01', remind: 'at' }),
+    newTask({ id: 'c', title: 'Essay', kind: 'life', due: '2026-12-20', steps: [big, { ...big, id: 't' }] }),
+  ] };
+  const list = wanted(data, new Date(2026, 11, 1, 7)); // 07:00: today's 09:00 nudges are still ahead
   assert.ok(list.some(n => n.title === 'Rent'));
   assert.ok(list.some(n => n.title === 'Start today: Rent'));
   assert.ok(!list.some(n => n.title === 'Old'));
+  assert.ok(list.some(n => n.title === 'Start today: Essay'));
+  assert.ok(!wanted(data, new Date(2026, 11, 1, 10)).some(n => n.title === 'Start today: Rent')); // 09:00 already passed
   assert.equal(new Set(list.map(n => n.id)).size, list.length);
 });

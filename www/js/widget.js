@@ -1,6 +1,7 @@
 // Home-screen widget feed. The Android widget cannot run this app's code, so after every change
 // the app writes a small summary to shared storage ("onething.widget") and asks the widget to redraw.
-import { upNext, openSteps } from './plan.js';
+import { openSteps } from './plan.js';
+import { upNext } from './schedule.js';
 import { plugin } from './native.js';
 
 export const WIDGET_KEY = 'onething.widget';
