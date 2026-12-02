@@ -31,7 +31,8 @@ function chipsHtml(s) {
     q.due && `<span class="pill">${icon('calendar', 13)}${esc(fmtDay(parseD(q.due)))}${q.time ? ' ' + esc(fmtTime(q.time)) : ''}</span>`,
     !q.due && q.time && `<span class="pill">${icon('clock', 13)}${esc(fmtTime(q.time))}</span>`,
     q.repeat !== 'none' && `<span class="pill">${icon('repeat', 13)}${esc(REPEATS[q.repeat])}</span>`,
-    q.list && `<span class="pill">${icon('folder', 13)}${esc(q.list)}</span>`,
+    q.list && `<span class="pill">${esc(q.list)}</span>`,
+    q.est && `<span class="pill">${icon('clock', 13)}${q.est} min</span>`,
     ...q.tags.map(t => `<span class="pill">#${esc(t)}</span>`),
     q.stakes && `<span class="pill warm">${icon('flag', 13)}${STAKE_NAME[q.stakes]}</span>`,
   ].filter(Boolean).join('');
@@ -59,7 +60,6 @@ export function sheet(app) {
       <button class="ib${s.date || s.showDates ? ' on' : ''}" data-act="sheet:dates" aria-label="Date">${icon('calendar')}</button>
       <button class="ib" data-act="sheet:stakes" aria-label="Stakes" style="${st ? `color:var(--p${st})` : ''}">${icon('flag')}</button>
       <button class="ib" data-act="sheet:insert" data-t="#" aria-label="Tag">${icon('hash')}</button>
-      <button class="ib" data-act="sheet:insert" data-t="~" aria-label="List">${icon('folder')}</button>
       ${micButton(app, 'sheet')}
       <button class="plan" data-act="sheet:plan"${s.busy ? ' disabled' : ''}>${icon('sparkles', 18)}${s.busy ? 'Planning…' : 'Plan'}</button>
       <button class="go" data-act="sheet:add" aria-label="Add"${s.busy ? ' disabled' : ''}>${icon('send')}</button>
@@ -129,7 +129,7 @@ export const actions = {
     const q = understood(s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const list = q.list || 'Inbox';
-    const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list, stakes: q.stakes || 2, repeat: q.due ? q.repeat : 'none', kind: kindFor(list), remind: remindFor(q.due, q.time) });
+    const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list, stakes: q.stakes || 2, est: q.est || 15, repeat: q.due ? q.repeat : 'none', kind: kindFor(list), remind: remindFor(q.due, q.time) });
     await closeSheet();
     app.ui.sheet = null; app.msg = null;
     ctx.undoable(upsertTask(app.data, t), `Added "${t.title}".`);

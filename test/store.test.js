@@ -21,3 +21,8 @@ test('noDeadline survives saving only while the task has no date', () => {
   const d = normalize({ tasks: [{ id: 'a', title: 'x', noDeadline: true }, { id: 'b', title: 'y', noDeadline: true, due: '2026-12-11' }] });
   assert.deepEqual(d.tasks.map(t => t.noDeadline), [true, false]);
 });
+
+test('a task keeps its own time (tasks without steps), clamped', () => {
+  const d = normalize({ tasks: [{ id: 'a', title: 'x', est: 5 }, { id: 'b', title: 'y', est: 900 }, { id: 'c', title: 'z' }] });
+  assert.deepEqual(d.tasks.map(t => t.est), [5, 240, 15]);
+});

@@ -7,7 +7,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 export const TINY_START_MAX = 3;
 
 export function newTask(o = {}) {
-  return { id: uid(), title: '', list: 'Inbox', tags: [], due: '', time: '', remind: 'none', repeat: 'none', kind: 'work', stakes: 2, anxious: false, noDeadline: false, notes: '', done: false, doneAt: null, created: Date.now(), steps: [], ...o };
+  return { id: uid(), title: '', list: 'Inbox', tags: [], due: '', time: '', remind: 'none', repeat: 'none', kind: 'work', stakes: 2, anxious: false, noDeadline: false, est: 15, notes: '', done: false, doneAt: null, created: Date.now(), steps: [], ...o };
 }
 
 /** Anxious tasks always start with a 2-minute "just open it" step. */

@@ -9,6 +9,7 @@ import { startAsk } from './ask.js';
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const KINDS = { work: 'Business days', life: 'Every day' };
 const EST = { min: 2, max: 60, def: 15 };
+const TASK_EST = { min: 2, max: 240, choices: [5, 10, 15, 30, 60] };
 
 function prop(ic, label, control, forId = '') {
   return `<div class="prop">${icon(ic, 20)}<${forId ? `label for="${forId}"` : 'span'} class="lbl">${label}</${forId ? 'label' : 'span'}>${control}</div>`;
@@ -29,12 +30,12 @@ export function view(app) {
   const back = isNew ? 'sheet' : 'tasks';
   const minutes = d.steps.filter(s => !s.done).reduce((a, s) => a + (Number(s.est) || 0), 0);
   return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>
-      <span class="dchip" style="color:var(--ink)">${icon('folder', 16)}<select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
+      <span class="dchip ${d.kind === 'life' ? 'k-life' : 'k-work'}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
       <span class="sp"></span>
       ${isNew ? '' : `<button class="ib" data-act="edit:del" aria-label="Delete task">${icon('trash')}</button>`}</header>
     ${app.ui.confirmDel ? `<div class="confirm"><p style="margin:0 0 10px">Delete "${esc(d.title)}" for good?</p><div class="row"><button class="btn danger" data-act="edit:delyes">Delete</button><button class="btn" data-act="edit:delno">Keep</button></div></div>` : ''}
     <div class="dhead">
-      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb p${d.stakes}" data-act="edit:complete" aria-label="Mark task done"></button>`}
+      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb ${d.kind === 'life' ? 'k-life' : 'k-work'}" data-act="edit:complete" aria-label="Mark task done"></button>`}
       <div class="dates">
         <label class="dchip${d.due ? '' : ' none'}">${icon('calendar', 16)}<input id="e-due" type="date" value="${esc(d.due)}" aria-label="Hard deadline"></label>
         <label class="dchip${d.time ? '' : ' none'}">${icon('clock', 16)}<input id="e-time" type="time" value="${esc(d.time)}" aria-label="Time"></label>
@@ -43,6 +44,9 @@ export function view(app) {
     ${status(app.msg)}
     <input class="titlein" id="e-title" value="${esc(d.title)}" placeholder="What needs doing?" aria-label="Task name">
     <textarea class="descin" id="e-notes" rows="2" placeholder="Description" aria-label="Description">${esc(d.notes)}</textarea>
+    ${d.steps.length ? '' : `<p class="ghead">Time it takes</p>
+    <div class="estrow pad"><div class="chiprow">${TASK_EST.choices.map(m => `<button class="chip" aria-pressed="${(d.est || EST.def) === m}" data-act="edit:est" data-m="${m}">${m < 60 ? m + ' min' : m / 60 + ' h'}</button>`).join('')}</div>
+      <label class="small mut" for="e-est">Or minutes</label><input id="e-est" class="mins" type="number" inputmode="numeric" min="${TASK_EST.min}" max="${TASK_EST.max}" value="${d.est || EST.def}"></div>`}
     <p class="ghead" style="display:flex;justify-content:space-between"><span>Steps</span><span>${minutes ? `about ${minutes} min` : ''}</span></p>
     <ul class="steps">${d.steps.map(stepRow).join('')}</ul>
     <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>
@@ -61,12 +65,14 @@ export function view(app) {
 function read(d) {
   if (!$('e-title')) return d;
   const steps = d.steps.map((s, i) => ({ ...s, text: ($(`st-${i}`) ? $(`st-${i}`).value : s.text).trim(), est: Math.min(EST.max, Math.max(EST.min, Math.round(Number(val(`se-${i}`)) || EST.def))) }));
-  return { ...d, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
+  const est = $('e-est') ? Math.min(TASK_EST.max, Math.max(TASK_EST.min, Math.round(Number(val('e-est')) || d.est || EST.def))) : d.est;
+  return { ...d, est, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
     list: val('e-newlist').trim().slice(0, 60) || val('e-list'), kind: val('e-kind'),
     tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
 }
 
 export const actions = {
+  'edit:est': (el, app, ctx) => { app.ui.draft = { ...read(app.ui.draft), est: Number(el.dataset.m) }; ctx.render(); },
   'edit:open': (el, app, ctx) => { const t = app.data.tasks.find(x => x.id === el.dataset.id); if (t) { app.ui.draft = t; app.msg = null; ctx.go('edit', { keepDraft: true }); } },
   'edit:back': (el, app, ctx) => {
     ctx.go(el.dataset.v === 'sheet' ? (app.ui.prevView || 'tasks') : 'tasks');

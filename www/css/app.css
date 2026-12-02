@@ -360,3 +360,7 @@ input[type=range]{padding:0;background:none;accent-color:var(--act);height:32px}
 .toggle{display:flex;gap:12px;align-items:flex-start;margin-top:14px;cursor:pointer}
 .toggle input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--act);padding:0}
 .toggle>span{display:flex;flex-direction:column;gap:2px}
+
+.estrow{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.estrow .mins{width:110px}
+.dchip .ldot{margin:0 2px 0 4px}
