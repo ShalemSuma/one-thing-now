@@ -1,6 +1,6 @@
 // Deadline prompting: which tasks still need a deadline, and the one-tap choices offered for them.
 import { iso, addDays, startOfDay } from './dates.js';
-import { openSteps } from './plan.js';
+import { openSteps, minsOf } from './plan.js';
 
 const FRIDAY = 5, WEEK = 7, MONTH_END_MIN_DAYS = 8;
 
@@ -30,7 +30,7 @@ export function deadlineOptions(today = new Date()) {
 
 /** Rough size of what is left, to help choose a realistic date. */
 export function workLeft(t) {
-  const min = openSteps(t).reduce((n, s) => n + (s.est || 15), 0);
+  const min = openSteps(t).reduce((n, s) => n + minsOf(s), 0);
   return min >= 90 ? `about ${Math.round(min / 60)} hours of work` : `about ${min} minutes of work`;
 }
 

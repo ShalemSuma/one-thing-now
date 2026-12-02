@@ -1,7 +1,7 @@
 // Pure task operations. Every function returns new data; nothing is mutated.
 import { iso, addDays, parseD, startOfDay } from './dates.js';
 import { advance } from './recur.js';
-import { openSteps } from './plan.js';
+import { openSteps, minsOf } from './plan.js';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const TINY_START_MAX = 3;
@@ -37,7 +37,7 @@ export function completeStep(data, taskId, stepId, actualMin, now = Date.now()) 
   if (!t) return data;
   const step = openSteps(t).find(s => s.id === stepId);
   if (!step) return data;
-  const entry = { taskId, text: step.text, est: step.est || 15, actual: actualMin || null, date: iso(new Date(now)), at: now };
+  const entry = { taskId, text: step.text, est: minsOf(step), actual: actualMin || null, date: iso(new Date(now)), at: now };
   let updated = t.steps.length ? { ...t, steps: t.steps.map(s => (s.id === stepId ? { ...s, done: true, actual: actualMin || null } : s)) } : t;
   if (!openSteps(updated).length || !t.steps.length) updated = finishTask(data, updated, now);
   return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: null };

@@ -32,7 +32,7 @@ function chipsHtml(s) {
     !q.due && q.time && `<span class="pill">${icon('clock', 13)}${esc(fmtTime(q.time))}</span>`,
     q.repeat !== 'none' && `<span class="pill">${icon('repeat', 13)}${esc(REPEATS[q.repeat])}</span>`,
     q.list && `<span class="pill">${esc(q.list)}</span>`,
-    q.est && `<span class="pill">${icon('clock', 13)}${q.est} min</span>`,
+    q.est != null && `<span class="pill">${icon('clock', 13)}${q.est ? q.est + ' min' : 'quick · 0 min'}</span>`,
     ...q.tags.map(t => `<span class="pill">#${esc(t)}</span>`),
     q.stakes && `<span class="pill warm">${icon('flag', 13)}${STAKE_NAME[q.stakes]}</span>`,
   ].filter(Boolean).join('');
@@ -129,7 +129,7 @@ export const actions = {
     const q = understood(s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const list = q.list || 'Inbox';
-    const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list, stakes: q.stakes || 2, est: q.est || 15, repeat: q.due ? q.repeat : 'none', kind: kindFor(list), remind: remindFor(q.due, q.time) });
+    const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list, stakes: q.stakes || 2, est: q.est ?? 15, repeat: q.due ? q.repeat : 'none', kind: kindFor(list), remind: remindFor(q.due, q.time) });
     await closeSheet();
     app.ui.sheet = null; app.msg = null;
     ctx.undoable(upsertTask(app.data, t), `Added "${t.title}".`);

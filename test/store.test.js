@@ -53,3 +53,10 @@ test('undated Inbox tasks stay out of the plan and are not asked for a deadline'
   assert.deepEqual(s.order.sort(), ['d', 'w']);
   assert.deepEqual(needsDeadline(tasks).map(t => t.id), ['w']);
 });
+
+test('a 0-minute estimate survives normalising, for tasks and steps', () => {
+  const d = normalize({ tasks: [{ id: 'a', title: 'Ping', est: 0, steps: [{ id: 's', text: 'Send it', est: 0 }] }, { id: 'b', title: 'No est' }] });
+  assert.equal(d.tasks[0].est, 0);
+  assert.equal(d.tasks[0].steps[0].est, 0);
+  assert.equal(d.tasks[1].est, 15);
+});

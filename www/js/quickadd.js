@@ -67,9 +67,9 @@ export function quickParse(input, now = startOfDay(new Date())) {
   while ((m = state.text.match(/(^|\s)#([\p{L}\p{N}_-]+)/u))) { tags.push(m[2].toLowerCase()); take(state, /(^|\s)#[\p{L}\p{N}_-]+/u, () => {}); }
   take(state, /(^|\s)~([\p{L}\p{N}_-]+)/u, mm => { list = mm[2]; });
   take(state, /(^|\s)!(1|2|3|low|med|medium|high)\b/i, mm => { stakes = STAKE_WORDS[mm[2].toLowerCase()] || Number(mm[2]); });
-  let est = 0; // minutes the task takes, if they said so ("5m", "10 min", "1h", "1.5h")
+  let est = null; // minutes the task takes, if they said so ("5m", "10 min", "1h", "1.5h"); "0 min" makes it a quick task
   take(state, /(^|\s)(\d{1,3})\s?(?:m|min|mins|minutes)\b/i, mm => { est = Number(mm[2]); });
-  if (!est) take(state, /(^|\s)(\d(?:\.\d)?)\s?(?:h|hr|hrs|hours?)\b/i, mm => { est = Math.round(Number(mm[2]) * 60); });
+  if (est === null) take(state, /(^|\s)(\d(?:\.\d)?)\s?(?:h|hr|hrs|hours?)\b/i, mm => { est = Math.round(Number(mm[2]) * 60); });
   const time = parseTime(state);
   const due = parseDate(state, now);
   return { title: state.text, due, time, tags, list, stakes, repeat, est };

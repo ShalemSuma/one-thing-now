@@ -1,5 +1,5 @@
 // The screen that matters: one task, one step, a focus ring. Readable in five seconds.
-import { speedFactor, openSteps } from '../plan.js';
+import { speedFactor, openSteps, minsOf } from '../plan.js';
 import { schedule } from '../schedule.js';
 import { overloadLine, fmtMin } from './fit.js';
 import { needsDeadline } from '../deadlines.js';
@@ -23,7 +23,7 @@ const LABEL = { go: 'Due', soon: 'Tight · due', late: "Won't fit · due", over:
 const MODE_LABEL = { normal: 'Normal day', low: 'Low energy', pause: 'Pause day' };
 const MODE_ICON = { normal: 'sunrise', low: 'heart', pause: 'moon' };
 const CHEERS = ['Nice.', 'One less.', 'Done. Breathe.', 'Good work.', 'That counts.'];
-const SPLIT_MAX = 10, DEFAULT_EST = 15;
+const SPLIT_MAX = 10;
 const R = 94;
 
 /** The step to do now: first in the day-by-day plan. p is the task's plan entry; plan is the whole plan. */
@@ -31,7 +31,7 @@ const R = 94;
 export function current(data) {
   const plan = schedule(data);
   const today = iso(new Date());
-  const short = id => { const t = data.tasks.find(x => x.id === id), s = t && openSteps(t)[0]; return s && (s.est || DEFAULT_EST) <= LOW_STEP_MAX && plan.byId[id].start <= today; };
+  const short = id => { const t = data.tasks.find(x => x.id === id), s = t && openSteps(t)[0]; return s && minsOf(s) <= LOW_STEP_MAX && plan.byId[id].start <= today; };
   const id = (modeOf(data) === 'low' && plan.order.find(short)) || plan.order[0];
   const t = id && data.tasks.find(x => x.id === id);
   return t ? { t, p: plan.byId[id], s: openSteps(t)[0], plan } : null;
@@ -71,7 +71,7 @@ function ring(est, progress) {
   return `<div class="ring"><svg viewBox="0 0 208 208" aria-hidden="true"><circle class="bgc" cx="104" cy="104" r="${R}"/>
     <circle class="fg" cx="104" cy="104" r="${R}" stroke-dasharray="${CIRC.toFixed(1)}" stroke-dashoffset="${(CIRC * (1 - progress)).toFixed(1)}"/></svg>
     <div class="burst" aria-hidden="true">${icon('check', 64)}</div>
-    <div class="in"><span class="t">${est}</span><span class="s">minutes, about</span></div></div>`;
+    <div class="in"><span class="t">${est}</span><span class="s">${est ? 'minutes, about' : 'minutes · just do it'}</span></div></div>`;
 }
 
 function dots(t) {
@@ -91,7 +91,7 @@ export function view(app) {
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
   if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
-  const est = Math.round((s.est || DEFAULT_EST) * f.f);
+  const est = Math.round(minsOf(s) * f.f);
   const fresh = app.ui.lastStep !== s.id;
   app.ui.lastStep = s.id;
   return `${head}<section class="focus ${kindCls(t)}${fresh ? ' fresh' : ''}">
@@ -131,7 +131,7 @@ function paceRow(app) {
 
 function splitLocal(s) {
   return [{ id: uid(), text: `Open what you need for "${s.text}" and just look at it`, est: 2, done: false, actual: null },
-    { id: uid(), text: s.text, est: Math.max(5, Math.min(SPLIT_MAX * 2, (s.est || DEFAULT_EST) - 2)), done: false, actual: null }];
+    { id: uid(), text: s.text, est: Math.max(5, Math.min(SPLIT_MAX * 2, minsOf(s) - 2)), done: false, actual: null }];
 }
 
 export const actions = {
@@ -147,8 +147,9 @@ export const actions = {
     await wait(CELEBRATE_MS);
     app.msg = null;
     // Logged "as planned" (the minutes shown); the pace row can correct it.
-    const shown = Math.round((c.s.est || DEFAULT_EST) * speedFactor(app.data.log).f), at = Date.now();
-    app.ui.pace = { at, shown, text: c.s.text.length > 60 ? c.s.text.slice(0, 57) + '…' : c.s.text };
+    const shown = Math.round(minsOf(c.s) * speedFactor(app.data.log).f), at = Date.now();
+    // A quick (0-minute) step has no pace to correct.
+    app.ui.pace = shown ? { at, shown, text: c.s.text.length > 60 ? c.s.text.slice(0, 57) + '…' : c.s.text } : null;
     const brk = breakFor(app.data, shown); // a between-tasks habit, if this step was long enough
     app.ui.brk = brk ? { id: brk.id, name: brk.name, min: brk.min } : null;
     ctx.undoable(completeStep(app.data, c.t.id, c.s.id, shown, at), word);

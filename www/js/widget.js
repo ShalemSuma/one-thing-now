@@ -1,6 +1,6 @@
 // Home-screen widget feed. The Android widget cannot run this app's code, so after every change
 // the app writes a small summary to shared storage ("onething.widget") and asks the widget to redraw.
-import { openSteps } from './plan.js';
+import { openSteps, minsOf } from './plan.js';
 import { upNext } from './schedule.js';
 import { plugin } from './native.js';
 
@@ -24,7 +24,7 @@ export function widgetSnapshot(data, now = new Date(), at = Date.now()) {
     v: 2,
     at,
     now: first ? {
-      task: cut(first.title), step: cut(step.text), stepId: step.id, est: step.est || 15,
+      task: cut(first.title), step: cut(step.text), stepId: step.id, est: minsOf(step),
       stepNo: first.steps.length ? first.steps.filter(x => x.done).length + 1 : 0, stepCount: first.steps.length,
       due: first.due || '', time: first.time || '', list: cut(first.list), kind: first.kind === 'life' ? 'life' : 'work',
     } : null,

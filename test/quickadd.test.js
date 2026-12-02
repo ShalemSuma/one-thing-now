@@ -7,7 +7,7 @@ const now = parseD('2026-12-01'); // Tuesday
 
 test('full TickTick-style line', () => {
   const r = quickParse('Pay rent fri 5pm #home #money ~Personal !3 every month', now);
-  assert.deepEqual(r, { title: 'Pay rent', due: '2026-12-04', time: '17:00', tags: ['home', 'money'], list: 'Personal', stakes: 3, repeat: 'monthly', est: 0 });
+  assert.deepEqual(r, { title: 'Pay rent', due: '2026-12-04', time: '17:00', tags: ['home', 'money'], list: 'Personal', stakes: 3, repeat: 'monthly', est: null });
 });
 test('relative dates', () => {
   assert.equal(quickParse('x today', now).due, '2026-12-01');
@@ -37,6 +37,13 @@ test('a duration like "5m", "10 min" or "1h" sets how long the task takes', () =
   assert.equal(quickParse('Call bank 10 min tomorrow', now).est, 10);
   assert.equal(quickParse('Review draft 1h', now).est, 60);
   assert.equal(quickParse('Review draft 1.5h', now).est, 90);
-  assert.equal(quickParse('Meet at 5pm', now).est, 0); // a time, not a duration
-  assert.equal(quickParse('Buy 2 milk', now).est, 0);
+  assert.equal(quickParse('Meet at 5pm', now).est, null); // a time, not a duration
+  assert.equal(quickParse('Buy 2 milk', now).est, null);
+});
+
+test('minutes: "0 min" means a quick task; nothing said means no estimate', () => {
+  assert.equal(quickParse('Text Sam 0 min', now).est, 0);
+  assert.equal(quickParse('Text Sam 0m', now).title, 'Text Sam');
+  assert.equal(quickParse('Write memo 20m', now).est, 20);
+  assert.equal(quickParse('Write memo', now).est, null);
 });

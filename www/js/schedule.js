@@ -3,7 +3,7 @@
 // do today, when each task will finish, and where there is more to do than time before a deadline.
 // Recomputed from today on every render, so undone steps roll over to the next day by themselves.
 import { iso, addDays, parseD, startOfDay, holidaySet } from './dates.js';
-import { speedFactor, openSteps, isOpen, isUnplanned } from './plan.js';
+import { speedFactor, openSteps, isOpen, isUnplanned, isQuick, minsOf } from './plan.js';
 import { modeOf } from './daymode.js';
 import { cleanBlocks, capacity, roomLeftToday } from './blocks.js';
 
@@ -42,6 +42,12 @@ function fill(tasks, left, dayCap, firstDayRoom, today0) {
   return { out, plannedToday };
 }
 
+/** A quick task starts today even when today's blocks are full or closed; with nothing else to do it also finishes today. */
+function quickToday(t, r, need, todayIso) {
+  if (!isQuick(t)) return r;
+  return { ...r, start: todayIso, finish: need <= EPS ? todayIso : r.finish };
+}
+
 /** Where cumulative work due by a date is more than the time available until then. First one per kind. */
 function findOverload(dated, need, kind, dayCap, firstDayRoom, today0) {
   const todayIso = iso(today0);
@@ -75,7 +81,7 @@ export function schedule(data, now = new Date(), extra = null) {
   const kindById = new Map(data.tasks.map(t => [t.id, t.kind === 'life' ? 'life' : 'work']));
   const kindOf = id => kindById.get(id);
   const open = data.tasks.filter(t => isOpen(t) && !isUnplanned(t));
-  const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + (s.est || 15), 0) * f]));
+  const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + minsOf(s), 0) * f]));
   const byId = {}, overload = [], today = {};
   let seq = 0; // position in the plan, to break ties
   for (const kind of KINDS) {
@@ -89,7 +95,7 @@ export function schedule(data, now = new Date(), extra = null) {
     const left = { ...need };
     const { out, plannedToday } = fill(ordered, left, dayCap, firstDayRoom, today0);
     for (const t of ordered) {
-      const r = out[t.id] || { start: '', finish: '', days: {} };
+      const r = quickToday(t, out[t.id] || { start: '', finish: '', days: {} }, need[t.id], todayIso);
       const dayBefore = t.due ? iso(addDays(parseD(t.due), -1)) : '';
       const status = !t.due ? 'none' : t.due < todayIso ? 'over' : !r.finish || r.finish > t.due ? 'late' : r.finish >= dayBefore ? 'soon' : 'go';
       byId[t.id] = { ...r, left: Math.round(need[t.id]), status, kind, seq: seq++ };
@@ -102,9 +108,10 @@ export function schedule(data, now = new Date(), extra = null) {
   // "Work first" (Settings): among steps planned for the same day, work comes before personal.
   const workFirst = !data.settings || data.settings.workFirst !== false;
   const kindRank = t => (workFirst && t.kind === 'life' ? 1 : 0);
+  const quickRank = t => (isQuick(t) ? 1 : 0); // 0-minute tasks first, above work
   const order = open.map(t => t.id).sort((a, b) => {
     const x = byId[a], y = byId[b], ta = taskOf.get(a), tb = taskOf.get(b);
-    return (x.start || '9999').localeCompare(y.start || '9999') || kindRank(ta) - kindRank(tb) || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
+    return quickRank(tb) - quickRank(ta) || (x.start || '9999').localeCompare(y.start || '9999') || kindRank(ta) - kindRank(tb) || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
   });
   return { order, byId, overload: overload.sort((a, b) => a.by.localeCompare(b.by)), today };
 }

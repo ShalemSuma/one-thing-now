@@ -1,6 +1,7 @@
 // Task detail (TickTick style): date chips on top, big title, description, step checklist, property rows.
 import { upsertTask, deleteTask, withTinyStart, uid, completeTask } from '../tasks.js';
 import { REPEATS } from '../recur.js';
+import { minsOf } from '../plan.js';
 import { REMINDERS } from '../notify.js';
 import { icon } from './icons.js';
 import { esc, val, $, options, status } from './util.js';
@@ -8,8 +9,11 @@ import { startAsk } from './ask.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const KINDS = { work: 'Business days', life: 'Every day' };
-const EST = { min: 2, max: 60, def: 15 };
-const TASK_EST = { min: 2, max: 240, choices: [5, 10, 15, 30, 60] };
+const EST = { min: 0, max: 60, def: 15 };
+const TASK_EST = { min: 0, max: 240, choices: [0, 5, 10, 15, 30, 60] };
+/** A typed minutes value, clamped; 0 is kept (a quick task), blank or junk falls back. */
+const minsIn = (raw, lim, fallback) => { const n = raw === '' ? NaN : Math.round(Number(raw)); return Number.isFinite(n) ? Math.min(lim.max, Math.max(lim.min, n)) : fallback; };
+const chipLabel = m => (m === 0 ? 'Quick · 0' : m < 60 ? m + ' min' : m / 60 + ' h');
 
 function prop(ic, label, control, forId = '') {
   return `<div class="prop">${icon(ic, 20)}<${forId ? `label for="${forId}"` : 'span'} class="lbl">${label}</${forId ? 'label' : 'span'}>${control}</div>`;
@@ -45,8 +49,9 @@ export function view(app) {
     <input class="titlein" id="e-title" value="${esc(d.title)}" placeholder="What needs doing?" aria-label="Task name">
     <textarea class="descin" id="e-notes" rows="2" placeholder="Description" aria-label="Description">${esc(d.notes)}</textarea>
     ${d.steps.length ? '' : `<p class="ghead">Time it takes</p>
-    <div class="estrow pad"><div class="chiprow">${TASK_EST.choices.map(m => `<button class="chip" aria-pressed="${(d.est || EST.def) === m}" data-act="edit:est" data-m="${m}">${m < 60 ? m + ' min' : m / 60 + ' h'}</button>`).join('')}</div>
-      <label class="small mut" for="e-est">Or minutes</label><input id="e-est" class="mins" type="number" inputmode="numeric" min="${TASK_EST.min}" max="${TASK_EST.max}" value="${d.est || EST.def}"></div>`}
+    <div class="estrow pad"><div class="chiprow">${TASK_EST.choices.map(m => `<button class="chip" aria-pressed="${minsOf(d) === m}" data-act="edit:est" data-m="${m}">${chipLabel(m)}</button>`).join('')}</div>
+      <label class="small mut" for="e-est">Or minutes</label><input id="e-est" class="mins" type="number" inputmode="numeric" min="${TASK_EST.min}" max="${TASK_EST.max}" value="${minsOf(d)}"></div>`}
+    ${!d.steps.length && minsOf(d) === 0 ? '<p class="small mut pad">Quick tasks go to the very front, so they get done straight away.</p>' : ''}
     <p class="ghead" style="display:flex;justify-content:space-between"><span>Steps</span><span>${minutes ? `about ${minutes} min` : ''}</span></p>
     <ul class="steps">${d.steps.map(stepRow).join('')}</ul>
     <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>
@@ -64,8 +69,8 @@ export function view(app) {
 
 function read(d) {
   if (!$('e-title')) return d;
-  const steps = d.steps.map((s, i) => ({ ...s, text: ($(`st-${i}`) ? $(`st-${i}`).value : s.text).trim(), est: Math.min(EST.max, Math.max(EST.min, Math.round(Number(val(`se-${i}`)) || EST.def))) }));
-  const est = $('e-est') ? Math.min(TASK_EST.max, Math.max(TASK_EST.min, Math.round(Number(val('e-est')) || d.est || EST.def))) : d.est;
+  const steps = d.steps.map((s, i) => ({ ...s, text: ($(`st-${i}`) ? $(`st-${i}`).value : s.text).trim(), est: minsIn(val(`se-${i}`), EST, EST.def) }));
+  const est = $('e-est') ? minsIn(val('e-est'), TASK_EST, minsOf(d)) : d.est;
   return { ...d, est, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
     list: val('e-newlist').trim().slice(0, 60) || val('e-list'), kind: val('e-kind'),
     tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };

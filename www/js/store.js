@@ -16,6 +16,8 @@ export const blank = () => ({
 
 const arr = v => (Array.isArray(v) ? v : []);
 const str = (v, max) => String(v ?? '').slice(0, max);
+/** Minutes 0..max; 0 means a quick task, anything missing or invalid means 15. */
+const cleanEst = (v, max) => { const n = v === '' || v == null ? NaN : Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(max, n) : 15; };
 
 function cleanTask(t) {
   if (!t || typeof t !== 'object' || !t.id) return null;
@@ -25,8 +27,8 @@ function cleanTask(t) {
     time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
     repeat: str(t.repeat, 10) || 'none', kind: t.kind === 'life' ? 'life' : 'work', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
     anxious: !!t.anxious, noDeadline: !!t.noDeadline && !isIsoDate(t.due), notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, dropped: !!t.dropped, nudged: !!t.nudged, created: t.created || Date.now(),
-    est: Math.min(240, Math.max(2, Math.round(Number(t.est) || 15))),
-    steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: Number(s.est) || 15, done: !!s.done, actual: s.actual || null })),
+    est: cleanEst(t.est, 240),
+    steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: cleanEst(s.est, 240), done: !!s.done, actual: s.actual || null })),
   };
 }
 

@@ -2,7 +2,7 @@
 import { plugin } from './native.js';
 import { parseD } from './dates.js';
 import { schedule } from './schedule.js';
-import { openSteps, speedFactor } from './plan.js';
+import { openSteps, speedFactor, minsOf } from './plan.js';
 import { modeOf } from './daymode.js';
 import { agenda } from './agenda.js';
 import { habitNotifications } from './habits.js';
@@ -33,7 +33,7 @@ const names = (items, byId) => {
 /** First open step of a task, with the minutes the app would show for it. */
 function firstStep(t, f) {
   const s = openSteps(t)[0];
-  return s ? `${s.text} · about ${Math.round((s.est || 15) * f)} min` : '';
+  return s ? `${s.text} · about ${Math.round(minsOf(s) * f)} min` : '';
 }
 
 /**
