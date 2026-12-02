@@ -12,13 +12,13 @@ const todayLabel = () => new Date().toLocaleDateString('en-GB', { weekday: 'shor
 export function view(app) {
   const d = iso(new Date());
   const done = app.data.log.filter(l => l.date === d);
-  const mins = done.reduce((a, l) => a + (l.actual || 0), 0);
+  const mins = done.reduce((a, l) => a + (l.actual || l.est || 0), 0);
   const rec = app.data.days[d] || { reasons: [], note: '' };
   const sel = app.ui.reasons || rec.reasons || [];
   return `${topbar('Review', { left: MENU })}
     <p class="rdate">${esc(todayLabel())}</p>
-    <div class="stats"><div class="stat"><b>${done.length}</b><span>${done.length === 1 ? 'step' : 'steps'}</span></div><div class="stat"><b>${mins}</b><span>min focused</span></div></div>
-    ${done.length ? `<ul class="list rdone">${done.map(l => `<li class="prow"><span class="ok">${icon('check', 16)}</span><span>${esc(l.text)}</span><span class="mut small">${l.actual ? l.actual + 'm' : ''}</span></li>`).join('')}</ul>` : ''}
+    <div class="stats"><div class="stat"><b>${done.length}</b><span>${done.length === 1 ? 'step' : 'steps'}</span></div><div class="stat"><b>${mins}</b><span>min of work</span></div></div>
+    ${done.length ? `<ul class="list rdone">${done.map(l => `<li class="prow"><span class="ok">${icon('check', 16)}</span><span>${esc(l.text)}</span><span class="mut small">${l.actual || l.est ? (l.actual || l.est) + 'm' : ''}</span></li>`).join('')}</ul>` : ''}
     <p class="ghead">What got in the way?</p>
     <div class="chips pad">${REASONS.map(([v, label]) => `<button class="chip" aria-pressed="${sel.includes(v)}" data-act="day:reason" data-r="${esc(v)}">${esc(label)}</button>`).join('')}</div>
     <div class="card rnote"><textarea id="note" rows="2" placeholder="Note for tomorrow" aria-label="Note for tomorrow">${esc(rec.note || '')}</textarea></div>

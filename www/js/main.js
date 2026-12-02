@@ -22,7 +22,7 @@ const VIEWS = { now, tasks, edit, park, day, settings, ask };
 const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks' };
 const FAB_ON = ['now', 'tasks'];
-const RECONCILE_DELAY = 1500, TICK_MS = 1000, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
+const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
 
 // quick: running as the home-screen widget's add pop-up (only the add bar and the deadline question).
 const app = { data: store.blank(), view: 'now', ui: {}, msg: null, quick: false };
@@ -92,7 +92,6 @@ function render(opts = {}) {
   $('nav').innerHTML = navHtml();
   app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;
   if (opts.keepFocus) { const el = $(opts.keepFocus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
-  now.tick(app.data);
 }
 
 async function run(name, el) {
@@ -151,7 +150,6 @@ async function boot() {
   render();
   syncWidget(app.data);
   markBooted();
-  setInterval(() => now.tick(app.data), TICK_MS);
   const App = plugin('App');
   if (App) {
     App.addListener('backButton', () => onBack(App));
