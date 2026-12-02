@@ -19,6 +19,11 @@ export function fmtMin(m) {
 
 const day = isoDate => fmtDay(parseD(isoDate));
 
+/** A quiet line under the step on Now: one gentle heads-up, never an alarm above the step. */
+export function overloadLine(plan) {
+  return plan.overload.length ? `<button class="full" data-act="go" data-v="fit">${icon('flag', 15)}<span>Too much before a deadline · <u>Make it fit</u></span></button>` : '';
+}
+
 /** One line for the first overload, linking to the fit screen. '' when everything fits. */
 export function overloadBanner(plan) {
   const o = plan.overload[0];

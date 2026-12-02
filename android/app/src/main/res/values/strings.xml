@@ -5,6 +5,11 @@
     <string name="package_name">lk.shalem.onethingnow</string>
     <string name="custom_url_scheme">lk.shalem.onethingnow</string>
     <string name="widget_title">Now</string>
+    <string name="widget_done">Mark this step done</string>
+    <string name="widget_done_label">✓  Done</string>
+    <string name="widget_preview_task">● Write report · Work</string>
+    <string name="widget_preview_step">Draft the intro paragraph</string>
+    <string name="widget_preview_meta">●●○○○○   15 min · Due today</string>
     <string name="widget_add">Add a task</string>
     <string name="widget_description">The step to do now, what comes next, and a quick add button.</string>
 </resources>

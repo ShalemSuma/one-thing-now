@@ -7,7 +7,7 @@ import { plugin } from '../native.js';
 /** Short vibration on the phone (light: tick/swipe, medium: step or plan done). Silent elsewhere. */
 export function haptic(kind = 'light') {
   const H = plugin('Haptics');
-  if (!H || reduced()) return;
+  if (!H) return; // vibration is not motion, so reduced-motion does not turn it off
   H.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' }).catch(() => { /* older APK without the plugin */ });
 }
 

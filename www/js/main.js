@@ -4,7 +4,7 @@ import { reconcile } from './notify.js';
 import { plugin, isNative } from './native.js';
 import { markBooted, applyReady, checkForUpdate } from './updater.js';
 import { icon } from './ui/icons.js';
-import { snack, hideSnack, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition } from './ui/motion.js';
+import { snack, hideSnack, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition, haptic, wait } from './ui/motion.js';
 import { $ } from './ui/util.js';
 import * as now from './ui/now.js';
 import * as tasks from './ui/tasks.js';
@@ -17,12 +17,13 @@ import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
 import * as fit from './ui/fit.js';
 import { stopAll as stopMic } from './ui/mic.js';
-import { syncWidget, isQuickAdd, closeQuickAdd } from './widget.js';
+import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
+import { completeStep } from './tasks.js';
 
 const VIEWS = { now, tasks, edit, park, day, settings, ask, fit };
 const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
-const FAB_ON = ['now', 'tasks'];
+const FAB_ON = ['tasks']; // Now has one big button: Done
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
 
 // quick: running as the home-screen widget's add pop-up (only the add bar and the deadline question).
@@ -76,6 +77,7 @@ async function closeQuick() {
 
 /** Pop-up mode: the add sheet, then the deadline question; closes itself when both are done. */
 function renderQuick() {
+  if (app.ui.qdone) { $('app').innerHTML = `<div class="qdone" role="status">${icon('check', 26)}<b>${app.ui.qdone}</b></div>`; $('nav').innerHTML = ''; return; }
   const asking = app.view === 'ask' && ask.hasQuestion(app);
   if (!app.ui.sheet && !asking) { $('app').innerHTML = ''; $('nav').innerHTML = ''; closeQuick(); return; }
   $('app').innerHTML = asking
@@ -132,10 +134,30 @@ enableOverlayDrag({
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) hideSnack(); });
 
-async function bootQuick() {
+const QDONE_MS = 900;
+const WIDGET_CHEERS = ['Nice.', 'One less.', 'Done.', 'Good work.'];
+
+/** The widget's Done button: tick the step it showed (only if it is still the current one), say so, close. */
+async function doneFromWidget(stepId) {
+  const c = now.current(app.data);
+  if (c && c.s.id === stepId) {
+    app.data = completeStep(app.data, c.t.id, c.s.id, null);
+    store.save(app.data);
+    haptic('medium');
+    app.ui.qdone = WIDGET_CHEERS[Math.floor(Math.random() * WIDGET_CHEERS.length)];
+  } else {
+    app.ui.qdone = 'Already updated.';
+  }
+  render();
+  await wait(QDONE_MS);
+  closeQuick();
+}
+
+async function bootQuick(mode) {
   app.quick = true;
   document.documentElement.classList.add('quick');
   app.data = await store.load();
+  if (mode.doneStep) { markBooted(); return doneFromWidget(mode.doneStep); }
   add.openSheet(app);
   render();
   markBooted();
@@ -145,7 +167,8 @@ async function bootQuick() {
 }
 
 async function boot() {
-  if (await isQuickAdd()) return bootQuick();
+  const mode = await quickMode();
+  if (mode) return bootQuick(mode);
   try { if (isNative && await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
   app.data = await store.load();
   render();

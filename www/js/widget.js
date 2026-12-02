@@ -5,22 +5,30 @@ import { upNext } from './schedule.js';
 import { plugin } from './native.js';
 
 export const WIDGET_KEY = 'onething.widget';
-const MAX_ITEMS = 8, TEXT = 120, SYNC_DELAY = 400;
+export const WIDGET_BGS = { midnight: '#1B1D22', soft: '#262C44', accent: '#3D56D6' };
+export const WIDGET_ALPHA = { min: 20, max: 100, def: 92 };
+const TEXT = 120, SYNC_DELAY = 400;
 
 const cut = s => String(s || '').slice(0, TEXT);
+const clampAlpha = a => Math.min(WIDGET_ALPHA.max, Math.max(WIDGET_ALPHA.min, Math.round(Number(a) || WIDGET_ALPHA.def)));
 
-/** What the widget shows: the step to do now and the tasks after it. Dates stay ISO; the widget words them. */
+/**
+ * What the widget shows: only the step to do now (no backlog, by design), where it sits in its task,
+ * and the widget's background. Dates stay ISO; the widget words them relative to the day it draws.
+ */
 export function widgetSnapshot(data, now = new Date(), at = Date.now()) {
-  const order = upNext(data, now);
-  const first = order[0];
+  const first = upNext(data, now)[0];
   const step = first ? openSteps(first)[0] : null;
-  const done = t => (t.steps.length ? `${t.steps.filter(x => x.done).length}/${t.steps.length}` : '');
+  const s = data.settings || {};
   return {
-    v: 1,
+    v: 2,
     at,
-    now: first ? { task: cut(first.title), step: cut(step.text), est: step.est || 15, due: first.due || '', time: first.time || '', list: cut(first.list) } : null,
-    next: order.slice(1, 1 + MAX_ITEMS).map(t => ({ title: cut(t.title), due: t.due || '', progress: done(t) })),
-    more: Math.max(0, order.length - 1 - MAX_ITEMS),
+    now: first ? {
+      task: cut(first.title), step: cut(step.text), stepId: step.id, est: step.est || 15,
+      stepNo: first.steps.length ? first.steps.filter(x => x.done).length + 1 : 0, stepCount: first.steps.length,
+      due: first.due || '', time: first.time || '', list: cut(first.list), kind: first.kind === 'life' ? 'life' : 'work',
+    } : null,
+    style: { alpha: clampAlpha(s.widgetAlpha), bg: WIDGET_BGS[s.widgetBg] || WIDGET_BGS.midnight },
   };
 }
 
@@ -45,12 +53,20 @@ async function pushNow(data) {
   } catch (e) { console.error('widget update failed', e); }
 }
 
-/** True when this screen is the home-screen quick-add pop-up (or ?quick in a browser, for testing). */
-export async function isQuickAdd() {
-  if (typeof location !== 'undefined' && /[?&]quick\b/.test(location.search)) return true;
+/**
+ * Null in the normal app. In the widget's pop-up: { doneStep } where doneStep is the step id when the
+ * widget's Done button opened it (else ''). In a browser, ?quick or ?quick&done=<stepId> for testing.
+ */
+export async function quickMode() {
+  if (typeof location !== 'undefined' && /[?&]quick\b/.test(location.search)) {
+    return { doneStep: new URLSearchParams(location.search).get('done') || '' };
+  }
   const bridge = plugin('WidgetBridge');
-  if (!bridge) return false;
-  try { return !!(await bridge.mode()).quickAdd; } catch (e) { console.error('widget mode failed', e); return false; }
+  if (!bridge) return null;
+  try {
+    const m = await bridge.mode();
+    return m.quickAdd ? { doneStep: String(m.doneStep || '') } : null;
+  } catch (e) { console.error('widget mode failed', e); return null; }
 }
 
 /** Close the pop-up after saving everything. */

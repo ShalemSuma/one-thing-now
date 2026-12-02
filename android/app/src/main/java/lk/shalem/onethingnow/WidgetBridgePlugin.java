@@ -22,7 +22,11 @@ public class WidgetBridgePlugin extends Plugin {
     @PluginMethod
     public void mode(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("quickAdd", getActivity() instanceof QuickAddActivity);
+        Activity activity = getActivity();
+        boolean popup = activity instanceof QuickAddActivity;
+        result.put("quickAdd", popup);
+        String doneStep = popup && activity.getIntent() != null ? activity.getIntent().getStringExtra(OneThingWidget.EXTRA_DONE_STEP) : null;
+        result.put("doneStep", doneStep == null ? "" : doneStep);
         call.resolve(result);
     }
 

@@ -3,6 +3,7 @@ import { speedFactor, FACTOR } from '../plan.js';
 import { permissionState, requestPermission, openExactSetting } from '../notify.js';
 import { exportBackup, parseImport, mergeTasks } from '../backup.js';
 import { startAsk } from './ask.js';
+import { WIDGET_BGS } from '../widget.js';
 import { testKey } from '../ai.js';
 import { checkForUpdate } from '../updater.js';
 import { BUILD } from '../version.js';
@@ -38,6 +39,12 @@ export function view(app) {
     <p class="ghead">Sri Lanka holidays</p>
     <div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="6">${esc(app.data.holidays)}</textarea></div>
     <div class="pad" style="margin-top:14px"><button class="btn pri wide" data-act="set:save">Save settings</button></div>
+    <p class="ghead">Home-screen widget</p>
+    <div class="card"><label for="s-walpha">Background opacity <span class="mut" id="s-walpha-v">${s.widgetAlpha}%</span></label>
+      <input id="s-walpha" type="range" min="20" max="100" step="2" value="${s.widgetAlpha}" data-input="set:walpha">
+      <p class="small mut" style="margin:12px 0 6px">Background</p>
+      <div class="row">${Object.entries({ midnight: 'Dark', soft: 'Soft blue', accent: 'Blue' }).map(([k, label]) => `<button class="swatch" aria-pressed="${s.widgetBg === k}" data-act="set:wbg" data-bg="${k}" style="--sw:${WIDGET_BGS[k]}"><i></i>${label}</button>`).join('')}</div>
+      <p class="small mut" style="margin-top:10px">Changes show on the widget within a second.</p></div>
     <p class="ghead">Backup</p>
     <div class="card"><div class="row"><button class="btn" data-act="set:export">${icon('download', 18)}Export</button><button class="btn" data-act="set:pick">Import</button><input id="s-import" type="file" hidden></div>
     ${importConfirm(app.ui.pendingImport)}</div>
@@ -75,7 +82,17 @@ export function addImported(app, ctx, tasks) {
   }
 }
 
+let alphaTimer = null;
+
 export const actions = {
+  'set:walpha': (el, app, ctx) => {
+    const v = Number(el.value);
+    const label = document.getElementById('s-walpha-v'); if (label) label.textContent = `${v}%`;
+    app.data = { ...app.data, settings: { ...app.data.settings, widgetAlpha: v } };
+    clearTimeout(alphaTimer);
+    alphaTimer = setTimeout(() => ctx.commit(app.data), 250); // save once the slider settles
+  },
+  'set:wbg': (el, app, ctx) => ctx.commit({ ...app.data, settings: { ...app.data.settings, widgetBg: el.dataset.bg } }),
   'set:save': (el, app, ctx) => { ctx.say('Saved.'); ctx.commit({ ...app.data, holidays: val('s-hol'), settings: readSettings(app) }); window.scrollTo(0, 0); },
   'set:test': async (el, app, ctx) => {
     const settings = readSettings(app);

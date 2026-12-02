@@ -1,22 +1,27 @@
-/* TickTick-inspired: white canvas, one blue accent, priority-coloured checkboxes, bottom sheet for adding. */
+/* Calm and warm. Each colour has one job: periwinkle = do this, teal = work, lilac = personal,
+   green = done, amber = gentle heads-up, coral = late. Text colours pass WCAG AA in both modes. */
 :root{
   color-scheme:light dark;
-  --bg:light-dark(#ffffff,#121316);
-  --surface:light-dark(#f6f7f9,#1c1e23);
-  --raise:light-dark(#ffffff,#24272d);
-  --ink:light-dark(#191b1f,#eceef2);
-  --mut:light-dark(#8a8f99,#8c929d);
-  --line:light-dark(#eceef1,#2a2d33);
-  --act:light-dark(#4772fa,#6b8cff);
-  --act-soft:light-dark(#edf1ff,#232b45);
-  --onact:#fff;
-  --p3:light-dark(#e03e3e,#f06060);
-  --p2:light-dark(#f5a524,#f5b041);
-  --p1:light-dark(#4772fa,#6b8cff);
-  --p0:light-dark(#c3c7ce,#5a5f69);
-  --go:light-dark(#22a06b,#3ccf8e);
-  --soon:light-dark(#e8890c,#f5a524);
-  --late:light-dark(#e03e3e,#f06060);
+  --bg:light-dark(#fbfaf7,#14151a);
+  --surface:light-dark(#f2f1ec,#1e2027);
+  --raise:light-dark(#ffffff,#25272f);
+  --ink:light-dark(#1b1c21,#ecedf2);
+  --mut:light-dark(#666b78,#9ca1ae);
+  --line:light-dark(#e6e4dd,#2c2f38);
+  --act:light-dark(#3d56d6,#8fa3ff);
+  --act-soft:light-dark(#e9ecfb,#262c44);
+  --onact:light-dark(#ffffff,#14151a);
+  --work:light-dark(#0b746d,#5cc8be);
+  --life:light-dark(#7446c9,#c4a7ff);
+  --done:light-dark(#18774b,#62d39f);
+  --tight:light-dark(#8f5b00,#f2c46b);
+  --p3:light-dark(#b93d2b,#ff8f7e);
+  --p2:light-dark(#8f5b00,#f2c46b);
+  --p1:light-dark(#3d56d6,#8fa3ff);
+  --p0:light-dark(#b9bcc4,#5a5f69);
+  --go:var(--done);
+  --soon:var(--tight);
+  --late:light-dark(#b93d2b,#ff8f7e);
   --shadow:0 6px 24px rgb(0 0 0 / .12);
   --top:calc(env(safe-area-inset-top,0px));
   --bottom:calc(env(safe-area-inset-bottom,0px));
@@ -79,7 +84,7 @@ textarea{resize:none}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--act-soft);color:var(--act);border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600}
 .pill.warm{background:color-mix(in srgb,var(--soon) 15%,transparent);color:var(--soon)}
 .when{font-size:13px;color:var(--mut);white-space:nowrap;padding-top:1px}
-.when.today{color:var(--act)}.when.over{color:var(--late)}
+.when.today{color:var(--ink);font-weight:600}.when.over{color:var(--late)}
 .empty{text-align:center;padding:60px 30px;color:var(--mut)}
 .empty .ic{margin:0 auto 14px;color:var(--p0)}
 .empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
@@ -97,14 +102,14 @@ nav button[aria-current=true]{color:var(--act)}
 
 /* Overlays */
 .scrim{position:fixed;inset:0;background:rgb(0 0 0 / .4);z-index:20}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--raise);border-radius:18px 18px 0 0;padding:14px 16px calc(12px + var(--bottom));box-shadow:var(--shadow);max-width:680px;margin:0 auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:color-mix(in srgb,var(--act) 4%,var(--raise));border-radius:18px 18px 0 0;padding:14px 16px calc(12px + var(--bottom));box-shadow:var(--shadow);max-width:680px;margin:0 auto}
 .sheet textarea{background:none;padding:6px 2px;font-size:17px;border:none;min-height:56px}
 .parsed{display:flex;flex-wrap:wrap;gap:6px;min-height:6px;margin:2px 0 8px}
 .tools{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);padding-top:8px}
 .tools .ib{color:var(--mut);width:42px;height:42px}
 .tools .ib.on{color:var(--act)}
 .chiprow{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
-.chip{border-radius:99px;padding:7px 14px;background:var(--surface);font-size:14px;font-weight:600;white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.chip{border-radius:99px;padding:7px 14px;background:color-mix(in srgb,var(--act) 5%,var(--surface));font-size:14px;font-weight:600;white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px}
 .chip[aria-pressed=true]{background:var(--act-soft);color:var(--act)}
 .plan{display:inline-flex;align-items:center;gap:6px;color:var(--act);font-weight:700;font-size:14px;padding:8px 12px;border-radius:99px;background:var(--act-soft);min-height:38px}
 .go{margin-left:auto;width:42px;height:42px;border-radius:50%;background:var(--act);color:var(--onact);display:grid;place-items:center}
@@ -284,7 +289,7 @@ body:has(#snack.on) .fab{transform:translateY(-64px)}
 .rdone .prow{border:none;padding-top:0;padding-bottom:0}
 .rdone .prow span{padding:7px 0}
 .rdone .prow span.small{flex:none}
-.rdone .ok{flex:none;color:var(--ok, #2f9e5f);display:grid;place-items:center}
+.rdone .ok{flex:none;color:var(--done);display:grid;place-items:center}
 .rnote{margin-top:14px}
 .rnote textarea{background:none!important;border:none;padding:0;min-height:44px}
 .rnote+.pad{margin-top:14px}
@@ -314,3 +319,40 @@ html.quick #nav{display:none}
 .fitrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0}
 .fitrow>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fitrow .row{flex:none;gap:6px}
+
+/* Kind colours: work teal, personal lilac */
+.k-work{--kind:var(--work)}.k-life{--kind:var(--life)}
+.cb.k-work::before,.cb.k-life::before{border-color:var(--kind);background:color-mix(in srgb,var(--kind) 10%,transparent)}
+.ldot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--kind,var(--mut));margin-right:2px}
+.meta .hi{color:var(--late)}
+
+/* Now: quiet due line (no filled pills), living ring, today bar, gentle overload line */
+.due{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:14px;color:var(--mut)}
+.due::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--kind,var(--mut))}
+.due.soon{color:var(--tight)}.due.late,.due.over{color:var(--late)}
+.focus .dots i.d{background:var(--kind,var(--act))}
+.ring .fg{stroke:var(--kind,var(--act));transition:stroke-dashoffset 600ms var(--ease-out),stroke 200ms}
+.celebrate .btn.pri{background:var(--done);transition:background 200ms}
+.tbar{width:100%;max-width:300px;margin:14px auto 2px}
+.tbar .bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--line)}
+.tbar .bar i{display:block;height:6px;flex:none}
+.tbar .bar i.w{background:var(--work)}.tbar .bar i.l{background:var(--life)}
+.tbar p{margin:6px 0 0;font-size:12.5px;color:var(--mut);text-align:center}
+.tbar p b{font-weight:600}.tbar p b.w{color:var(--work)}.tbar p b.l{color:var(--life)}
+.full{display:inline-flex;gap:6px;align-items:center;color:var(--tight);font-size:13.5px;font-weight:600;padding:6px 4px;min-height:36px}
+.full u{text-underline-offset:3px}
+.cheer{margin:6px 0 0;font-weight:700;color:var(--done);min-height:22px}
+
+/* Review: a calm line instead of zero tiles */
+.rest{margin:6px 18px 4px;color:var(--mut)}
+
+/* Widget settings */
+input[type=range]{padding:0;background:none;accent-color:var(--act);height:32px}
+.swatch{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--surface);font-size:14px;font-weight:600;min-height:40px}
+.swatch i{width:18px;height:18px;border-radius:6px;background:var(--sw);border:1px solid var(--line)}
+.swatch[aria-pressed=true]{outline:2px solid var(--act);outline-offset:1px}
+
+/* Widget Done: a small "Nice." card over the home screen, then the pop-up closes */
+.qdone{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(30% + var(--bottom));display:flex;align-items:center;gap:10px;
+  background:var(--raise);color:var(--done);padding:14px 22px;border-radius:18px;box-shadow:var(--shadow);font-size:17px;animation:pop 320ms var(--spring) both}
+.qdone b{color:var(--ink)}

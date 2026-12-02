@@ -17,7 +17,7 @@ export function view(app) {
   const sel = app.ui.reasons || rec.reasons || [];
   return `${topbar('Review', { left: MENU })}
     <p class="rdate">${esc(todayLabel())}</p>
-    <div class="stats"><div class="stat"><b>${done.length}</b><span>${done.length === 1 ? 'step' : 'steps'}</span></div><div class="stat"><b>${mins}</b><span>min of work</span></div></div>
+    ${done.length ? `<div class="stats"><div class="stat"><b>${done.length}</b><span>${done.length === 1 ? 'step' : 'steps'}</span></div><div class="stat"><b>${mins}</b><span>min of work</span></div></div>` : '<p class="rest">Nothing ticked off today. Rest is allowed.</p>'}
     ${done.length ? `<ul class="list rdone">${done.map(l => `<li class="prow"><span class="ok">${icon('check', 16)}</span><span>${esc(l.text)}</span><span class="mut small">${l.actual || l.est ? (l.actual || l.est) + 'm' : ''}</span></li>`).join('')}</ul>` : ''}
     <p class="ghead">What got in the way?</p>
     <div class="chips pad">${REASONS.map(([v, label]) => `<button class="chip" aria-pressed="${sel.includes(v)}" data-act="day:reason" data-r="${esc(v)}">${esc(label)}</button>`).join('')}</div>

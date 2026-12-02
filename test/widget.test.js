@@ -19,24 +19,23 @@ test('upNext lists dated tasks by urgency, then undated ones (started first)', (
   assert.deepEqual(upNext(d, now).map(t => t.title), ['Due soon', 'Due later', 'Undated started', 'Undated fresh']);
 });
 
-test('the snapshot holds the step to do now and what comes after', () => {
+test('the snapshot holds only the step to do now (no backlog) and the widget look', () => {
   const d = data([
-    task({ title: 'Pension paper', due: '2026-12-04', time: '10:00', steps: [step('Outline', true), step('Draft results', false, 60)] }),
+    task({ title: 'Pension paper', due: '2026-12-04', time: '10:00', steps: [step('Outline', true), step('Draft results', false, 60), step('Send')] }),
     task({ title: 'Call bank', list: 'Inbox' }),
   ]);
   const s = widgetSnapshot(d, now, 5);
   assert.deepEqual(s, {
-    v: 1, at: 5,
-    now: { task: 'Pension paper', step: 'Draft results', est: 60, due: '2026-12-04', time: '10:00', list: 'Work' },
-    next: [{ title: 'Call bank', due: '', progress: '' }],
-    more: 0,
+    v: 2, at: 5,
+    now: { task: 'Pension paper', step: 'Draft results', stepId: 'Draft results', est: 60, stepNo: 2, stepCount: 3, due: '2026-12-04', time: '10:00', list: 'Work', kind: 'work' },
+    style: { alpha: 92, bg: '#1B1D22' },
   });
-  assert.deepEqual(widgetSnapshot(data([]), now, 1), { v: 1, at: 1, now: null, next: [], more: 0 });
+  assert.ok(!('next' in s));
+  assert.deepEqual(widgetSnapshot(data([]), now, 1).now, null);
 });
 
-test('the list is capped and counts the rest', () => {
-  const d = data(Array.from({ length: 12 }, (_, i) => task({ title: `T${i}`, created: i })));
-  const s = widgetSnapshot(d, now);
-  assert.equal(s.next.length, 8);
-  assert.equal(s.more, 3);
+test('widget look comes from settings, clamped', () => {
+  const look = settings => widgetSnapshot({ ...data([]), settings }, now).style;
+  assert.deepEqual(look({ widgetAlpha: 5, widgetBg: 'accent' }), { alpha: 20, bg: '#3D56D6' });
+  assert.deepEqual(look({ widgetAlpha: 64, widgetBg: 'nope' }), { alpha: 64, bg: '#1B1D22' });
 });

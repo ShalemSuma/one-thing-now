@@ -8,6 +8,9 @@ import { esc, val, status, topbar, MENU } from './util.js';
 
 const GROUP_ORDER = ['Overdue', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
 const DONE_SHOWN = 30;
+// In the All view, far-off groups start folded so the backlog does not shout.
+const FOLDED_IN_ALL = ['Later', 'No deadline'];
+const shutOf = app => app.ui.shut || ((app.ui.filter || DEFAULT_FILTER).value === 'all' ? FOLDED_IN_ALL : []);
 
 export function whenLabel(t, now = startOfDay(new Date())) {
   if (!t.due) return { text: '', cls: '' };
@@ -25,12 +28,13 @@ export function row(t, { showList = true, enter = null } = {}) {
     t.steps.length ? `<span>${icon('check', 13)}${doneSteps}/${t.steps.length}</span>` : '',
     t.repeat !== 'none' ? `<span>${icon('repeat', 13)}</span>` : '',
     t.remind !== 'none' && t.due ? `<span>${icon('bell', 13)}</span>` : '',
-    showList && t.list !== 'Inbox' ? `<span>${icon('folder', 13)}${esc(t.list)}</span>` : '',
+    t.stakes === 3 && !t.done ? `<span class="hi" aria-label="High stakes">${icon('flag', 13)}</span>` : '',
+    showList && t.list !== 'Inbox' ? `<span class="${t.kind === 'life' ? 'k-life' : 'k-work'}"><i class="ldot"></i>${esc(t.list)}</span>` : '',
     ...t.tags.map(x => `<span class="pill">${esc(x)}</span>`),
     t.anxious ? '<span class="pill warm">go small</span>' : '',
   ].filter(Boolean).join('');
   const cb = t.done ? `<button class="cb on" aria-label="Reopen ${esc(t.title)}" data-act="tasks:reopen" data-id="${t.id}"></button>`
-    : `<button class="cb p${t.stakes}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;
+    : `<button class="cb ${t.kind === 'life' ? 'k-life' : 'k-work'}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;
   const anim = enter === null ? '' : ` enter" style="--i:${enter}`;
   return `<li class="trow${t.done ? ' done' : ''}${anim}" data-id="${t.id}">${t.done ? '' : swipeBg()}<div class="fg">${cb}<button class="tmain" data-act="edit:open" data-id="${t.id}">
     <span class="tx"><span class="ttitle">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</span>
@@ -38,7 +42,7 @@ export function row(t, { showList = true, enter = null } = {}) {
 }
 
 function section(app, name, items, extraCls = '', counter = { n: 0 }) {
-  const shut = (app.ui.shut || []).includes(name);
+  const shut = shutOf(app).includes(name);
   const seen = app.ui.seen;
   const enterOf = t => (seen && seen.has(t.id) ? null : counter.n++);
   return `<button class="sec ${extraCls}${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(name)}" aria-expanded="${!shut}">${icon('chevron', 16)}${esc(name)}<span class="n">${items.length}</span></button>
@@ -68,7 +72,7 @@ export function view(app) {
 
 export const actions = {
   'tasks:fold': (el, app, ctx) => {
-    const g = el.dataset.g, shut = app.ui.shut || [];
+    const g = el.dataset.g, shut = shutOf(app);
     app.ui.shut = shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g];
     ctx.render();
   },
