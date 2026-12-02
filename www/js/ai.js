@@ -7,6 +7,8 @@ import { REPEATS } from './recur.js';
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 // Tried in order. When one is busy, rate-limited or retired, the next one answers instead.
 export const MODEL_CHAIN = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+// Transcription is just as accurate on Flash-Lite and several times faster when Flash is busy.
+export const TRANSCRIBE_CHAIN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
 const TRY_NEXT = new Set([404, 429, 500, 502, 503, 504]);
 const TIMEOUT_MS = { text: 45000, audio: 90000 };
 const LIMITS = { tasks: 10, steps: 12, minMin: 2, maxMin: 60, defMin: 15, title: 120, step: 200, tags: 3, input: 4000, transcript: 4000 };
@@ -52,7 +54,7 @@ Turn what they said (often spoken, rambling, or several tasks at once) into task
 
 const SPLIT_PROMPT = 'You help a person with ADHD start. Split the step they are stuck on into 2-4 smaller steps of 2-15 minutes. Each starts with one concrete physical verb. The first step must be tiny (2-3 minutes).';
 const TRANSCRIBE_PROMPT = `Transcribe this voice note word for word. The speaker is in Sri Lanka and is dictating tasks; it may include Sri Lankan names and places.
-Fix only obvious speech slips (um, repeated words). Keep dates, times and numbers exactly as said. Do not add anything.
+Leave out filler words (um, uh, er, like) and repeated words. Keep dates, times and numbers exactly as said. Do not add anything.
 If there is no speech, return an empty text.`;
 
 const clampMin = n => Math.min(LIMITS.maxMin, Math.max(LIMITS.minMin, Math.round(Number(n) || LIMITS.defMin)));
@@ -118,10 +120,10 @@ async function post(fetchFn, url, apiKey, body, timeoutMs) {
 }
 
 /** Call Gemini, moving down MODEL_CHAIN when a model is busy or out of free quota. */
-export async function call({ apiKey, system, parts, schema, thinking = 'low', kind = 'text', fetchFn = fetch }) {
+export async function call({ apiKey, system, parts, schema, thinking = 'low', kind = 'text', models = MODEL_CHAIN, fetchFn = fetch }) {
   if (!apiKey) throw new Error('Add your Gemini key in Settings first.');
   let last = 0, lastDetail = '';
-  for (const model of MODEL_CHAIN) {
+  for (const model of models) {
     const res = await post(fetchFn, `${API}/${model}:generateContent`, apiKey, requestBody(system, parts, schema, thinking), TIMEOUT_MS[kind]);
     if (res.ok) return readAnswer(await res.json());
     let detail = '';
@@ -149,11 +151,16 @@ export async function splitStep({ apiKey, task, step, fetchFn = fetch }) {
   return steps;
 }
 
-/** Recorded audio (base64 + mime type) in, transcript out ('' when nothing was said). */
-export async function transcribe({ apiKey, audio, mime, fetchFn = fetch }) {
+/**
+ * Recorded audio (base64 + mime type) in, transcript out ('' when nothing was said).
+ * `draft` is the live transcript, if any: a hint that helps with names, never copied blindly.
+ */
+export async function transcribe({ apiKey, audio, mime, draft = '', fetchFn = fetch }) {
   if (!audio) return '';
-  const parts = [{ inlineData: { mimeType: String(mime || 'audio/webm').split(';')[0], data: audio } }, { text: 'Transcribe this voice note.' }];
-  const raw = await call({ apiKey, system: TRANSCRIBE_PROMPT, parts, schema: TRANSCRIPT_SCHEMA, thinking: 'minimal', kind: 'audio', fetchFn });
+  const hint = String(draft).trim().slice(0, LIMITS.transcript);
+  const ask = hint ? `Transcribe this voice note. A rough live transcript, which may mishear names, was: "${hint}"` : 'Transcribe this voice note.';
+  const parts = [{ inlineData: { mimeType: String(mime || 'audio/webm').split(';')[0], data: audio } }, { text: ask }];
+  const raw = await call({ apiKey, system: TRANSCRIBE_PROMPT, parts, schema: TRANSCRIPT_SCHEMA, thinking: 'minimal', kind: 'audio', models: TRANSCRIBE_CHAIN, fetchFn });
   return String((raw && raw.text) || '').trim().slice(0, LIMITS.transcript);
 }
 

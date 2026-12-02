@@ -1,24 +1,53 @@
 // Voice input. With a Gemini key: record in the app and let Gemini transcribe (much better than the
 // phone's recogniser). Without one: fall back to Android's speech popup, or Web Speech in Chrome.
 import { plugin } from './native.js';
+import { makeWav } from './wav.js';
+import { pcmToBase64 } from './live.js';
 
 export const MAX_RECORD_MS = 120000;
 const MIN_RECORD_MS = 600;
 const MIME_PREFS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
 
-let session = null; // { mr, stream, stopped: Promise<Blob>, startedAt, timer }
+const PCM_RATE = 16000;
+
+let session = null; // { mr, stream, stopped: Promise<Blob>, startedAt, timer, audio, pcm: ArrayBuffer[] }
 
 export const canRecord = () => typeof navigator !== 'undefined' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && typeof MediaRecorder !== 'undefined';
 export const isRecording = () => !!session;
 
 function releaseMic(s) {
   clearTimeout(s.timer);
+  if (s.audio) s.audio.close().catch(e => console.error('audio close failed', e));
   s.stream.getTracks().forEach(t => t.stop());
 }
 
-/** Start recording. `onLimit` fires if it runs past MAX_RECORD_MS, so the caller can stop it. */
-export async function startRecording(onLimit) {
-  if (session) return;
+/** Feed raw 16-bit PCM to `onPcm(buffer)` while recording. Returns the AudioContext, or null if unsupported. */
+async function tapPcm(stream, onPcm) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!onPcm || !AC || typeof AudioWorkletNode === 'undefined') return null;
+  let ctx = null;
+  try {
+    ctx = new AC({ sampleRate: PCM_RATE });
+    await ctx.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url));
+    const node = new AudioWorkletNode(ctx, 'pcm-tap');
+    node.port.onmessage = e => onPcm(e.data);
+    ctx.createMediaStreamSource(stream).connect(node);
+    node.connect(ctx.destination); // outputs silence; keeps the node running
+    await ctx.resume();
+    return ctx;
+  } catch (e) {
+    console.error('live audio tap failed', e);
+    if (ctx) ctx.close().catch(() => {});
+    return null;
+  }
+}
+
+/**
+ * Start recording. `onLimit` fires if it runs past MAX_RECORD_MS, so the caller can stop it.
+ * With `onPcm`, raw PCM is streamed too; resolves { rate } (0 when streaming is unavailable).
+ */
+export async function startRecording(onLimit, onPcm) {
+  if (session) return { rate: 0 };
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -32,7 +61,13 @@ export async function startRecording(onLimit) {
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise(resolve => { mr.onstop = () => resolve(new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' })); });
   mr.start(1000);
-  session = { mr, stream, stopped, startedAt: Date.now(), timer: setTimeout(() => onLimit && onLimit(), MAX_RECORD_MS) };
+  const pcm = []; // kept for the final transcription: uncompressed audio is transcribed more accurately
+  const s = { mr, stream, stopped, startedAt: Date.now(), timer: setTimeout(() => onLimit && onLimit(), MAX_RECORD_MS), audio: null, pcm };
+  session = s;
+  const audio = await tapPcm(stream, onPcm && (b => { pcm.push(b.slice(0)); onPcm(b); }));
+  if (session !== s) { if (audio) audio.close().catch(() => {}); return { rate: 0 }; } // cancelled meanwhile
+  session = { ...s, audio };
+  return { rate: audio ? audio.sampleRate : 0 };
 }
 
 const toBase64 = blob => new Promise((resolve, reject) => {
@@ -51,6 +86,7 @@ export async function stopRecording() {
   const blob = await s.stopped;
   releaseMic(s);
   if (Date.now() - s.startedAt < MIN_RECORD_MS || !blob.size) return null;
+  if (s.audio && s.pcm.length) return { audio: pcmToBase64(makeWav(s.pcm, s.audio.sampleRate)), mime: 'audio/wav' };
   return { audio: await toBase64(blob), mime: blob.type };
 }
 

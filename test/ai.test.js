@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planTasks, splitStep, transcribe, testKey, normalizePlan, planPrompt, readAnswer, MODEL_CHAIN } from '../www/js/ai.js';
+import { planTasks, splitStep, transcribe, testKey, normalizePlan, planPrompt, readAnswer, MODEL_CHAIN, TRANSCRIBE_CHAIN } from '../www/js/ai.js';
 
 const answer = obj => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'thinking…', thought: true }, { text: JSON.stringify(obj) }] } }] });
 const ok = obj => async () => ({ ok: true, status: 200, json: async () => answer(obj) });
@@ -69,11 +69,16 @@ test('splitStep', async () => {
 });
 
 test('transcribe sends the audio inline and returns trimmed text', async () => {
-  let body;
-  const text = await transcribe({ apiKey: 'k', audio: 'QUJD', mime: 'audio/webm;codecs=opus', fetchFn: async (u, init) => { body = JSON.parse(init.body); return ok({ text: '  book the dentist  ' })(); } });
+  let body, url;
+  const text = await transcribe({ apiKey: 'k', audio: 'QUJD', mime: 'audio/webm;codecs=opus', fetchFn: async (u, init) => { url = u; body = JSON.parse(init.body); return ok({ text: '  book the dentist  ' })(); } });
   assert.equal(text, 'book the dentist');
+  assert.ok(url.includes(`/${TRANSCRIBE_CHAIN[0]}:`));
   assert.deepEqual(body.contents[0].parts[0], { inlineData: { mimeType: 'audio/webm', data: 'QUJD' } });
   assert.equal(body.generationConfig.thinkingConfig.thinkingLevel, 'minimal');
+  assert.equal(body.contents[0].parts[1].text, 'Transcribe this voice note.');
+  await transcribe({ apiKey: 'k', audio: 'QUJD', mime: 'audio/wav', draft: ' call Nymal ', fetchFn: async (u, init) => { body = JSON.parse(init.body); return ok({ text: 'x' })(); } });
+  assert.match(body.contents[0].parts[1].text, /live transcript.*"call Nymal"/);
+  assert.equal(body.contents[0].parts[0].inlineData.mimeType, 'audio/wav');
   assert.equal(await transcribe({ apiKey: 'k', audio: '' }), '');
 });
 
