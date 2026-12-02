@@ -3,6 +3,7 @@
 import { plugin } from './native.js';
 import { makeWav } from './wav.js';
 import { pcmToBase64 } from './live.js';
+import { addPcmTap, PCM_TAP_NAME } from './pcm-tap.js';
 
 export const MAX_RECORD_MS = 120000;
 const MIN_RECORD_MS = 600;
@@ -39,8 +40,8 @@ function makeAudioContext() {
 /** Feed raw 16-bit PCM to `onPcm(buffer)` while recording. Resolves { ctx, why }: ctx is null if it failed. */
 async function tapPcm(ctx, stream, onPcm) {
   try {
-    await ctx.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url));
-    const node = new AudioWorkletNode(ctx, 'pcm-tap');
+    await addPcmTap(ctx);
+    const node = new AudioWorkletNode(ctx, PCM_TAP_NAME);
     node.port.onmessage = e => onPcm(e.data);
     ctx.createMediaStreamSource(stream).connect(node);
     node.connect(ctx.destination); // outputs silence; keeps the node running

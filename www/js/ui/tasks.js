@@ -55,7 +55,7 @@ export function view(app) {
   const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>`;
   const undated = app.data.tasks.filter(t => !t.done && !t.due).length;
   const more = !app.ui.query && undated && f.kind === 'smart' && ['today', 'tomorrow', 'week'].includes(f.value)
-    ? `<p><button class="link" data-act="drawer:pick" data-k="smart" data-val="all">See all ${undated} without a deadline</button></p>` : '';
+    ? `<p><button class="btn pri" data-act="ask:open">${icon('calendar', 18)}Add deadlines</button></p><p><button class="link" data-act="drawer:pick" data-k="smart" data-val="all">See all ${undated} without a deadline</button></p>` : '';
   const empty = app.ui.query ? `<div class="empty">${icon('check', 56)}<b>No matches</b>Try another word.</div>`
     : more ? `<div class="empty">${icon('check', 56)}<b>Nothing due</b>Your other tasks have no deadline.${more}</div>`
     : `<div class="empty">${icon('check', 56)}<b>All clear</b>Tap + to add something.</div>`;

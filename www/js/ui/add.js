@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 import { esc, $, status } from './util.js';
 import { closeSheet, haptic } from './motion.js';
 import { micButton, toggle as toggleMic, stopAll as stopMic } from './mic.js';
+import { startAsk } from './ask.js';
 
 const STAKE_CYCLE = { 0: 3, 3: 2, 2: 1, 1: 0 };
 const STAKE_NAME = { 3: 'High stakes', 2: 'Medium stakes', 1: 'Low stakes' };
@@ -79,8 +80,9 @@ function applyPlan(app, ctx, planned, overrides = {}) {
     return ctx.go('edit', { keepDraft: true, keepMsg: true });
   }
   app.ui.filter = { kind: 'smart', value: 'all' };
-  ctx.go('tasks');
-  ctx.undoable(tasks.reduce(upsertTask, app.data), `Added ${tasks.length} tasks. Tap one to check it.`);
+  ctx.undoable(tasks.reduce(upsertTask, app.data), `Added ${tasks.length} tasks.`);
+  // Ask for the deadlines that were not said, so the tasks can show on Now.
+  if (!startAsk(app, ctx, tasks.map(t => t.id), { keepMsg: true })) ctx.go('tasks', { keepMsg: true });
 }
 
 export const actions = {
@@ -118,7 +120,8 @@ export const actions = {
     const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list, stakes: q.stakes || 2, repeat: q.due ? q.repeat : 'none', kind: kindFor(list), remind: remindFor(q.due, q.time) });
     await closeSheet();
     app.ui.sheet = null; app.msg = null;
-    ctx.undoable(upsertTask(app.data, t), t.due ? `Added "${t.title}".` : `"${t.title}" is in Inbox. Add a deadline to see it on Now.`);
+    ctx.undoable(upsertTask(app.data, t), `Added "${t.title}".`);
+    if (!t.due) startAsk(app, ctx, [t.id], { keepMsg: true });
   },
   'sheet:plan': async (el, app, ctx) => {
     const s = { ...app.ui.sheet, text: readText(app).trim() };

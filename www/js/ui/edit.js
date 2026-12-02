@@ -4,6 +4,7 @@ import { REPEATS } from '../recur.js';
 import { REMINDERS } from '../notify.js';
 import { icon } from './icons.js';
 import { esc, val, $, options, status } from './util.js';
+import { startAsk } from './ask.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const KINDS = { work: 'Business days', life: 'Every day' };
@@ -88,8 +89,10 @@ export const actions = {
     if (d.remind !== 'none' && !d.due) return ctx.say('A reminder needs a deadline. Set a date or turn the reminder off.', true);
     if (d.repeat !== 'none' && !d.due) return ctx.say('A repeating task needs a first date.', true);
     const t = withTinyStart({ ...d, steps: d.steps.filter(s => s.text) });
-    ctx.say(t.due ? 'Saved.' : 'Saved. It shows on Now once it has a deadline.');
+    const isNew = !app.data.tasks.some(x => x.id === t.id);
+    ctx.say('Saved.');
     ctx.commit(upsertTask(app.data, t));
+    if (isNew && !t.due && startAsk(app, ctx, [t.id], { keepMsg: true })) return;
     ctx.go(t.due ? 'now' : 'tasks', { keepMsg: true });
   },
 };

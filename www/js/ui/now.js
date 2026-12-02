@@ -1,5 +1,6 @@
 // The screen that matters: one task, one step, a focus ring. Readable in five seconds.
 import { rank, speedFactor, openSteps, nextUndated } from '../plan.js';
+import { needsDeadline } from '../deadlines.js';
 import { completeStep, replaceStep, uid } from '../tasks.js';
 import { splitStep } from '../ai.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
@@ -45,8 +46,8 @@ function dots(t) {
 export function view(app) {
   const { data } = app;
   const c = current(data);
-  const undated = data.tasks.filter(t => !t.done && !t.due).length;
-  const nudge = undated ? `<button class="link" data-act="drawer:pick" data-k="smart" data-val="inbox">${undated} without a deadline</button>` : '';
+  const undated = needsDeadline(data.tasks).length;
+  const nudge = undated ? `<button class="link" data-act="ask:open">${icon('calendar', 16)}Add deadlines (${undated} without)</button>` : '';
   const head = topbar('Now', { left: MENU });
   if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s } = c, f = speedFactor(data.log);

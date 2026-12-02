@@ -14,9 +14,10 @@ import * as park from './ui/park.js';
 import * as day from './ui/day.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
+import * as ask from './ui/ask.js';
 import { stopAll as stopMic } from './ui/mic.js';
 
-const VIEWS = { now, tasks, edit, park, day, settings };
+const VIEWS = { now, tasks, edit, park, day, settings, ask };
 const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks' };
 const FAB_ON = ['now', 'tasks'];
@@ -52,7 +53,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions,
+  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions,
   go: el => ctx.go(el.dataset.v),
 };
 

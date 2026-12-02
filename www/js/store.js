@@ -22,7 +22,7 @@ function cleanTask(t) {
     tags: arr(t.tags).map(x => str(x, 40)).filter(Boolean), due: isIsoDate(t.due) ? t.due : '',
     time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
     repeat: str(t.repeat, 10) || 'none', kind: t.kind === 'life' ? 'life' : 'work', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
-    anxious: !!t.anxious, notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, created: t.created || Date.now(),
+    anxious: !!t.anxious, noDeadline: !!t.noDeadline && !isIsoDate(t.due), notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, created: t.created || Date.now(),
     steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: Number(s.est) || 15, done: !!s.done, actual: s.actual || null })),
   };
 }
