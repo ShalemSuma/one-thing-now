@@ -299,3 +299,10 @@ body:has(#snack.on) .fab{transform:translateY(-64px)}
 .askopts label.chip{flex-direction:row;gap:8px}
 .askopts input[type=date]{position:absolute;opacity:0;inset:0;width:100%;height:100%}
 .askopts label.chip{position:relative}
+
+/* Home-screen pop-up (widget +): only the sheet, over a see-through page */
+html.quick,html.quick body{background:transparent!important}
+html.quick #nav{display:none}
+.quickask{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.quickask .top{display:none}
+.quickask .ask{padding-top:0}

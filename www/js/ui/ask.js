@@ -20,6 +20,8 @@ const currentTask = app => {
   return a && a.i < a.queue.length ? app.data.tasks.find(t => t.id === a.queue[a.i]) : null;
 };
 
+export const hasQuestion = app => !!currentTask(app);
+
 export function view(app) {
   const a = app.ui.ask, t = currentTask(app);
   const head = topbar('Deadlines', { left: BACK('now') });

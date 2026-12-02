@@ -24,6 +24,29 @@
 
         </activity>
 
+        <!-- Widget + button: the add bar over the home screen. Own task so it never brings the app forward. -->
+        <activity
+            android:name=".QuickAddActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/widget_add"
+            android:taskAffinity="lk.shalem.onethingnow.quickadd"
+            android:theme="@style/AppTheme.QuickAdd"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <receiver
+            android:name=".OneThingWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/one_thing_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

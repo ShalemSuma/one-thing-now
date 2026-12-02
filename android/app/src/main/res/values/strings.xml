@@ -4,4 +4,7 @@
     <string name="title_activity_main">One Thing Now</string>
     <string name="package_name">lk.shalem.onethingnow</string>
     <string name="custom_url_scheme">lk.shalem.onethingnow</string>
+    <string name="widget_title">Now</string>
+    <string name="widget_add">Add a task</string>
+    <string name="widget_description">The step to do now, what comes next, and a quick add button.</string>
 </resources>

@@ -74,7 +74,7 @@ const kindFor = list => (/^(personal|home|life)$/i.test(list) ? 'life' : 'work')
 function applyPlan(app, ctx, planned, overrides = {}) {
   const tasks = planned.map(p => taskFromPlan(p, overrides));
   haptic('medium');
-  if (tasks.length === 1) {
+  if (tasks.length === 1 && !app.quick) {
     app.ui.draft = tasks[0];
     ctx.say(tasks[0].due ? 'Planned. Check it, then Add.' : 'No deadline heard. Add one if it has one, then Add.');
     return ctx.go('edit', { keepDraft: true, keepMsg: true });

@@ -45,14 +45,29 @@ export function normalize(raw) {
   };
 }
 
+async function readRaw() {
+  const prefs = plugin('Preferences');
+  return prefs ? (await prefs.get({ key: KEY })).value : localStorage.getItem(KEY);
+}
+
 export async function load() {
   try {
-    const prefs = plugin('Preferences');
-    const raw = prefs ? (await prefs.get({ key: KEY })).value : localStorage.getItem(KEY);
+    const raw = await readRaw();
     return raw ? normalize(JSON.parse(raw)) : blank();
   } catch (e) {
     console.error('load failed', e);
     return blank();
+  }
+}
+
+/** Re-read saved data (another screen may have changed it). Null when it cannot be read: keep what is in memory. */
+export async function reload() {
+  try {
+    const raw = await readRaw();
+    return raw ? normalize(JSON.parse(raw)) : null;
+  } catch (e) {
+    console.error('reload failed', e);
+    return null;
   }
 }
 

@@ -41,9 +41,17 @@ export function rank(data, now) {
     .sort((a, b) => score(a) - score(b) || a.t.due.localeCompare(b.t.due));
 }
 
+const startedFirst = (a, b) => {
+  const started = t => (t.steps || []).some(x => x.done);
+  return started(b) - started(a) || b.stakes - a.stakes || (a.created || 0) - (b.created || 0);
+};
+
 /** With nothing dated waiting: an undated task to work on. Keeps momentum (started first), then stakes, then oldest. */
 export function nextUndated(data) {
-  const started = t => (t.steps || []).some(s => s.done);
-  return data.tasks.filter(t => isOpen(t) && !t.due)
-    .sort((a, b) => started(b) - started(a) || b.stakes - a.stakes || (a.created || 0) - (b.created || 0))[0] || null;
+  return data.tasks.filter(t => isOpen(t) && !t.due).sort(startedFirst)[0] || null;
+}
+
+/** Every open task in the order the app would suggest them: urgent dated ones, then undated. */
+export function upNext(data, now) {
+  return [...rank(data, now).map(x => x.t), ...data.tasks.filter(t => isOpen(t) && !t.due).sort(startedFirst)];
 }

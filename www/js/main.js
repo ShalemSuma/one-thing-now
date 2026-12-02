@@ -16,6 +16,7 @@ import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
 import { stopAll as stopMic } from './ui/mic.js';
+import { syncWidget, isQuickAdd, closeQuickAdd } from './widget.js';
 
 const VIEWS = { now, tasks, edit, park, day, settings, ask };
 const TABS = [['now', 'Now', 'target'], ['tasks', 'Tasks', 'tasks'], ['park', 'Park', 'note'], ['day', 'Review', 'moon']];
@@ -23,12 +24,13 @@ const NAV_OF = { edit: 'tasks', settings: 'tasks' };
 const FAB_ON = ['now', 'tasks'];
 const RECONCILE_DELAY = 1500, TICK_MS = 1000, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
 
-const app = { data: store.blank(), view: 'now', ui: {}, msg: null };
+// quick: running as the home-screen widget's add pop-up (only the add bar and the deadline question).
+const app = { data: store.blank(), view: 'now', ui: {}, msg: null, quick: false };
 
 let reconcileTimer = null;
 const ctx = {
   say(text, err = false) { app.msg = { text, err }; const el = $('status'); if (el) { el.textContent = text; el.classList.toggle('err', err); } },
-  commit(next) { app.data = next; store.save(next, m => ctx.say(m, true)); ctx.reconcile(); render(); },
+  commit(next) { app.data = next; store.save(next, m => ctx.say(m, true)); ctx.reconcile(); syncWidget(next); render(); },
   /** Commit a change and offer Undo in the snackbar. */
   undoable(next, message) {
     const prev = app.data;
@@ -55,6 +57,7 @@ const ctx = {
 const ACTIONS = {
   ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...park.actions, ...day.actions, ...settings.actions, ...drawer.actions, ...ask.actions,
   go: el => ctx.go(el.dataset.v),
+  'quick:close': () => closeQuick(),
 };
 
 function navHtml() {
@@ -62,8 +65,27 @@ function navHtml() {
   return TABS.map(([v, label, ic]) => `<button data-act="go" data-v="${v}" aria-current="${cur === v}">${icon(ic, 24)}${label}${v === 'park' && parked ? `<span class="badge">${parked}</span>` : ''}</button>`).join('');
 }
 
+let quickClosing = false;
+async function closeQuick() {
+  if (quickClosing) return;
+  quickClosing = true;
+  stopMic(app);
+  await closeQuickAdd(app.data, store.flush);
+}
+
+/** Pop-up mode: the add sheet, then the deadline question; closes itself when both are done. */
+function renderQuick() {
+  const asking = app.view === 'ask' && ask.hasQuestion(app);
+  if (!app.ui.sheet && !asking) { $('app').innerHTML = ''; $('nav').innerHTML = ''; closeQuick(); return; }
+  $('app').innerHTML = asking
+    ? `<div class="scrim sheet-scrim" data-act="quick:close"></div><section class="sheet quickask" role="dialog" aria-label="Deadline">${ask.view(app)}</section>`
+    : add.sheet(app);
+  $('nav').innerHTML = '';
+}
+
 function render(opts = {}) {
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
+  if (app.quick) return renderQuick();
   if ($('parkin')) app.ui.parkText = $('parkin').value;
   const fab = FAB_ON.includes(app.view) && !app.ui.sheet ? `<button class="fab" data-act="sheet:open" aria-label="Add task">${icon('plus', 28)}</button>` : '';
   $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
@@ -96,6 +118,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) store
 window.addEventListener('pagehide', () => store.flush());
 
 async function onBack(App) {
+  if (app.quick) return closeQuick();
   if (app.ui.sheet) { stopMic(app); await closeSheet(); app.ui.sheet = null; return render(); }
   if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
   if (app.view === 'now') return App.minimizeApp();
@@ -109,10 +132,24 @@ enableOverlayDrag({
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) hideSnack(); });
 
+async function bootQuick() {
+  app.quick = true;
+  document.documentElement.classList.add('quick');
+  app.data = await store.load();
+  add.openSheet(app);
+  render();
+  markBooted();
+  setTimeout(() => $('qa') && $('qa').focus(), 80);
+  const App = plugin('App');
+  if (App) App.addListener('backButton', () => onBack(App));
+}
+
 async function boot() {
+  if (await isQuickAdd()) return bootQuick();
   try { if (isNative && await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
   app.data = await store.load();
   render();
+  syncWidget(app.data);
   markBooted();
   setInterval(() => now.tick(app.data), TICK_MS);
   const App = plugin('App');
@@ -124,7 +161,10 @@ async function boot() {
       // The speech popup and the mic permission prompt pause the app; reloading now would lose the words.
       if (app.ui.listening || app.ui.rec || app.ui.picking) { app.ui.picking = false; return; }
       try { if (await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
-      render(); ctx.reconcile(); maybeCheckForUpdate();
+      // The widget's pop-up may have added tasks while this screen was in the background.
+      const fresh = await store.reload();
+      if (fresh) app.data = fresh;
+      render(); ctx.reconcile(); syncWidget(app.data); maybeCheckForUpdate();
     });
   }
   const ln = plugin('LocalNotifications');

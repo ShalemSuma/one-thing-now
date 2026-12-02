@@ -47,6 +47,14 @@ test('readable errors', async () => {
   await assert.rejects(planTasks({ apiKey: 'k', text: 'x', fetchFn: async () => { throw abort; } }), /too long/);
 });
 
+test('a model that times out hands over to the next one', async () => {
+  const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
+  const tried = [];
+  const fetchFn = async url => { tried.push(url.split('/').pop()); if (tried.length === 1) throw abort; return ok({ tasks: [TASK] })(); };
+  assert.equal((await planTasks({ apiKey: 'k', text: 'x', fetchFn })).length, 1);
+  assert.deepEqual(tried, [MODEL_CHAIN[0], MODEL_CHAIN[2]].map(m => `${m}:generateContent`)); // skips the busy alias
+});
+
 test('a non-retryable error stops at the first model', async () => {
   let calls = 0;
   await assert.rejects(planTasks({ apiKey: 'k', text: 'x', fetchFn: async () => { calls += 1; return fail(403); } }), /not allowed/);

@@ -10,7 +10,8 @@ export const MODEL_CHAIN = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3
 // Transcription and splitting one step are just as good on Flash-Lite, and several times faster when Flash is busy.
 export const FAST_CHAIN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
 const TRY_NEXT = new Set([404, 429, 500, 502, 503, 504]);
-const TIMEOUT_MS = { text: 45000, audio: 90000 };
+// Per model. A model that times out is treated like a busy one: the next model in the chain is tried.
+const TIMEOUT_MS = { text: 25000, audio: 60000 };
 const LIMITS = { tasks: 20, steps: 12, minMin: 2, maxMin: 60, defMin: 15, title: 120, step: 200, tags: 3, input: 4000, transcript: 4000 };
 const KINDS = ['work', 'life'];
 
@@ -127,16 +128,29 @@ async function post(fetchFn, url, apiKey, body, timeoutMs) {
   try {
     return await fetchFn(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body), signal: ctl && ctl.signal });
   } catch (e) {
-    throw new Error(e && e.name === 'AbortError' ? 'Gemini took too long. Try again.' : 'No internet connection.');
+    if (e && e.name === 'AbortError') throw Object.assign(new Error('Gemini took too long. Try again.'), { timedOut: true });
+    throw new Error('No internet connection.');
   } finally { if (timer) clearTimeout(timer); }
 }
 
 /** Call Gemini, moving down MODEL_CHAIN when a model is busy or out of free quota. */
 export async function call({ apiKey, system, parts, schema, thinking = 'low', kind = 'text', models = MODEL_CHAIN, fetchFn = fetch }) {
   if (!apiKey) throw new Error('Add your Gemini key in Settings first.');
-  let last = 0, lastDetail = '';
+  let last = 0, lastDetail = '', timeout = null;
+  const slow = new Set(); // model families that timed out; their aliases are as busy
+  const family = m => (/lite/.test(m) ? 'lite' : 'full');
   for (const model of models) {
-    const res = await post(fetchFn, `${API}/${model}:generateContent`, apiKey, requestBody(system, parts, schema, thinking), TIMEOUT_MS[kind]);
+    if (slow.has(family(model))) continue;
+    let res;
+    try {
+      res = await post(fetchFn, `${API}/${model}:generateContent`, apiKey, requestBody(system, parts, schema, thinking), TIMEOUT_MS[kind]);
+    } catch (e) {
+      if (!e.timedOut) throw e;
+      console.error('Gemini timed out', model);
+      timeout = e;
+      slow.add(family(model));
+      continue;
+    }
     if (res.ok) return readAnswer(await res.json());
     let detail = '';
     try { detail = ((await res.json()).error || {}).message || ''; } catch (e) { /* body was not JSON */ }
@@ -144,6 +158,7 @@ export async function call({ apiKey, system, parts, schema, thinking = 'low', ki
     last = res.status; lastDetail = detail;
     if (!TRY_NEXT.has(res.status)) break;
   }
+  if (!last && timeout) throw timeout;
   throw new Error(httpError(last, lastDetail));
 }
 
