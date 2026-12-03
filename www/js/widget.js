@@ -2,6 +2,7 @@
 // the app writes a small summary to shared storage ("onething.widget") and asks the widget to redraw.
 import { openSteps, minsOf } from './plan.js';
 import { upNext } from './schedule.js';
+import { activeTask } from './focus.js';
 import { plugin } from './native.js';
 
 export const WIDGET_KEY = 'onething.widget';
@@ -17,7 +18,7 @@ const clampAlpha = a => Math.min(WIDGET_ALPHA.max, Math.max(WIDGET_ALPHA.min, Ma
  * and the widget's background. Dates stay ISO; the widget words them relative to the day it draws.
  */
 export function widgetSnapshot(data, now = new Date(), at = Date.now()) {
-  const first = upNext(data, now)[0];
+  const first = activeTask(data) || upNext(data, now)[0]; // a task you switched to shows here too
   const step = first ? openSteps(first)[0] : null;
   const s = data.settings || {};
   return {

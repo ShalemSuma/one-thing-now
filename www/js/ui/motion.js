@@ -159,3 +159,40 @@ export function transition(update) {
 }
 
 export const swipeBg = () => `<div class="sbg" aria-hidden="true"><span class="sr">${icon('check', 20)}Done</span><span class="sl">Tomorrow${icon('sunrise', 20)}</span></div>`;
+
+/* ---------- swipe the Now card: right = earlier, left = what comes next ---------- */
+const CARD_COMMIT_PX = 56, CARD_DAMP = 0.6;
+export function enableCardSwipe(onSwipe) {
+  let s = null;
+  document.addEventListener('pointerdown', e => {
+    const card = e.target.closest('.fcard');
+    if (!card || e.button > 0 || e.target.closest('button, a, input, textarea, .nowlist')) return;
+    s = { card, x: e.clientX, y: e.clientY, dx: 0, active: false, pid: e.pointerId };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!s || e.pointerId !== s.pid) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.active) {
+      if (Math.abs(dy) > SWIPE_START && Math.abs(dy) > Math.abs(dx)) { s = null; return; }
+      if (Math.abs(dx) < SWIPE_START) return;
+      s.active = true; s.card.classList.add('dragging');
+      try { s.card.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+    }
+    s.dx = dx;
+    s.card.style.transform = `translateX(${dx * CARD_DAMP}px)`;
+    s.card.style.opacity = String(Math.max(0.4, 1 - Math.abs(dx) / 400));
+  });
+  const end = e => {
+    if (!s || (e && e.pointerId !== s.pid)) return;
+    const cur = s; s = null;
+    if (!cur.active) return;
+    guardClicks();
+    cur.card.classList.remove('dragging');
+    cur.card.style.transform = ''; cur.card.style.opacity = '';
+    if (Math.abs(cur.dx) < CARD_COMMIT_PX) return;
+    haptic('light');
+    onSwipe(cur.dx > 0 ? -1 : 1);
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+}

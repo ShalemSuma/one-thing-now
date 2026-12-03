@@ -57,7 +57,7 @@ export function normalize(raw) {
       inboxCode: str(s.inboxCode, 200).trim(), inboxSeen: arr(s.inboxSeen).filter(x => typeof x === 'string' && x.length <= 64).slice(-300),
       workFirst: s.workFirst !== false,
       widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight' },
-    active: raw.active && raw.active.stepId ? raw.active : null,
+    active: raw.active && typeof raw.active.taskId === 'string' ? { taskId: str(raw.active.taskId, 64), at: Number(raw.active.at) || 0 } : null,
   };
 }
 

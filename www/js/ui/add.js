@@ -11,6 +11,10 @@ import { closeSheet, haptic } from './motion.js';
 import { micButton, toggle as toggleMic, stopAll as stopMic } from './mic.js';
 import { startAsk } from './ask.js';
 import { parseImport } from '../backup.js';
+import { switchSheet } from './switch.js';
+import { current } from './now.js';
+
+const currentTaskId = data => { const c = current(data); return c ? c.t.id : ''; };
 import { addImported } from './settings.js';
 import { newListSheet } from './lists.js';
 
@@ -96,6 +100,7 @@ export function sheet(app) {
   const s = app.ui.sheet;
   if (!s) return '';
   if (s.kind === 'list') return newListSheet(app);
+  if (s.kind === 'switch') return switchSheet(app, currentTaskId(app.data));
   return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
   <section class="sheet" role="dialog" aria-label="Add a task"><div class="grab" aria-hidden="true"></div>
     <textarea id="qa" rows="2" data-input="sheet:type" placeholder="What do you need to do?" aria-label="Task">${esc(s.text)}</textarea>

@@ -5,7 +5,7 @@ import { plugin, isNative } from './native.js';
 import { checkInbox } from './inboxsync.js';
 import { markBooted, applyReady, checkForUpdate, healOnBoot, runningBuiltIn } from './updater.js';
 import { icon } from './ui/icons.js';
-import { snack, hideSnack, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition, haptic, wait } from './ui/motion.js';
+import { snack, hideSnack, enableCardSwipe, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition, haptic, wait } from './ui/motion.js';
 import { $ } from './ui/util.js';
 import * as now from './ui/now.js';
 import * as tasks from './ui/tasks.js';
@@ -14,6 +14,7 @@ import * as edit from './ui/edit.js';
 import * as habits from './ui/habits.js';
 import * as day from './ui/day.js';
 import * as lists from './ui/lists.js';
+import * as switcher from './ui/switch.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
@@ -38,6 +39,8 @@ const app = { data: store.blank(), view: 'now', ui: {}, msg: null, quick: false 
 let reconcileTimer = null;
 const ctx = {
   say(text, err = false) { app.msg = { text, err }; const el = $('status'); if (el) { el.textContent = text; el.classList.toggle('err', err); } },
+  /** Save without redrawing: for typing in a note, where a redraw would move the cursor. */
+  saveQuiet(next) { app.data = next; store.save(next, m => ctx.say(m, true)); },
   commit(next) { app.data = next; store.save(next, m => ctx.say(m, true)); ctx.reconcile(); syncWidget(next); render(); },
   /** Commit a change and offer Undo in the snackbar. */
   undoable(next, message) {
@@ -47,6 +50,8 @@ const ctx = {
   },
   reconcile() { clearTimeout(reconcileTimer); reconcileTimer = setTimeout(() => reconcile(app.data), RECONCILE_DELAY); },
   go(view, opts = {}) {
+    lists.flushBody(app, ctx);
+    app.ui.look = 0;
     if (!opts.keepDraft && view !== 'edit') app.ui.draft = null;
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
@@ -63,7 +68,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
+  ...now.actions, ...switcher.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }
@@ -127,7 +132,7 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-act
 document.addEventListener('input', e => { const el = e.target.closest('[data-input]'); if (el) run(el.dataset.input, el); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.closest('[data-submit]'); if (f) run(f.dataset.submit, f); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el) run(el.dataset.change, el); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { lists.flushBody(app, ctx); store.flush(); } });
 window.addEventListener('pagehide', () => store.flush());
 
 async function onBack(App) {
@@ -135,11 +140,12 @@ async function onBack(App) {
   if (app.ui.sheet) { stopMic(app); await closeSheet(); app.ui.sheet = null; return render(); }
   if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
   if (app.view === 'now') return App.minimizeApp();
-  if (app.view === 'lists' && app.ui.listOpen) { app.ui.listOpen = null; return render(); }
+  if (app.view === 'lists' && app.ui.listOpen) { lists.flushBody(app, ctx); app.ui.listOpen = null; return render(); }
   ctx.go(app.view === 'edit' || app.view === 'settings' ? (app.ui.prevView === 'edit' ? 'tasks' : app.ui.prevView || 'tasks') : 'now');
 }
 
 enableRowSwipe((id, dir, li) => tasks.onSwipe(id, dir, li, app, ctx).catch(e => { console.error('swipe failed', e); render(); }));
+enableCardSwipe(d => { if (app.view === 'now' && !app.ui.sheet) { app.ui.look = (app.ui.look || 0) + d; render(); } });
 enableOverlayDrag({
   onSheetClose: () => { stopMic(app); app.ui.sheet = null; app.msg = null; render(); },
   onDrawerClose: () => { app.ui.drawer = false; render(); },
@@ -219,7 +225,8 @@ async function boot() {
 
 /** Tasks sent from Claude Code. Skipped while something is being typed or edited; the next resume picks them up. */
 async function pullInbox() {
-  const busy = app.ui.sheet || app.view === 'edit' || app.ui.drawer;
+  const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  const busy = app.ui.sheet || app.view === 'edit' || app.ui.drawer || typing;
   if (busy || !app.data.settings.inboxCode) return;
   const msg = await checkInbox(app, ctx);
   if (msg) snack(msg);

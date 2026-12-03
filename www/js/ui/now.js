@@ -1,4 +1,5 @@
-// The screen that matters: one task, one step, a focus ring. Readable in five seconds.
+// The screen that matters: one task, one step, Done. Readable in five seconds.
+// Swipe the card to look back at what you just did, or ahead at the next steps; Switch jumps to another task.
 import { speedFactor, openSteps, minsOf } from '../plan.js';
 import { schedule } from '../schedule.js';
 import { overloadLine, fmtMin } from './fit.js';
@@ -17,6 +18,7 @@ import { cleanBlocks, openBlock } from '../blocks.js';
 import { holidaySet } from '../dates.js';
 import { habitStrip, breakCard } from './habits.js';
 import { breakFor } from '../habits.js';
+import { activeTask, trail, clampLook } from '../focus.js';
 
 const CELEBRATE_MS = 650;
 
@@ -25,7 +27,6 @@ const MODE_LABEL = { normal: 'Normal day', low: 'Low energy', pause: 'Pause day'
 const MODE_ICON = { normal: 'sunrise', low: 'heart', pause: 'moon' };
 const CHEERS = ['Nice.', 'One less.', 'Done. Breathe.', 'Good work.', 'That counts.'];
 const SPLIT_MAX = 10;
-const R = 94;
 
 /** The step to do now: first in the day-by-day plan. p is the task's plan entry; plan is the whole plan. */
 // On a low-energy day, the first short step planned for today comes first.
@@ -33,9 +34,10 @@ export function current(data) {
   const plan = schedule(data);
   const today = iso(new Date());
   const short = id => { const t = data.tasks.find(x => x.id === id), s = t && openSteps(t)[0]; return s && minsOf(s) <= LOW_STEP_MAX && plan.byId[id].start <= today; };
-  const id = (modeOf(data) === 'low' && plan.order.find(short)) || plan.order[0];
+  const pinned = activeTask(data);
+  const id = (pinned && pinned.id) || (modeOf(data) === 'low' && plan.order.find(short)) || plan.order[0];
   const t = id && data.tasks.find(x => x.id === id);
-  return t ? { t, p: plan.byId[id], s: openSteps(t)[0], plan } : null;
+  return t ? { t, p: plan.byId[id] || { status: 'none' }, s: openSteps(t)[0], plan, pinned: !!pinned } : null;
 }
 
 const kindCls = t => (t.kind === 'life' ? 'k-life' : 'k-work');
@@ -52,33 +54,51 @@ function blockLine(data) {
   const kinds = new Map(data.tasks.map(t => [t.id, t.kind === 'life' ? 'life' : 'work']));
   const b = openBlock(cleanBlocks(data.settings.blocks), new Date(), holidaySet(data.holidays || ''), data.log, id => kinds.get(id), modeOf(data));
   if (!b) return '';
-  return `<p class="blkline k-${b.kind}">${esc(b.name)} · ${b.left ? `${fmtMin(b.left)} left` : 'this block is done'}</p>`;
+  return `<span class="blk k-${b.kind}">${esc(b.name)} ${b.left ? `${fmtMin(b.left)} left` : 'done'}</span>`;
 }
 
-/** Today's planned time as a thin two-colour bar (teal work, lilac personal): concrete, not a countdown. */
-function todayBar(plan, p) {
-  if (p.start && p.start > iso(new Date())) return `<p class="mut small">Today's time is used. This is next, if you want to keep going.</p>`;
-  const w = plan.today.work.planned, l = plan.today.life.planned, total = w + l;
-  if (!total) return '';
-  const words = [w && `<b class="w">${fmtMin(w)}</b> work`, l && `<b class="l">${fmtMin(l)}</b> personal`].filter(Boolean).join(' · ');
-  return `<div class="tbar" aria-label="Planned today"><div class="bar"><i class="w" style="width:${(w / total) * 100}%"></i><i class="l" style="width:${(l / total) * 100}%"></i></div><p>Today: ${words}</p></div>`;
-}
-
-const CIRC = 2 * Math.PI * R;
 const progressOf = t => (t.steps.length ? t.steps.filter(s => s.done).length / t.steps.length : 0);
 
-// No timer: the step's rough size, and an arc for how far through the task you are. Done fills it.
-function ring(est, progress) {
-  return `<div class="ring"><svg viewBox="0 0 208 208" aria-hidden="true"><circle class="bgc" cx="104" cy="104" r="${R}"/>
-    <circle class="fg" cx="104" cy="104" r="${R}" stroke-dasharray="${CIRC.toFixed(1)}" stroke-dashoffset="${(CIRC * (1 - progress)).toFixed(1)}"/></svg>
-    <div class="burst" aria-hidden="true">${icon('check', 64)}</div>
-    <div class="in"><span class="t">${est}</span><span class="s">${est ? 'minutes, about' : 'minutes · just do it'}</span></div></div>`;
+/** A slim bar for how far through the task you are, and the step's rough size. No timer. */
+function progress(t, est) {
+  const pct = Math.round(progressOf(t) * 100);
+  return `<div class="fprog"><div class="pbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Task progress"><i style="width:${pct}%"></i></div>
+    <span>${est ? `about ${est} min` : 'quick · just do it'}</span></div>`;
 }
 
-function dots(t) {
-  if (t.steps.length < 2 || t.steps.length > 12) return '';
-  const firstOpen = t.steps.findIndex(s => !s.done);
-  return `<div class="dots" aria-label="Step ${firstOpen + 1} of ${t.steps.length}">${t.steps.map((s, i) => `<i class="${s.done || i === firstOpen ? 'd' : ''}"></i>`).join('')}</div>`;
+const ago = at => {
+  const m = Math.max(0, Math.round((Date.now() - at) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+};
+
+/** A step you swiped to: read-only, so the screen always comes back to the real one. */
+function lookCard(tr, look, t) {
+  const x = look < 0 ? tr.past[-look - 1] : tr.next[look - 1];
+  const label = look < 0 ? `Done ${ago(x.at)}` : `Coming up · step ${t.steps.findIndex(s => !s.done) + 1 + look} of ${t.steps.length}`;
+  const title = look < 0 ? x.title : t.title;
+  return `<p class="fmeta look">${icon(look < 0 ? 'check' : 'right', 14)}${esc(label)}</p>
+    <p class="ftitle">${esc(title)}</p>
+    <p class="fstep peek">${esc(x.text)}</p>
+    ${look > 0 && x.est ? `<div class="fprog"><span>about ${x.est} min</span></div>` : ''}`;
+}
+
+/** ‹ Earlier · Now · Next ›: the same moves as swiping, for one hand or no swipe. */
+function trailNav(tr, look) {
+  if (!tr.past.length && !tr.next.length) return '';
+  const where = look === 0 ? 'Now' : look < 0 ? `${-look} back` : `${look} ahead`;
+  return `<div class="tnav">
+    <button class="ib sm" data-act="now:look" data-d="-1"${look <= -tr.past.length ? ' disabled' : ''} aria-label="Earlier">${icon('left', 18)}</button>
+    ${look === 0 ? `<span>${where}</span>` : `<button class="link sm" data-act="now:look" data-d="0">Back to now</button>`}
+    <button class="ib sm" data-act="now:look" data-d="1"${look >= tr.next.length ? ' disabled' : ''} aria-label="Next steps">${icon('right', 18)}</button></div>`;
+}
+
+/** Today's time and block, in one quiet line under everything else. */
+function dayLine(data, plan, p) {
+  if (p.start && p.start > iso(new Date())) return `<p class="dayline">Today's time is used. This is next, if you want to keep going.</p>`;
+  const w = plan.today.work.planned, l = plan.today.life.planned;
+  const parts = [w && `<b class="w">${fmtMin(w)}</b> work`, l && `<b class="l">${fmtMin(l)}</b> personal`].filter(Boolean);
+  const blk = blockLine(data);
+  return parts.length || blk ? `<p class="dayline">${parts.length ? `Today ${parts.join(' · ')}` : ''}${parts.length && blk ? ' · ' : ''}${blk}</p>` : '';
 }
 
 export function view(app) {
@@ -93,27 +113,32 @@ export function view(app) {
   if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
   const est = Math.round(minsOf(s) * f.f);
-  const items = nowItems(data, t); // a list to get through: shown instead of the ring, so Done stays in reach
+  const tr = trail(data, t), look = clampLook(app.ui.look, tr);
+  app.ui.look = look;
+  const items = look === 0 ? nowItems(data, t) : ''; // a list or note for this task
   const fresh = app.ui.lastStep !== s.id;
   app.ui.lastStep = s.id;
-  return `${head}<section class="focus ${kindCls(t)}${fresh ? ' fresh' : ''}">
-    ${stateLine(t, p)}
-    ${mode === 'low' ? '<p class="lowline">Low-energy day: short steps first, half the time.</p>' : ''}
-    <p class="ftask">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
+  const card = look !== 0 ? lookCard(tr, look, t) : `
+    <p class="fmeta">${stateLine(t, p)}${c.pinned ? '<span class="pin">Switched</span>' : ''}</p>
+    <p class="ftitle">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
-    ${dots(t)}
-    ${items ? `${items}<p class="mut small">About ${est} min</p>` : ring(est, progressOf(t))}
-    <div class="fbtns"><button class="btn pri big" data-act="now:done">${icon('check', 20)}Done</button></div>
-    <div class="factions"><button class="link" data-act="now:split"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 16)}${app.ui.splitting ? 'Splitting…' : 'Too big? Split it'}</button></div>
-    <p class="cheer" id="cheer" aria-live="polite"></p>
+    ${progress(t, est)}`;
+  return `${head}<section class="focus ${kindCls(t)}${fresh && look === 0 ? ' fresh' : ''}">
+    ${mode === 'low' ? '<p class="lowline">Low-energy day: short steps first, half the time.</p>' : ''}
+    <div class="fcard${look !== 0 ? ' looking' : ''}">${card}</div>
+    ${trailNav(tr, look)}
+    ${items}
+    ${look === 0 ? `<div class="fbtns">
+      <button class="btn pri big" data-act="now:done">${icon('check', 20)}<span>Done</span></button>
+      <button class="btn sq" data-act="switch:open" aria-label="Switch to another task">${icon('swap', 20)}</button>
+      <button class="btn sq" data-act="now:split" aria-label="Too big? Split it"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 20)}</button></div>
+    ${c.pinned ? '<button class="link sm backplan" data-act="switch:back">Back to my plan</button>' : ''}` : ''}
+    <p class="cheer" id="cheer" aria-live="polite">${app.ui.splitting ? 'Splitting…' : ''}</p>
     ${paceRow(app)}
     ${breakCard(app)}
     ${staleCard(app, t.id)}
-    ${todayBar(plan, p)}
-    ${blockLine(data)}
-    ${overloadLine(plan)}
     ${status(app.msg)}
-    ${nudge}
+    <div class="ffoot">${dayLine(data, plan, p)}${overloadLine(plan)}${nudge}</div>
   </section>`;
 }
 
@@ -161,6 +186,11 @@ export const actions = {
     if (!p) return ctx.render();
     if (el.dataset.k !== 'planned') ctx.commit(recordPace(app.data, p.at, el.dataset.k, p.shown)); else ctx.render();
     const cheer = document.getElementById('cheer'); if (cheer) cheer.textContent = 'Noted. Plans will use it.';
+  },
+  'now:look': (el, app, ctx) => {
+    const d = Number(el.dataset.d);
+    app.ui.look = d === 0 ? 0 : (app.ui.look || 0) + d;
+    ctx.render();
   },
   'now:modes': (el, app, ctx) => { app.ui.modeOpen = !app.ui.modeOpen; ctx.render(); },
   'now:setmode': (el, app, ctx) => {

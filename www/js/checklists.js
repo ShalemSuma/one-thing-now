@@ -3,6 +3,8 @@ import { uid } from './tasks.js';
 
 export const MAX_ITEMS = 200, MAX_LISTS = 100;
 const NAME_MAX = 60, ITEM_MAX = 120;
+export const BODY_MAX = 20000;
+export const LIST_TYPES = ['check', 'note'];
 
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const cleanItem = i => (i && typeof i === 'object' && str(i.text, ITEM_MAX) ? { id: str(i.id, 40) || uid(), text: str(i.text, ITEM_MAX), done: !!i.done } : null);
@@ -10,22 +12,28 @@ const cleanItem = i => (i && typeof i === 'object' && str(i.text, ITEM_MAX) ? { 
 /** Validate untrusted lists (storage, a backup). */
 export const cleanChecklists = raw => (Array.isArray(raw) ? raw : [])
   .filter(l => l && typeof l === 'object' && l.id).slice(0, MAX_LISTS)
-  .map(l => ({ id: str(l.id, 40), name: str(l.name, NAME_MAX) || 'Untitled list', items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS) }));
+  .map(l => ({ id: str(l.id, 40), name: str(l.name, NAME_MAX) || 'Untitled list', type: l.type === 'note' ? 'note' : 'check',
+    items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS),
+    body: typeof l.body === 'string' ? l.body.slice(0, BODY_MAX) : '' }));
 
 /** "milk, eggs\nbread" → ['milk', 'eggs', 'bread']. */
 export const splitItems = text => String(text ?? '').split(/[,\n]/).map(x => x.trim().slice(0, ITEM_MAX)).filter(Boolean);
 
 export const listOf = (data, id) => (data.checklists || []).find(l => l.id === id) || null;
-export const tally = l => ({ done: l ? l.items.filter(i => i.done).length : 0, total: l ? l.items.length : 0 });
+export const tally = l => (isNote(l) ? { done: 0, total: 0 } : { done: l ? l.items.filter(i => i.done).length : 0, total: l ? l.items.length : 0 });
 
 const mapList = (data, id, fn) => ({ ...data, checklists: (data.checklists || []).map(l => (l.id === id ? fn(l) : l)) });
 
-export function addList(data, name) {
+/** A new list: 'check' (items to tick) or 'note' (free text to keep, nothing to tick). */
+export function addList(data, name, type = 'check') {
   const n = str(name, NAME_MAX);
   if (!n || (data.checklists || []).length >= MAX_LISTS) return { data, id: null };
   const id = uid();
-  return { data: { ...data, checklists: [...(data.checklists || []), { id, name: n, items: [] }] }, id };
+  return { data: { ...data, checklists: [...(data.checklists || []), { id, name: n, type: type === 'note' ? 'note' : 'check', items: [], body: '' }] }, id };
 }
+
+export const setBody = (data, id, body) => mapList(data, id, l => ({ ...l, body: String(body ?? '').slice(0, BODY_MAX) }));
+export const isNote = l => !!l && l.type === 'note';
 
 export const addItems = (data, id, text) => mapList(data, id, l => ({
   ...l, items: [...l.items, ...splitItems(text).map(t => ({ id: uid(), text: t, done: false }))].slice(0, MAX_ITEMS),

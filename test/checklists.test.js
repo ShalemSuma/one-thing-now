@@ -56,6 +56,22 @@ test('attaching an unknown list clears the link', () => {
 
 test('cleanChecklists validates untrusted data', () => {
   const out = cleanChecklists([null, { id: 'a', name: '', items: [] }, { id: 'b', name: 'Trip', items: [{ id: 'i', text: 'passport', done: 1 }, { text: '' }, 'junk'] }]);
-  assert.deepEqual(out, [{ id: 'a', name: 'Untitled list', items: [] }, { id: 'b', name: 'Trip', items: [{ id: 'i', text: 'passport', done: true }] }]);
+  assert.deepEqual(out, [{ id: 'a', name: 'Untitled list', type: 'check', items: [], body: '' }, { id: 'b', name: 'Trip', type: 'check', items: [{ id: 'i', text: 'passport', done: true }], body: '' }]);
   assert.deepEqual(cleanChecklists('nope'), []);
+});
+
+test('note lists keep free text, nothing to tick; old lists become checklists', async () => {
+  const { addList, setBody, cleanChecklists, tally, isNote, BODY_MAX } = await import('../www/js/checklists.js');
+  const { blank } = await import('../www/js/store.js');
+  const { data, id } = addList(blank(), 'Wifi and codes', 'note');
+  const l = data.checklists[0];
+  assert.equal(l.type, 'note');
+  assert.ok(isNote(l));
+  const d2 = setBody(data, id, 'Office wifi: guest\nGate code 4412');
+  assert.equal(d2.checklists[0].body, 'Office wifi: guest\nGate code 4412');
+  assert.equal(data.checklists[0].body, '', 'immutable');
+  assert.deepEqual(tally(d2.checklists[0]), { done: 0, total: 0 });
+  assert.equal(setBody(data, id, 'x'.repeat(BODY_MAX + 5)).checklists[0].body.length, BODY_MAX);
+  const old = cleanChecklists([{ id: 'a', name: 'Shop', items: [{ text: 'milk' }] }, { id: 'b', name: 'N', type: 'note', body: 7 }]);
+  assert.deepEqual(old.map(x => [x.type, x.body]), [['check', ''], ['note', '']]);
 });

@@ -39,3 +39,14 @@ test('widget look comes from settings, clamped', () => {
   assert.deepEqual(look({ widgetAlpha: 5, widgetBg: 'accent' }), { alpha: 20, bg: '#3D56D6' });
   assert.deepEqual(look({ widgetAlpha: 64, widgetBg: 'nope' }), { alpha: 64, bg: '#1B1D22' });
 });
+
+test('the widget shows a task you switched to', async () => {
+  const { widgetSnapshot: widgetState } = await import('../www/js/widget.js');
+  const { switchTo } = await import('../www/js/focus.js');
+  const { blank } = await import('../www/js/store.js');
+  const { newTask } = await import('../www/js/tasks.js');
+  const step = (id, text) => ({ id, text, est: 10, done: false, actual: null });
+  const data = { ...blank(), tasks: [newTask({ id: 'a', title: 'First', due: '2026-12-03', steps: [step('a1', 'One')] }), newTask({ id: 'b', title: 'Other', steps: [step('b1', 'Two')] })] };
+  const s = widgetState(switchTo(data, 'b'), new Date(2026, 11, 3, 9));
+  assert.match(JSON.stringify(s), /Two/);
+});
