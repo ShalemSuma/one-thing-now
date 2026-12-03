@@ -7,7 +7,7 @@ import { newTask } from '../www/js/tasks.js';
 test('reminder times', () => {
   assert.equal(reminderAt(newTask({ due: '2026-12-05', time: '17:00', remind: '1h' })).getHours(), 16);
   assert.equal(reminderAt(newTask({ due: '2026-12-05', remind: 'at' })).getHours(), 9);
-  assert.equal(reminderAt(newTask({ due: '2026-12-05', remind: 'morning' })).getHours(), 8);
+  assert.equal(reminderAt(newTask({ due: '2026-12-05', remind: 'morning' })).getMinutes(), 30);
   assert.equal(reminderAt(newTask({ due: '2026-12-05', remind: '1d', time: '10:00' })).getDate(), 4);
   assert.equal(reminderAt(newTask({ due: '2026-12-05', remind: 'none' })), null);
   assert.equal(reminderAt(newTask({ remind: 'at' })), null);
@@ -42,4 +42,26 @@ test('no day notifications on a pause day', () => {
   const days = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.kind);
   assert.ok(days.length > 0);
   assert.ok(!days.some(n => n.schedule.at.getDate() === 1));
+});
+
+test('morning-of reminders go into the one 8:30 card instead of separate 8:00 notifications', () => {
+  const data = { ...blank(), holidays: '', tasks: [
+    newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
+    newTask({ id: 'b', title: 'Send form', due: '2026-12-01', remind: 'morning', est: 10 }),
+    newTask({ id: 'c', title: 'Call bank', due: '2026-12-01', time: '15:00', remind: 'at', est: 10 }),
+  ] };
+  const list = wanted(data, new Date(2026, 11, 1, 7));
+  assert.ok(!list.some(n => n.schedule.at.getHours() === 8 && n.schedule.at.getMinutes() === 0), 'no 8:00 notifications');
+  const cards = list.filter(n => n.kind === 'morning' && n.schedule.at.getDate() === 1);
+  assert.equal(cards.length, 1);
+  assert.match(cards[0].body, /^Due today: Pay rent, Send form/);
+  assert.ok(list.some(n => n.title === 'Call bank' && n.schedule.at.getHours() === 15), 'timed reminders stay');
+});
+
+test('a pause day still gets a card when something is due that day', () => {
+  const data = { ...blank(), holidays: '', days: { '2026-12-01': { mode: 'pause' } }, tasks: [
+    newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
+  ] };
+  const today = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.schedule.at.getDate() === 1);
+  assert.deepEqual(today.map(n => [n.kind, n.title, n.body]), [['morning', 'Due today: Pay rent', 'Due today: Pay rent']]);
 });

@@ -8,14 +8,14 @@ import { agenda } from './agenda.js';
 import { habitNotifications } from './habits.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
-export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'Morning of (8:00)' };
-const DEFAULT_TIME = '09:00', MORNING = '08:00', CARD_TIME = '08:30', CARD_DAYS = 7, MAX_SCHEDULED = 200;
+export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30)' };
+const DEFAULT_TIME = '09:00', CARD_TIME = '08:30', CARD_DAYS = 7, MAX_SCHEDULED = 200;
 const OFFSET_MIN = { at: 0, '10m': -10, '1h': -60, '1d': -1440 };
 
 const at = (dateIso, hhmm) => { const d = parseD(dateIso); const [h, m] = hhmm.split(':').map(Number); d.setHours(h, m, 0, 0); return d; };
 export function reminderAt(t) {
   if (!t.due || !t.remind || t.remind === 'none' || t.done) return null;
-  if (t.remind === 'morning') return at(t.due, MORNING);
+  if (t.remind === 'morning') return at(t.due, CARD_TIME);
   const off = OFFSET_MIN[t.remind];
   if (off === undefined) return null;
   return new Date(at(t.due, t.time || DEFAULT_TIME).getTime() + off * 60000);
@@ -36,9 +36,31 @@ function firstStep(t, f) {
   return s ? `${s.text} · about ${Math.round(minsOf(s) * f)} min` : '';
 }
 
+/** Open tasks due on `date` whose reminder is the morning card. */
+const dueInCard = (data, date) => data.tasks.filter(t => !t.done && t.due === date && t.remind === 'morning');
+
+/** The one 8:30 card: what's due today first, then the day's blocks. */
+function morningCard(date, due, blocks, byId) {
+  const dueLine = due.length ? `Due today: ${names(due, byId)}` : '';
+  const title = blocks.length ? `Today: ${byId.get(blocks[0].items[0].id).title}` : dueLine;
+  const body = [dueLine, ...blocks.map(b => `${b.name}: ${names(b.items, byId)}`)].filter(Boolean).join(' · ');
+  return { id: hashId(`morning:${date}`), kind: 'morning', title, body, schedule: { at: at(date, CARD_TIME), allowWhileIdle: true } };
+}
+
+function blockReminders(date, blocks, byId, f, now) {
+  return blocks.flatMap((b, k) => {
+    const when = at(date, b.start);
+    if (when <= now) return [];
+    const t = byId.get(b.items[0].id), total = b.items.reduce((a, x) => a + x.mins, 0);
+    const step = k === 0 || !blocks.slice(0, k).some(p => p.items.some(x => x.id === t.id)) ? firstStep(t, f) : '';
+    return [{ id: hashId(`block:${date}:${b.id}`), kind: 'block', title: `${b.name} → ${t.title}`,
+      body: step ? `Open: ${step}` : `About ${words(total)} planned in this block`, schedule: { at: when, allowWhileIdle: true } }];
+  });
+}
+
 /**
- * For each of the coming days: an 8:30 card with the day's blocks, and a reminder as each block starts
- * ("After lunch → Eval set"), only for blocks with something planned. Nothing on a pause day.
+ * For each of the coming days: one 8:30 card (what's due that day, then the day's blocks) and a reminder
+ * as each block starts ("After lunch → Eval set"). A pause day gets only the card, and only if something is due.
  */
 export function dayNotifications(data, now = new Date()) {
   const plan = schedule(data, now), f = speedFactor(data.log).f;
@@ -46,23 +68,11 @@ export function dayNotifications(data, now = new Date()) {
   const out = [];
   for (let i = 0; i < CARD_DAYS; i++) {
     const day = addDays(startOfDay(now), i), date = iso(day);
-    if (modeOf(data, day) === 'pause') continue;
-    const blocks = agenda(data, plan, day, i === 0 ? now : day);
-    if (!blocks.length) continue;
-    const card = at(date, CARD_TIME);
-    if (card > now) {
-      const first = byId.get(blocks[0].items[0].id);
-      out.push({ id: hashId(`morning:${date}`), kind: 'morning', title: `Today: ${first.title}`,
-        body: blocks.map(b => `${b.name}: ${names(b.items, byId)}`).join(' · '), schedule: { at: card, allowWhileIdle: true } });
-    }
-    blocks.forEach((b, k) => {
-      const when = at(date, b.start);
-      if (when <= now) return;
-      const t = byId.get(b.items[0].id), total = b.items.reduce((a, x) => a + x.mins, 0);
-      const step = k === 0 || !blocks.slice(0, k).some(p => p.items.some(x => x.id === t.id)) ? firstStep(t, f) : '';
-      out.push({ id: hashId(`block:${date}:${b.id}`), kind: 'block', title: `${b.name} → ${t.title}`,
-        body: step ? `Open: ${step}` : `About ${words(total)} planned in this block`, schedule: { at: when, allowWhileIdle: true } });
-    });
+    const paused = modeOf(data, day) === 'pause';
+    const blocks = paused ? [] : agenda(data, plan, day, i === 0 ? now : day);
+    const due = dueInCard(data, date);
+    if ((blocks.length || due.length) && at(date, CARD_TIME) > now) out.push(morningCard(date, due, blocks, byId));
+    out.push(...blockReminders(date, blocks, byId, f, now));
   }
   return out;
 }
@@ -71,7 +81,7 @@ export function dayNotifications(data, now = new Date()) {
 export function wanted(data, now = new Date()) {
   const out = [];
   for (const t of data.tasks) {
-    const when = reminderAt(t);
+    const when = t.remind === 'morning' ? null : reminderAt(t); // folded into the 8:30 card
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
   out.push(...dayNotifications(data, now), ...habitNotifications(data, now, hashId));
