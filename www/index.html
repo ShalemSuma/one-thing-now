@@ -9,20 +9,32 @@
 <link rel="stylesheet" href="css/app.css">
 <script src="vendor/capacitor.js"></script>
 <script>
-// Safety net for live updates: if a downloaded version fails to start within 10 s,
-// mark it bad and fall back to the version built into the APK.
-setTimeout(function () {
-  if (window.__otnBooted) return;
-  var W = window.capacitorExports && window.capacitorExports.WebView;
-  if (!W || !window.Capacitor || !window.Capacitor.isNativePlatform()) return;
-  W.getServerBasePath().then(function (r) {
-    if (!r || !r.path || r.path.indexOf('/bundles/') < 0) return;
-    var p = localStorage.getItem('otn.pending');
-    if (p) localStorage.setItem('otn.bad', p);
-    localStorage.removeItem('otn.pending');
-    return W.setServerAssetPath({ path: 'public' }).then(function () { return W.persistServerBasePath(); });
-  }).catch(function () {});
-}, 10000);
+// Safety net for live updates: if a downloaded version fails to start, mark it bad and fall back to
+// the version built into the APK. Only when it really failed: boot threw, or 20 s on screen without
+// rendering. Time spent in the background does not count (a paused app is not a broken one).
+(function () {
+  var shown = 0, STEP = 1000, LIMIT = 20000;
+  function tick() {
+    if (window.__otnBooted) return;
+    if (!document.hidden) shown += STEP;
+    if (!window.__otnFailed && shown < LIMIT) return setTimeout(tick, STEP);
+    var W = window.capacitorExports && window.capacitorExports.WebView;
+    if (!W || !window.Capacitor || !window.Capacitor.isNativePlatform()) return;
+    W.getServerBasePath().then(function (r) {
+      if (!r || !r.path || r.path.indexOf('/bundles/') < 0) return;
+      var p = localStorage.getItem('otn.pending');
+      if (p) localStorage.setItem('otn.bad', p);
+      localStorage.removeItem('otn.pending');
+      try {
+        var log = JSON.parse(localStorage.getItem('otn.log') || '[]');
+        log.unshift({ at: Date.now(), what: (window.__otnFailed ? 'A downloaded version crashed' : 'A downloaded version did not start') + '; went back to the built-in one' });
+        localStorage.setItem('otn.log', JSON.stringify(log.slice(0, 10)));
+      } catch (e) {}
+      return W.setServerAssetPath({ path: 'public' }).then(function () { return W.persistServerBasePath(); });
+    }).catch(function () {});
+  }
+  setTimeout(tick, STEP);
+})();
 </script>
 <script type="module" src="js/main.js"></script>
 </head>

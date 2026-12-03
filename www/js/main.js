@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import { reconcile, registerActions } from './notify.js';
 import { plugin, isNative } from './native.js';
-import { markBooted, applyReady, checkForUpdate } from './updater.js';
+import { markBooted, applyReady, checkForUpdate, healOnBoot, runningBuiltIn } from './updater.js';
 import { icon } from './ui/icons.js';
 import { snack, hideSnack, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition, haptic, wait } from './ui/motion.js';
 import { $ } from './ui/util.js';
@@ -168,10 +168,10 @@ async function bootQuick(mode) {
   app.quick = true;
   document.documentElement.classList.add('quick');
   app.data = await store.load();
-  if (mode.doneStep) { markBooted(); return doneFromWidget(mode.doneStep); }
+  if (mode.doneStep) { markBooted({ quick: true }); return doneFromWidget(mode.doneStep); }
   add.openSheet(app);
   render();
-  markBooted();
+  markBooted({ quick: true });
   setTimeout(() => $('qa') && $('qa').focus(), 80);
   const App = plugin('App');
   if (App) App.addListener('backButton', () => onBack(App));
@@ -180,7 +180,7 @@ async function bootQuick(mode) {
 async function boot() {
   const mode = await quickMode();
   if (mode) return bootQuick(mode);
-  try { if (isNative && await applyReady()) return; } catch (e) { console.error('applying update failed', e); }
+  try { if (isNative && (await applyReady() || await healOnBoot())) return; } catch (e) { console.error('applying update failed', e); }
   app.data = await store.load();
   render();
   syncWidget(app.data);
@@ -212,6 +212,18 @@ async function boot() {
     });
   }
   reconcile(app.data);
-  maybeCheckForUpdate();
+  catchUpOrCheck();
 }
-boot();
+
+/** On the version built into the APK, fetch the latest now and switch to it at once if nothing is open. */
+async function catchUpOrCheck() {
+  try {
+    if (!(await runningBuiltIn())) return maybeCheckForUpdate();
+    localStorage.setItem(LAST_CHECK, String(Date.now()));
+    const msg = await checkForUpdate();
+    const busy = app.ui.sheet || app.view === 'edit' || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+    if (/downloaded/.test(msg) && !busy) { await store.flush(); await applyReady(); }
+  } catch (e) { console.error('catch-up update failed', e); }
+}
+
+boot().catch(e => { window.__otnFailed = true; console.error('boot failed', e); });

@@ -5,7 +5,7 @@ import { exportBackup, parseImport, mergeTasks } from '../backup.js';
 import { startAsk } from './ask.js';
 import { WIDGET_BGS } from '../widget.js';
 import { testKey } from '../ai.js';
-import { checkForUpdate } from '../updater.js';
+import { checkForUpdate, updateLog } from '../updater.js';
 import { BUILD } from '../version.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, BACK } from './util.js';
@@ -52,8 +52,14 @@ export function view(app) {
     <p class="ghead">App</p>
     <div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>
       <p class="small mut">If a version needs a fresh install: <b>github.com/ShalemSuma/one-thing-now/releases</b>, download the .apk, open it.</p>
-      <button class="btn" data-act="set:update"${app.ui.checking ? ' disabled' : ''}>${icon('download', 18)}${app.ui.checking ? 'Checking…' : 'Check for updates'}</button></div>`;
+      <button class="btn" data-act="set:update"${app.ui.checking ? ' disabled' : ''}>${icon('download', 18)}${app.ui.checking ? 'Checking…' : 'Check for updates'}</button>${historyHtml()}</div>`;
 }
+
+const when = at => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const historyHtml = () => {
+  const log = updateLog();
+  return log.length ? `<p class="small mut" style="margin-top:12px"><b>Update history</b><br>${log.map(e => `${esc(when(e.at))}: ${esc(String(e.what))}`).join('<br>')}</p>` : '';
+};
 
 export async function refreshPerm(app, ctx) { app.ui.perm = await permissionState(); if (app.view === 'settings') ctx.render(); }
 

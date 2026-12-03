@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { validBundle, shouldInstall } from '../www/js/updater.js';
+import { validBundle, shouldInstall, healTarget, staleDirs, addLog } from '../www/js/updater.js';
 import { makeBundle } from '../scripts/make-bundle.mjs';
 
 const good = { build: 9, native: 1, files: { 'index.html': '<p>', 'js/main.js': 'x', 'vendor/capacitor.js': 'y' } };
@@ -39,4 +39,28 @@ test('makeBundle packs text files and checks the stamp', () => {
   assert.throws(() => makeBundle(13, dir), /stamped/);
   writeFileSync(join(dir, 'logo.png'), 'x');
   assert.throws(() => makeBundle(12, dir), /text files/);
+});
+
+test('healTarget: the built-in version goes back to a newer downloaded one that is not marked bad', () => {
+  const live = { build: 35, path: '/d/files/bundles/35' };
+  assert.equal(healTarget(live, { build: 24, bad: null }), live.path);
+  assert.equal(healTarget(live, { build: 35, bad: null }), null);
+  assert.equal(healTarget(live, { build: 24, bad: 35 }), null);
+  assert.equal(healTarget(null, { build: 24, bad: null }), null);
+  assert.equal(healTarget({ build: 'x', path: '' }, { build: 24, bad: null }), null);
+});
+
+test('staleDirs never deletes the running, persisted or staged version', () => {
+  const names = ['33', '34', '35', '36'];
+  const keep = ['/d/files/bundles/34', '/d/files/bundles/35/', '/d/files/bundles/36'];
+  assert.deepEqual(staleDirs(names, keep), ['33']);
+  assert.deepEqual(staleDirs(names, [null, '', undefined]), names);
+});
+
+test('addLog keeps the newest entries only', () => {
+  let log = [];
+  for (let i = 0; i < 15; i++) log = addLog(log, `e${i}`, i);
+  assert.equal(log.length, 10);
+  assert.deepEqual(log[0], { at: 14, what: 'e14' });
+  assert.equal(addLog('junk', 'x', 1).length, 1);
 });
