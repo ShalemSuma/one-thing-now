@@ -1,4 +1,4 @@
-// "Switch": jump to another task for a moment (someone messaged about it), tick it off, then the plan resumes.
+// "Switch": jump to another task for a moment (someone messaged about it), tick it off, stay on it step by step, then the plan resumes.
 import { schedule } from '../schedule.js';
 import { switchGroups, switchTo, backToPlan } from '../focus.js';
 import { parseD, fmtDay } from '../dates.js';
@@ -31,7 +31,7 @@ export function switchSheet(app, currentId) {
     <p class="sheettitle">Switch to</p>
     <input id="sw-q" data-input="switch:q" value="${esc(s.q || '')}" placeholder="Search tasks" aria-label="Search tasks" autocomplete="off">
     <div class="swbody">${body || `<p class="pad mut">${q ? 'No open task matches.' : 'Nothing else is open.'}</p>`}</div>
-    <p class="small mut swhint">It shows on Now until you tick its next step, then your plan carries on.</p>
+    <p class="small mut swhint">It stays on Now, step by step, until it is finished or you tap Back to my plan.</p>
   </section>`;
 }
 

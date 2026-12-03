@@ -13,7 +13,7 @@ export function activeTask(data) {
   return openTask(t) ? t : null;
 }
 
-/** Show this task on Now until its next step is done (completeStep clears it). */
+/** Show this task on Now until it is finished (completeStep clears it then) or you go back to the plan. */
 export const switchTo = (data, taskId, now = Date.now()) =>
   (openTask(data.tasks.find(t => t.id === taskId)) ? { ...data, active: { taskId, at: now } } : data);
 

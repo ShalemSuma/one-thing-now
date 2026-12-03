@@ -24,7 +24,10 @@ export function upsertTask(data, t) {
   return { ...data, lists, tasks: exists ? data.tasks.map(x => (x.id === t.id ? t : x)) : [...data.tasks, t] };
 }
 
-export const deleteTask = (data, id) => ({ ...data, tasks: data.tasks.filter(t => t.id !== id), active: null });
+/** The task you switched to stays on Now until that task is finished, deleted, or you go back to the plan. */
+const pinAfter = (data, taskId, ended) => (data.active && data.active.taskId === taskId && ended ? null : data.active || null);
+
+export const deleteTask = (data, id) => ({ ...data, tasks: data.tasks.filter(t => t.id !== id), active: pinAfter(data, id, true) });
 
 function finishTask(data, t, now) {
   const next = t.repeat && t.repeat !== 'none' ? advance(t, data.holidays) : null;
@@ -39,8 +42,9 @@ export function completeStep(data, taskId, stepId, actualMin, now = Date.now()) 
   if (!step) return data;
   const entry = { taskId, text: step.text, est: minsOf(step), actual: actualMin || null, date: iso(new Date(now)), at: now };
   let updated = t.steps.length ? { ...t, steps: t.steps.map(s => (s.id === stepId ? { ...s, done: true, actual: actualMin || null } : s)) } : t;
-  if (!openSteps(updated).length || !t.steps.length) updated = finishTask(data, updated, now);
-  return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: null };
+  const ended = !openSteps(updated).length || !t.steps.length;
+  if (ended) updated = finishTask(data, updated, now);
+  return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: pinAfter(data, taskId, ended) };
 }
 
 /** Tick a whole task done from a list (all remaining steps). */
@@ -49,13 +53,13 @@ export function completeTask(data, taskId, now = Date.now()) {
   if (!t) return data;
   const entry = { taskId, text: t.title, est: 0, actual: null, date: iso(new Date(now)), at: now };
   const updated = finishTask(data, { ...t, steps: t.steps.map(s => ({ ...s, done: true })) }, now);
-  return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: null };
+  return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: pinAfter(data, taskId, true) };
 }
 
 export const reopenTask = (data, id) => ({ ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, done: false, doneAt: null, dropped: false, steps: t.steps.map(s => ({ ...s, done: false })) } : t)) });
 
 export function replaceStep(data, taskId, stepId, parts) {
-  return { ...data, active: null, tasks: data.tasks.map(t => (t.id !== taskId ? t : { ...t, steps: t.steps.length ? t.steps.flatMap(s => (s.id === stepId ? parts : [s])) : parts })) };
+  return { ...data, tasks: data.tasks.map(t => (t.id !== taskId ? t : { ...t, steps: t.steps.length ? t.steps.flatMap(s => (s.id === stepId ? parts : [s])) : parts })) };
 }
 
 /** Smart lists, TickTick style. `filter` is {kind:'smart'|'list'|'tag', value}. */
