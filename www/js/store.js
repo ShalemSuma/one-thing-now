@@ -12,7 +12,7 @@ export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
 
 export const blank = () => ({
   version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {},
-  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
+  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
 const arr = v => (Array.isArray(v) ? v : []);
@@ -54,6 +54,7 @@ export function normalize(raw) {
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
     settings: { blocks: cleanBlocks(s.blocks), aiKey: str(s.aiKey, 300).trim(),
+      inboxCode: str(s.inboxCode, 200).trim(), inboxSeen: arr(s.inboxSeen).filter(x => typeof x === 'string' && x.length <= 64).slice(-300),
       workFirst: s.workFirst !== false,
       widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight' },
     active: raw.active && raw.active.stepId ? raw.active : null,

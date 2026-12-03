@@ -38,3 +38,9 @@ test('merging keeps every existing task and skips ones already there', () => {
   assert.deepEqual([added.length, skipped], [1, 2]);
   assert.ok(next.lists.includes('Research'));
 });
+
+test('imported steps keep an explicit 0 (quick), clamp others to 2-60, default 15', async () => {
+  const { parseImport } = await import('../www/js/backup.js');
+  const r = parseImport(JSON.stringify({ format: 'one-thing-now-tasks', tasks: [{ title: 'T', steps: [{ text: 'a', est: 0 }, { text: 'b', est: 1 }, { text: 'c', est: 90 }, { text: 'd' }, { text: 'e', est: 'x' }] }] }));
+  assert.deepEqual(r.tasks[0].steps.map(s => s.est), [0, 2, 60, 15, 15]);
+});

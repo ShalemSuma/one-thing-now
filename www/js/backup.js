@@ -10,7 +10,7 @@ const MAX_IMPORT = 100;
 
 export async function exportBackup(data) {
   const name = `tasks-backup-${iso(new Date())}.json`;
-  const json = JSON.stringify({ ...data, settings: { ...data.settings, aiKey: '' } }, null, 1);
+  const json = JSON.stringify({ ...data, settings: { ...data.settings, aiKey: '', inboxCode: '' } }, null, 1);
   const fs = plugin('Filesystem'), share = plugin('Share');
   if (fs && share) {
     const { uri } = await fs.writeFile({ path: name, data: json, directory: 'CACHE', encoding: 'utf8' });
@@ -25,11 +25,18 @@ export async function exportBackup(data) {
 
 const stripFence = text => String(text).trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '');
 
+/** Step minutes from a file: 0 means a quick step; anything else is 2-60; missing or junk is 15. */
+const importEst = v => {
+  const n = Math.round(Number(v));
+  if (v === null || v === undefined || v === '' || !Number.isFinite(n)) return 15;
+  return n <= 0 ? 0 : Math.min(60, Math.max(2, n));
+};
+
 /** Fill in what a hand-written or generated task leaves out, then validate it like stored data. */
 function fromGenerated(raw) {
   const t = raw && typeof raw === 'object' ? raw : {};
   const due = typeof t.due === 'string' ? t.due : '';
-  const steps = (Array.isArray(t.steps) ? t.steps : []).map(s => ({ id: uid(), text: String((s && s.text) || '').trim(), est: Math.min(60, Math.max(2, Math.round(Number(s && (s.est ?? s.minutes)) || 15))), done: false, actual: null }));
+  const steps = (Array.isArray(t.steps) ? t.steps : []).map(s => ({ id: uid(), text: String((s && s.text) || '').trim(), est: importEst(s && (s.est ?? s.minutes)), done: false, actual: null }));
   return newTask({
     title: String(t.title || '').trim(), list: String(t.list || '').trim() || 'Inbox', kind: t.kind === 'life' ? 'life' : 'work',
     tags: (Array.isArray(t.tags) ? t.tags : []).map(x => String(x).toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean).slice(0, 5),

@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import { reconcile, registerActions } from './notify.js';
 import { plugin, isNative } from './native.js';
+import { checkInbox } from './inboxsync.js';
 import { markBooted, applyReady, checkForUpdate, healOnBoot, runningBuiltIn } from './updater.js';
 import { icon } from './ui/icons.js';
 import { snack, hideSnack, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition, haptic, wait } from './ui/motion.js';
@@ -197,7 +198,7 @@ async function boot() {
       // The widget's pop-up may have added tasks while this screen was in the background.
       const fresh = await store.reload();
       if (fresh) app.data = fresh;
-      render(); ctx.reconcile(); syncWidget(app.data); maybeCheckForUpdate();
+      render(); ctx.reconcile(); syncWidget(app.data); maybeCheckForUpdate(); pullInbox();
     });
   }
   const ln = plugin('LocalNotifications');
@@ -213,6 +214,15 @@ async function boot() {
   }
   reconcile(app.data);
   catchUpOrCheck();
+  pullInbox();
+}
+
+/** Tasks sent from Claude Code. Skipped while something is being typed or edited; the next resume picks them up. */
+async function pullInbox() {
+  const busy = app.ui.sheet || app.view === 'edit' || app.ui.drawer;
+  if (busy || !app.data.settings.inboxCode) return;
+  const msg = await checkInbox(app, ctx);
+  if (msg) snack(msg);
 }
 
 /** On the version built into the APK, fetch the latest now and switch to it at once if nothing is open. */
