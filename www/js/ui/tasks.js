@@ -10,6 +10,7 @@ import { staleCard } from './stale.js';
 import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH } from '../folders.js';
 
 const GROUP_ORDER = ['Still open', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
+const isFolderView = f => f.kind === 'list' && f.value !== 'Inbox';
 const DONE_SHOWN = 30;
 // In the All view, far-off groups start folded so the backlog does not shout.
 const FOLDED_IN_ALL = ['Later', 'No deadline'];
@@ -79,6 +80,8 @@ export function view(app) {
   const groups = GROUP_ORDER.map(g => [g, list.filter(t => groupLabel(t) === g)]).filter(([, ts]) => ts.length);
   const done = app.data.tasks.filter(t => t.done && (f.kind !== 'list' || inFolder(t.list, f.value))).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, DONE_SHOWN);
   const searching = app.ui.searching || app.ui.query;
+  // A finished folder (nothing open, only done tasks): its done tasks are what you came for, so they start unfolded.
+  const showDone = app.ui.showDone ?? (isFolderView(f) && !list.length);
   const counter = { n: 0 };
   const isFolder = f.kind === 'list' && f.value !== 'Inbox';
   const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>${isFolder ? `<button class="ib" data-act="folder:menu" data-path="${esc(f.value)}" aria-label="Folder options">${icon('more')}</button>` : ''}`;
@@ -94,7 +97,7 @@ export function view(app) {
     ${status(app.msg)}
     ${app.ui.query ? '' : staleCard(app)}
     ${groups.map(([g, ts]) => section(app, g, ts, '', counter)).join('') || empty}
-    ${done.length ? section({ ...app, ui: { ...app.ui, shut: app.ui.showDone ? [] : ['Completed'] } }, 'Completed', done, '', counter).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
+    ${done.length ? section({ ...app, ui: { ...app.ui, shut: showDone ? [] : ['Completed'] } }, 'Completed', done, '', counter).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
 }
 
 export const actions = {
@@ -103,7 +106,7 @@ export const actions = {
     app.ui.shut = shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g];
     ctx.render();
   },
-  'tasks:done-toggle': (el, app, ctx) => { app.ui.showDone = !app.ui.showDone; ctx.render(); },
+  'tasks:done-toggle': (el, app, ctx) => { app.ui.showDone = el.getAttribute('aria-expanded') !== 'true'; ctx.render(); },
   'tasks:search-toggle': (el, app, ctx) => { app.ui.searching = !app.ui.searching; if (!app.ui.searching) app.ui.query = ''; ctx.render({ keepFocus: app.ui.searching ? 'q' : null }); },
   'tasks:search': (el, app, ctx) => { app.ui.query = val('q'); ctx.render({ keepFocus: 'q' }); },
   'tasks:complete': async (el, app, ctx) => {

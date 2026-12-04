@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, toneOf, folderColour, liftKindFolders, MAX_DEPTH } from '../www/js/folders.js';
+import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, toneOf, folderColour, liftKindFolders, splitFolders, MAX_DEPTH } from '../www/js/folders.js';
 import { blank, normalize } from '../www/js/store.js';
 import { newTask, filterTasks } from '../www/js/tasks.js';
 
@@ -128,4 +128,15 @@ test('normalize lifts the old folders once (version 1), never again', () => {
   assert.deepEqual([d.lists, d.tasks[0].list, 'kind' in d.tasks[0], d.version], [['Inbox', 'Verite'], 'Verite', false, 2]);
   const kept = normalize({ ...d, lists: [...d.lists, 'Personal', 'Personal/Gym'], tasks: [{ id: 'b', title: 'y', list: 'Personal/Gym' }] });
   assert.deepEqual(kept.tasks[0].list, 'Personal/Gym', 'a new Personal folder made later stays as it is');
+});
+
+test('splitFolders: folders whose tasks are all done move to Finished; new empty folders stay out in the open', () => {
+  const done = (id, list, at) => ({ ...newTask({ id, title: id, list }), done: true, doneAt: at });
+  const d = { ...blank(), lists: ['Inbox', 'Verite', 'Verite/Old', 'Verite/Live', 'Coursera', 'Course 2', 'Fresh'], tasks: [
+    newTask({ id: 'a', title: 'a', list: 'Verite/Live' }), done('b', 'Verite/Old', 5), done('c', 'Coursera', 9), done('e', 'Course 2', 7), done('f', 'Verite/Live', 1)] };
+  const { active, finished } = splitFolders(d);
+  assert.deepEqual(active.map(f => [f.path, f.depth, f.hasKids]), [['Verite', 0, true], ['Verite/Live', 1, false], ['Fresh', 0, false]]);
+  assert.deepEqual(finished.map(f => [f.path, f.done]), [['Coursera', 1], ['Course 2', 1], ['Verite/Old', 1]], 'most recently finished first');
+  const again = splitFolders({ ...d, tasks: [...d.tasks, newTask({ id: 'g', title: 'g', list: 'Coursera' })] });
+  assert.ok(again.active.some(f => f.path === 'Coursera'), 'a new task brings it back');
 });

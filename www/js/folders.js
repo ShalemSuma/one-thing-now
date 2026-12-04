@@ -134,3 +134,21 @@ export function liftKindFolders(lists, tasks) {
   const ordered = [...lists.filter(fromWork), ...lists.filter(l => !fromWork(l))].filter(keep).map(lift);
   return { lists: [...new Set(ordered)], tasks: tasks.map(t => ({ ...t, list: lift(t.list) })) };
 }
+
+/**
+ * The folders for the side menu: active ones (with open tasks, or brand new and still empty) as a tree, and
+ * finished ones (every task in them done) apart, most recently finished first, so done work does not pile up
+ * in the menu. A finished folder comes back as soon as it gets an open task.
+ */
+export function splitFolders(data) {
+  const tree = folderTree(data);
+  const inside = path => data.tasks.filter(t => inFolder(t.list, path));
+  const isFinished = f => f.count === 0 && inside(f.path).length > 0;
+  const active = tree.filter(f => !isFinished(f));
+  const lastDone = path => Math.max(0, ...inside(path).map(t => t.doneAt || 0));
+  return {
+    active: active.map(f => ({ ...f, hasKids: active.some(k => parentOf(k.path) === f.path) })),
+    finished: tree.filter(f => isFinished(f) && !tree.some(p => p.path === parentOf(f.path) && isFinished(p))) // a finished folder holds its finished subfolders
+      .map(f => ({ ...f, done: inside(f.path).length })).sort((a, b) => lastDone(b.path) - lastDone(a.path)),
+  };
+}

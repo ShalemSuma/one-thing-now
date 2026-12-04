@@ -605,3 +605,6 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .pausestrip{display:flex;align-items:center;gap:8px;margin:0 12px 8px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--act-soft);color:var(--act);font-size:14px;animation:rise 200ms var(--ease-out) both}
 .pausestrip>span{flex:1;color:var(--ink)}.pausestrip b{font-weight:700}
 .pausestrip .btn.sm{min-height:34px;padding:4px 14px}
+.dhead .dfh{margin:0;padding-left:0;flex:1}
+.dfold.dsub{margin:4px 0 0;padding-left:18px;font-size:12px}
+.ditem.fdone{color:var(--mut)}.ditem.fdone .ic{color:var(--done)}
