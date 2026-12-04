@@ -90,8 +90,8 @@ export async function fetchGistFile(gist, get, name) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** The snack after a check. Empty when there is nothing to say (unless `loud`, from the Settings button). */
-export function summary({ added, applied, skipped, errors, lists = 0, plans = 0, loud = false }) {
-  const did = [added && `added ${plural(added, 'task', 'tasks')}`, lists && `${added ? '' : 'added '}${plural(lists, 'list', 'lists')}`, applied && `made ${plural(applied, 'change', 'changes')}`, plans && `set up ${plural(plans, 'habit', 'habits')}`].filter(Boolean);
+export function summary({ added, applied, skipped, errors, lists = 0, updated = 0, plans = 0, loud = false }) {
+  const did = [added && `added ${plural(added, 'task', 'tasks')}`, lists && `${added ? '' : 'added '}${plural(lists, 'list', 'lists')}`, updated && `updated ${plural(updated, 'list', 'lists')}`, applied && `made ${plural(applied, 'change', 'changes')}`, plans && `set up ${plural(plans, 'habit', 'habits')}`].filter(Boolean);
   const main = did.length ? `${did.join(' and ').replace(/^./, c => c.toUpperCase())} from Claude Code.` : '';
   const notes = [skipped && `${skipped} skipped: you changed those tasks here first.`, errors && `${errors} could not be read; check the setup code.`].filter(Boolean);
   const text = [main, ...notes].filter(Boolean).join(' ');

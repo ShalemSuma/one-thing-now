@@ -15,7 +15,7 @@ const base = () => ({ ...blank(), habits: cleanHabits([{ id: 'set', name: 'Do a 
 
 test('parseExtras keeps named lists with items and habit plans by weekday', () => {
   const x = parseExtras(FILE);
-  assert.deepEqual(x.lists, [{ name: 'Day A', items: ['Squat ×3', 'Push-up / Press ×3'] }, { name: 'Day B', items: ['Row ×3'] }]);
+  assert.deepEqual(x.lists, [{ name: 'Day A', replace: false, items: ['Squat ×3', 'Push-up / Press ×3'] }, { name: 'Day B', replace: false, items: ['Row ×3'] }]);
   assert.deepEqual(x.plans, [{ habit: 'Do a set', days: ['Day B', 'Day A', 'Day B', '', 'Day A', '', ''] }]);
   assert.deepEqual(parseExtras({}), { lists: [], plans: [] });
 });
@@ -47,4 +47,19 @@ test('the inbox unpacks lists and plans and the snack says so', async () => {
   assert.equal(r.extras.lists.length, 2);
   assert.equal(r.extras.plans.length, 1);
   assert.equal(summary({ added: 0, applied: 0, skipped: 0, errors: 0, lists: 2, plans: 1 }), 'Added 2 lists and set up 1 habit from Claude Code.');
+});
+
+test('a list sent with replace: true swaps the items of the list already there, keeping its id', () => {
+  const x = parseExtras({ lists: [{ name: 'DAY B', replace: true, items: ['Seated row ×2'] }, { name: 'New', replace: true, items: ['a'] }] });
+  assert.deepEqual(x.lists.map(l => l.replace), [true, true]);
+  const r = mergeExtras({ ...base(), checklists: [{ id: 'old', name: 'Day B', type: 'check', body: '', items: [{ id: 'i', text: 'Chest-supported row ×2', done: true }] }] }, x);
+  const b = r.data.checklists.find(l => l.id === 'old');
+  assert.deepEqual([b.name, b.items.map(i => [i.text, i.done])], ['Day B', [['Seated row ×2', false]]]);
+  assert.equal(r.listsAdded, 1);
+  assert.equal(r.listsReplaced, 1);
+  assert.equal(parseExtras({ lists: [{ name: 'X', items: [] }] }).lists[0].replace, false);
+});
+
+test('the snack mentions updated lists', () => {
+  assert.equal(summary({ added: 0, applied: 0, skipped: 0, errors: 0, updated: 2 }), 'Updated 2 lists from Claude Code.');
 });

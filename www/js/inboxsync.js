@@ -40,8 +40,8 @@ export async function checkInbox(app, ctx, { loud = false } = {}) {
     if (edits.length) noteEdits(edited.applied, edited.skipped);
     const settings = { ...edited.data.settings, inboxSeen: remember(app.data.settings.inboxSeen, ids) };
     ctx.commit({ ...edited.data, settings });
-    const counts = { added: merged.added.length, applied: edited.applied.length, skipped: edited.skipped.length, errors, lists: more.listsAdded, plans: more.plansSet };
-    return { msg: summary({ ...counts, loud }), changed: counts.added + counts.applied + counts.lists + counts.plans > 0 || edits.length > 0 };
+    const counts = { added: merged.added.length, applied: edited.applied.length, skipped: edited.skipped.length, errors, lists: more.listsAdded, updated: more.listsReplaced, plans: more.plansSet };
+    return { msg: summary({ ...counts, loud }), changed: counts.added + counts.applied + counts.lists + counts.updated + counts.plans > 0 || edits.length > 0 };
   } catch (e) {
     console.error('inbox check failed', e);
     return { msg: loud ? e.message || 'Could not reach the inbox. Are you online?' : '', changed: false };
