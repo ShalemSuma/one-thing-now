@@ -4,14 +4,14 @@ import { fmtMin } from './fit.js';
 import { icon } from './icons.js';
 import { esc, val, $ } from './util.js';
 
-const KIND_LABEL = { work: 'Work', life: 'Personal', off: 'Off' };
+const ON_LABEL = { on: 'On', off: 'Off' };
 const MON = new Date(2026, 0, 5), SAT = new Date(2026, 0, 10); // a weekday and a weekend day, for the totals
-const NEW_BLOCK = { name: 'New block', start: '17:00', min: 60, weekday: 'life', weekend: 'life' };
+const NEW_BLOCK = { name: 'New block', start: '17:00', min: 60, weekday: 'on', weekend: 'on' };
 
-const select = (id, v) => `<select id="${id}">${Object.entries(KIND_LABEL).map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+const select = (id, v) => `<select id="${id}">${Object.entries(ON_LABEL).map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
 
 function totals(blocks) {
-  const line = d => ['work', 'life'].map(k => [k, capacity(blocks, d, new Set(), k)]).filter(([, m]) => m).map(([k, m]) => `${fmtMin(m)} ${k === 'work' ? 'work' : 'personal'}`).join(' · ') || 'nothing';
+  const line = d => (capacity(blocks, d, new Set()) ? fmtMin(capacity(blocks, d, new Set())) : 'nothing');
   return `<p class="small mut">Weekdays: ${line(MON)}. Weekends and holidays: ${line(SAT)}.</p>`;
 }
 

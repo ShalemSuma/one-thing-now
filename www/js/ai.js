@@ -14,7 +14,6 @@ const TRY_NEXT = new Set([404, 429, 500, 502, 503, 504]);
 // Per model. A model that times out is treated like a busy one: the next model in the chain is tried.
 const TIMEOUT_MS = { text: 25000, audio: 60000 };
 const LIMITS = { tasks: 20, steps: 12, minMin: 2, maxMin: 60, defMin: 15, title: 120, step: 200, tags: 3, input: 4000, transcript: 4000 };
-const KINDS = ['work', 'life'];
 
 const obj = properties => ({ type: 'object', required: Object.keys(properties), properties });
 const STEP_SCHEMA = obj({ text: { type: 'string' }, minutes: { type: 'integer' } });
@@ -25,7 +24,6 @@ const PLAN_SCHEMA = obj({
       title: { type: 'string' },
       due: { type: 'string', description: 'YYYY-MM-DD, or empty string when no deadline was given' },
       time: { type: 'string', description: 'HH:MM 24-hour, or empty string' },
-      kind: { type: 'string', enum: KINDS },
       stakes: { type: 'integer', enum: [1, 2, 3] },
       anxious: { type: 'boolean' },
       list: { type: 'string' },
@@ -47,7 +45,6 @@ Turn what they said (often spoken, rambling, or several tasks at once) into task
 - title: short, starts with a verb when natural.
 - due: only when they gave or clearly implied a deadline ("by Friday", "next week" means next Friday). Otherwise "". Never invent one.
 - time: only if they said a time, as HH:MM 24-hour. Otherwise "".
-- kind: if they say a task is personal or for work, follow that. Otherwise "work" for job or business tasks, "life" for everything else.
 - stakes, if it is late: 3 = serious (money, legal, boss, client, exam), 2 = noticeable, 1 = minor.
 - anxious: true if it sounds stressful, dreaded or long avoided.
 - list: one of their folders, written as a path with / (${lists.join(', ')}). Pick the most specific folder that fits; a short new top-level one only if none fits.
@@ -83,7 +80,6 @@ export function normalizePlan(raw) {
     title: String(t.title || '').trim().slice(0, LIMITS.title),
     due: /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '',
     time: /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time || '') ? t.time : '',
-    kind: KINDS.includes(t.kind) ? t.kind : 'work',
     stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
     anxious: t.anxious === true,
     list: cleanPath(t.list),

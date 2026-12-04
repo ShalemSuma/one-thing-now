@@ -183,7 +183,7 @@ export const actions = {
   },
   'clist:task': (el, app, ctx) => {
     const l = listOf(app.data, el.dataset.l); if (!l) return;
-    app.ui.draft = newTask({ title: l.name, list: 'Personal', kind: 'life', checklist: l.id });
+    app.ui.draft = newTask({ title: l.name, list: 'Inbox', checklist: l.id });
     ctx.go('edit', { keepDraft: true });
   },
 };

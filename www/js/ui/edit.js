@@ -5,12 +5,11 @@ import { minsOf } from '../plan.js';
 import { addList } from '../checklists.js';
 import { REMINDERS } from '../notify.js';
 import { icon } from './icons.js';
-import { esc, val, $, options, status, kindClass } from './util.js';
+import { esc, val, $, options, status, folderClass } from './util.js';
 import { startAsk } from './ask.js';
 import { folderTree } from '../folders.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
-const KINDS = { work: 'Business days', life: 'Every day' };
 const EST = { min: 0, max: 60, def: 15 };
 const TASK_EST = { min: 0, max: 240, choices: [0, 5, 10, 15, 30, 60] };
 /** A typed minutes value, clamped; 0 is kept (a quick task), blank or junk falls back. */
@@ -41,12 +40,12 @@ export function view(app) {
   const back = isNew ? 'sheet' : 'tasks';
   const minutes = d.steps.filter(s => !s.done).reduce((a, s) => a + (Number(s.est) || 0), 0);
   return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>
-      <span class="dchip ${kindClass(d, app.data.lists)}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
+      <span class="dchip ${folderClass(d, app.data.lists)}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
       <span class="sp"></span>
       ${isNew ? '' : `<button class="ib" data-act="edit:del" aria-label="Delete task">${icon('trash')}</button>`}</header>
     ${app.ui.confirmDel ? `<div class="confirm"><p style="margin:0 0 10px">Delete "${esc(d.title)}" for good?</p><div class="row"><button class="btn danger" data-act="edit:delyes">Delete</button><button class="btn" data-act="edit:delno">Keep</button></div></div>` : ''}
     <div class="dhead">
-      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb ${kindClass(d, app.data.lists)}" data-act="edit:complete" aria-label="Mark task done"></button>`}
+      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb ${folderClass(d, app.data.lists)}" data-act="edit:complete" aria-label="Mark task done"></button>`}
       <div class="dates">
         <label class="dchip${d.due ? '' : ' none'}">${icon('calendar', 16)}<input id="e-due" type="date" value="${esc(d.due)}" aria-label="Hard deadline"></label>
         <label class="dchip${d.time ? '' : ' none'}">${icon('clock', 16)}<input id="e-time" type="time" value="${esc(d.time)}" aria-label="Time"></label>
@@ -67,7 +66,6 @@ export function view(app) {
       ${prop('flag', 'If it is late', `<div class="seg" role="group" aria-label="Stakes">${STAKES.map(([n, l]) => `<button class="s${n}" aria-pressed="${d.stakes === n}" data-act="edit:stakes" data-n="${n}">${l}</button>`).join('')}</div>`)}
       ${prop('bell', 'Reminder', `<select id="e-remind">${options(REMINDERS, d.remind)}</select>`, 'e-remind')}
       ${prop('repeat', 'Repeat', `<select id="e-repeat">${options(REPEATS, d.repeat)}</select>`, 'e-repeat')}
-      ${prop('briefcase', 'Count', `<select id="e-kind">${options(KINDS, d.kind)}</select>`, 'e-kind')}
       ${prop('hash', 'Tags', `<input id="e-tags" value="${esc(d.tags.join(', '))}" placeholder="none">`, 'e-tags')}
       ${prop('folder', 'New task list', '<input id="e-newlist" placeholder="optional">', 'e-newlist')}
       ${prop('heart', 'Makes me anxious', `<input type="checkbox" id="e-anx"${d.anxious ? ' checked' : ''}>`, 'e-anx')}
@@ -80,7 +78,7 @@ function read(d) {
   const steps = d.steps.map((s, i) => ({ ...s, text: ($(`st-${i}`) ? $(`st-${i}`).value : s.text).trim(), est: minsIn(val(`se-${i}`), EST, EST.def) }));
   const est = $('e-est') ? minsIn(val('e-est'), TASK_EST, minsOf(d)) : d.est;
   return { ...d, est, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
-    list: val('e-newlist').trim().slice(0, 60) || val('e-list'), kind: val('e-kind'),
+    list: val('e-newlist').trim().slice(0, 60) || val('e-list'),
     checklist: $('e-clist') ? val('e-clist') : d.checklist || '',
     tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
 }

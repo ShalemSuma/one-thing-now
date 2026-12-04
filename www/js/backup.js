@@ -39,7 +39,7 @@ function fromGenerated(raw) {
   const due = typeof t.due === 'string' ? t.due : '';
   const steps = (Array.isArray(t.steps) ? t.steps : []).map(s => ({ id: uid(), text: String((s && s.text) || '').trim(), est: importEst(s && (s.est ?? s.minutes)), done: false, actual: null }));
   return newTask({
-    title: String(t.title || '').trim(), list: String(t.list || '').trim() || 'Inbox', kind: t.kind === 'life' ? 'life' : 'work',
+    title: String(t.title || '').trim(), list: String(t.list || '').trim() || 'Inbox',
     tags: (Array.isArray(t.tags) ? t.tags : []).map(x => String(x).toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean).slice(0, 5),
     due, time: typeof t.time === 'string' ? t.time : '', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2, anxious: t.anxious === true,
     notes: typeof t.notes === 'string' ? t.notes : '', remind: due ? (t.time ? 'at' : 'morning') : 'none', steps,

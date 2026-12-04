@@ -87,7 +87,7 @@ export function itemToTask(data, id, itemId) {
   const l = listOf(data, id), item = l && l.items.find(i => i.id === itemId);
   if (!item) return { data, taskId: null };
   const owner = data.tasks.find(t => t.checklist === id);
-  const t = newTask({ title: item.text, list: owner ? owner.list : 'Inbox', kind: owner ? owner.kind : 'work' });
+  const t = newTask({ title: item.text, list: owner ? owner.list : 'Inbox' });
   return { data: removeItem(upsertTask(data, t), id, itemId), taskId: t.id };
 }
 

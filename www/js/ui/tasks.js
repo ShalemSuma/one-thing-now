@@ -5,7 +5,7 @@ import { parseD, fmtTime, iso, addDays, startOfDay } from '../dates.js';
 import { tally } from '../checklists.js';
 import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
-import { esc, val, status, topbar, MENU, kindClass } from './util.js';
+import { esc, val, status, topbar, MENU, folderClass } from './util.js';
 import { staleCard } from './stale.js';
 import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH } from '../folders.js';
 
@@ -33,7 +33,7 @@ function listMark(t, lists) {
 }
 
 export function row(t, { folder = null, enter = null, lists = [], folders = [] } = {}) {
-  const kc = kindClass(t, folders);
+  const kc = folderClass(t, folders);
   const w = whenLabel(t);
   const doneSteps = t.steps.filter(s => s.done).length;
   const meta = [

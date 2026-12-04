@@ -11,24 +11,6 @@ export function holidaySet(text) {
 
 export const isWeekend = d => d.getDay() === 0 || d.getDay() === 6;
 export const isBusinessDay = (d, hs) => !isWeekend(d) && !hs.has(iso(d));
-/** Does this day count as available time for a task of this kind? */
-export const counts = (d, kind, hs) => kind !== 'work' || isBusinessDay(d, hs);
-
-/** Number of counting days in the closed range [from, to]. */
-export function countDays(from, to, kind, hs) {
-  let n = 0;
-  for (let d = new Date(from); d <= to; d = addDays(d, 1)) if (counts(d, kind, hs)) n++;
-  return n;
-}
-
-/** Move back n counting days from `from` (exclusive). */
-export function stepBack(from, n, kind, hs) {
-  let d = new Date(from);
-  let left = n;
-  while (left > 0) { d = addDays(d, -1); if (counts(d, kind, hs)) left--; }
-  return d;
-}
-
 export const fmtDay = d => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 export const fmtTime = hhmm => {
   if (!hhmm) return '';

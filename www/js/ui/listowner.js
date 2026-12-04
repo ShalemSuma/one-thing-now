@@ -7,7 +7,7 @@ import { newTask } from '../tasks.js';
 import { pathLabel } from '../folders.js';
 import { parseD, fmtDay } from '../dates.js';
 import { icon } from './icons.js';
-import { esc, kindClass } from './util.js';
+import { esc, folderClass } from './util.js';
 
 const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
@@ -16,7 +16,7 @@ const todayTag = on => (on ? '<span class="ltag">Today</span>' : '');
 
 function taskLine(app, t, today) {
   const due = t.due ? ` · due ${fmtDay(parseD(t.due))}` : '';
-  return `<button class="bline ${kindClass(t, app.data.lists)}" data-act="edit:open" data-id="${t.id}"><i class="ldot" aria-hidden="true"></i>
+  return `<button class="bline ${folderClass(t, app.data.lists)}" data-act="edit:open" data-id="${t.id}"><i class="ldot" aria-hidden="true"></i>
     <span>For <b>${esc(t.title)}</b><span class="mut"> · ${esc(pathLabel(t.list))}${due}</span></span>${todayTag(today)}</button>`;
 }
 
@@ -47,7 +47,7 @@ export function belongsLine(app, l) {
   const buttons = [!b.task && `<button class="btn sm" data-act="clist:own" data-l="${l.id}" data-k="task">${icon('tasks', 16)}Attach to a task</button>`,
     canHabit && `<button class="btn sm" data-act="clist:own" data-l="${l.id}" data-k="habit">${icon('leaf', 16)}Use in a habit</button>`].filter(Boolean).join('');
   return `<div class="belongs pad"><p class="ghead">Belongs to</p>
-    ${lines || '<p class="small mut">Nothing yet, so it stays grey. Attach it to a task to take on its work or personal colour, or let a habit follow it.</p>'}
+    ${lines || '<p class="small mut">Nothing yet, so it stays grey. Attach it to a task to take on the colour of its folder, or let a habit follow it.</p>'}
     ${pick ? `<div class="ownpick">${picker(app, l, pick)}</div>` : buttons ? `<div class="row bbtns">${buttons}</div>` : ''}</div>`;
 }
 
@@ -74,7 +74,7 @@ export const actions = {
     if (!id) return ctx.render();
     if (id === NEW_TASK) {
       const list = (app.data.checklists || []).find(x => x.id === l);
-      app.ui.draft = newTask({ title: list ? list.name : '', list: 'Personal', kind: 'life', checklist: l });
+      app.ui.draft = newTask({ title: list ? list.name : '', list: 'Inbox', checklist: l });
       return ctx.go('edit', { keepDraft: true });
     }
     const t = app.data.tasks.find(x => x.id === id);

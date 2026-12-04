@@ -13,7 +13,6 @@ const FIELDS = {
   title: v => typeof v === 'string' && v.trim() && v.trim().length <= 200,
   notes: v => typeof v === 'string' && v.length <= 5000,
   list: v => typeof v === 'string' && !!cleanPath(v),
-  kind: v => v === 'work' || v === 'life',
   stakes: v => [1, 2, 3].includes(v),
   due: v => v === '' || isIsoDate(v),
   time: v => v === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
@@ -28,7 +27,7 @@ export function hashText(text) {
 }
 
 /** A short hash of what a person would see as the task's content. Same on phone and computer. */
-export const fingerprint = t => hashText(JSON.stringify([t.title, t.list, t.tags, t.due, t.time, t.kind, t.stakes, t.notes, !!t.done, t.repeat, t.checklist,
+export const fingerprint = t => hashText(JSON.stringify([t.title, t.list, t.tags, t.due, t.time, t.stakes, t.notes, !!t.done, t.repeat, t.checklist,
   (t.steps || []).map(s => [s.id, s.text, s.est, !!s.done])]));
 
 function checkOp(e, n) {
@@ -67,7 +66,7 @@ function updated(t, set) {
   const v = k => (k in set ? (typeof set[k] === 'string' ? set[k].trim() : set[k]) : t[k]);
   const due = v('due'), time = due ? v('time') : '';
   const dated = 'due' in set || 'time' in set;
-  return { ...t, title: v('title'), notes: v('notes'), list: 'list' in set ? cleanPath(set.list) : t.list, kind: v('kind'), stakes: v('stakes'), due, time,
+  return { ...t, title: v('title'), notes: v('notes'), list: 'list' in set ? cleanPath(set.list) : t.list, stakes: v('stakes'), due, time,
     tags: 'tags' in set ? [...new Set(set.tags.map(cleanTag).filter(Boolean))] : t.tags,
     remind: dated ? (time ? 'at' : due ? 'morning' : 'none') : t.remind, noDeadline: due ? false : t.noDeadline };
 }

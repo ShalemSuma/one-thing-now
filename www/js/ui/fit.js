@@ -8,8 +8,6 @@ import { parseD, fmtDay } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, topbar, BACK, status } from './util.js';
 
-const KIND_NAME = { work: 'work', life: 'personal' };
-
 export function fmtMin(m) {
   const n = Math.round(m);
   if (n < 60) return `${n} min`;
@@ -29,7 +27,7 @@ export function overloadLine(plan) {
 export function overloadBanner(plan) {
   const o = plan.overload[0];
   if (!o) return '';
-  return `<button class="banner" data-act="go" data-v="fit">${icon('flag', 18)}<span>Too much before ${esc(day(o.by))}: ${fmtMin(o.need)} of ${KIND_NAME[o.kind]} tasks, room for ${fmtMin(o.room)}.<b>Make it fit</b></span></button>`;
+  return `<button class="banner" data-act="go" data-v="fit">${icon('flag', 18)}<span>Too much before ${esc(day(o.by))}: ${fmtMin(o.need)} of tasks, room for ${fmtMin(o.room)}.<b>Make it fit</b></span></button>`;
 }
 
 export function view(app) {
@@ -41,17 +39,15 @@ export function view(app) {
       <p><button class="btn pri" data-act="go" data-v="now">${icon('target', 18)}Go to Now</button></p></div>${status(app.msg)}`;
   }
   const blocks = cleanBlocks(data.settings.blocks);
-  const summary = plan.overload.map(o => `<p><b>Before ${esc(day(o.by))}:</b> ${fmtMin(o.need)} of ${KIND_NAME[o.kind]} tasks are due, and your ${KIND_NAME[o.kind]} blocks give ${fmtMin(o.room)}.</p>`).join('');
+  const summary = plan.overload.map(o => `<p><b>Before ${esc(day(o.by))}:</b> ${fmtMin(o.need)} of tasks are due, and your blocks give ${fmtMin(o.room)}.</p>`).join('');
   const moves = suggestedMoves(plan, data);
   const moveRows = moves.map(m => `<li class="fitrow"><div><b>${esc(m.title)}</b><span class="mut small">${esc(day(m.from))} → ${esc(day(m.to))}</span></div>
       <div class="row"><button class="btn" data-act="fit:move" data-id="${esc(m.id)}" data-to="${m.to}">Move</button><button class="link" data-act="fit:none" data-id="${esc(m.id)}">No deadline</button></div></li>`).join('');
-  const budgets = plan.overload.map(o => {
-    const m = extraThatFits(data, o.kind);
-    const grown = m ? addTime(blocks, o.kind, m).find((b, i) => b.min !== blocks[i].min) : null;
-    return grown ? `<p>${fmtMin(m)} more a day for ${KIND_NAME[o.kind]} tasks fits everything: ${esc(grown.name)} becomes ${fmtMin(grown.min)}.</p>
-      <button class="btn" data-act="fit:budget" data-k="${o.kind}" data-m="${m}">Make ${esc(grown.name)} ${fmtMin(grown.min)}</button>`
-      : `<p>Even 10 more hours a day would not fit the ${KIND_NAME[o.kind]} tasks. Move some deadlines.</p>`;
-  }).join('');
+  const m = extraThatFits(data);
+  const grown = m ? addTime(blocks, m).find((b, i) => b.min !== blocks[i].min) : null;
+  const budgets = grown ? `<p>${fmtMin(m)} more a day fits everything: ${esc(grown.name)} becomes ${fmtMin(grown.min)}.</p>
+      <button class="btn" data-act="fit:budget" data-m="${m}">Make ${esc(grown.name)} ${fmtMin(grown.min)}</button>`
+    : '<p>Even 10 more hours a day would not fit. Move some deadlines.</p>';
   return `${head}${status(app.msg)}
     <div class="card">${summary}</div>
     <p class="ghead">Move deadlines</p>
@@ -76,9 +72,9 @@ export const actions = {
     ctx.commit({ ...app.data, tasks: app.data.tasks.map(t => (to.has(t.id) ? setDeadline(t, to.get(t.id)) : t)) });
   },
   'fit:budget': (el, app, ctx) => {
-    const m = Number(el.dataset.m), kind = el.dataset.k === 'life' ? 'life' : 'work';
+    const m = Number(el.dataset.m);
     if (!(m > 0)) return;
     ctx.say(`Block lengthened by ${fmtMin(m)}. Change it any time in Settings → Your day.`);
-    ctx.commit({ ...app.data, settings: { ...app.data.settings, blocks: addTime(cleanBlocks(app.data.settings.blocks), kind, m) } });
+    ctx.commit({ ...app.data, settings: { ...app.data.settings, blocks: addTime(cleanBlocks(app.data.settings.blocks), m) } });
   },
 };

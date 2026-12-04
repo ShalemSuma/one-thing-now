@@ -27,7 +27,7 @@ test('the snapshot holds only the step to do now (no backlog) and the widget loo
   const s = widgetSnapshot(d, now, 5);
   assert.deepEqual(s, {
     v: 2, at: 5,
-    now: { task: 'Pension paper', step: 'Draft results', stepId: 'Draft results', est: 60, stepNo: 2, stepCount: 3, due: '2026-12-04', time: '10:00', list: 'Work', kind: 'work' },
+    now: { task: 'Pension paper', step: 'Draft results', stepId: 'Draft results', est: 60, stepNo: 2, stepCount: 3, due: '2026-12-04', time: '10:00', list: 'Work', colour: '#5cc8be', kind: 'work' },
     style: { alpha: 92, bg: '#1B1D22' },
   });
   assert.ok(!('next' in s));

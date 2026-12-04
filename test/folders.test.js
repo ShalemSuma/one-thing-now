@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, toneOf, MAX_DEPTH } from '../www/js/folders.js';
+import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, toneOf, folderColour, liftKindFolders, MAX_DEPTH } from '../www/js/folders.js';
 import { blank, normalize } from '../www/js/store.js';
-import { newTask, listKind, filterTasks } from '../www/js/tasks.js';
+import { newTask, filterTasks } from '../www/js/tasks.js';
 
 const data = () => ({ ...blank(), lists: ['Inbox', 'Work', 'Personal', 'Work/Verite', 'Work/Verite/Pensions', 'Work/Acme'], tasks: [
   newTask({ id: 'a', title: 'Model', list: 'Work/Verite/Pensions' }),
   newTask({ id: 'b', title: 'Brief', list: 'Work/Verite' }),
   newTask({ id: 'c', title: 'Invoice', list: 'Work/Acme' }),
-  newTask({ id: 'd', title: 'Gym', list: 'Personal', kind: 'life' }),
+  newTask({ id: 'd', title: 'Gym', list: 'Personal' }),
 ] });
 
 test('paths are tidied: trimmed parts, no empty parts, limited depth and length', () => {
@@ -42,14 +42,12 @@ test('withAncestors adds missing parents; normalize keeps the tree whole', () =>
   assert.ok(n.lists.includes('Study') && n.lists.includes('Study/Stats'));
 });
 
-test('folderTree: parents before children, depth, counts include subfolders, kind from the top', () => {
+test('folderTree: parents before children, depth, counts include subfolders', () => {
   const tree = folderTree(data());
   assert.deepEqual(tree.map(f => [f.path, f.depth, f.hasKids]), [
     ['Work', 0, true], ['Work/Verite', 1, true], ['Work/Verite/Pensions', 2, false], ['Work/Acme', 1, false], ['Personal', 0, false],
   ]);
   assert.equal(tree.find(f => f.path === 'Work').count, 3);
-  assert.equal(listKind(data(), 'Work/Verite/Pensions'), 'work');
-  assert.equal(listKind({ ...blank(), lists: ['Personal/Health'] }, 'Personal/Health'), 'life');
 });
 
 test('addFolder makes a folder inside another; refuses duplicates, the Inbox and too deep', () => {
@@ -101,4 +99,33 @@ test('toneOf: top folders keep the base colour; subfolders take one of three sha
   assert.equal(t('Personal/Philosophy/Kant'), 1);
   assert.equal(t('Personal/Extra'), 1, 'a fourth subfolder starts the shades again');
   assert.equal(t('Personal/New'), 2, 'a folder not in the list yet goes after the others');
+});
+
+test('folderColour: each top folder its own colour, in the order made; subfolders share it; the Inbox has none', () => {
+  const lists = ['Inbox', 'Verite', 'Personal', 'Coursera', 'Verite/Pensions', 'A', 'B', 'C', 'D'];
+  const c = p => folderColour(lists, p);
+  assert.deepEqual([c('Inbox'), c(''), c('Verite'), c('Personal'), c('Coursera'), c('Verite/Pensions')], [0, 0, 1, 2, 3, 1]);
+  assert.equal(c('D'), 1, 'a seventh top folder starts the colours again');
+  assert.equal(c('New/Thing'), 2, 'a folder not made yet goes after the others');
+  assert.equal(folderColour(undefined, 'X'), 1);
+});
+
+test('liftKindFolders: Work and Personal folders become top folders; Work or Personal stays only with a task right in it', () => {
+  const lists = ['Inbox', 'Work', 'Personal', 'Work/Verite', 'Personal/Coursera', 'Personal/Philosophy', 'Work/Verite/Pensions', 'Personal/Philosophy/Kant'];
+  const tasks = [{ id: 'a', list: 'Work/Verite/Pensions' }, { id: 'b', list: 'Personal' }, { id: 'c', list: 'Personal/Coursera' }, { id: 'd', list: 'Inbox' }];
+  const r = liftKindFolders(lists, tasks);
+  assert.deepEqual(r.lists, ['Verite', 'Verite/Pensions', 'Inbox', 'Personal', 'Coursera', 'Philosophy', 'Philosophy/Kant']);
+  assert.deepEqual(r.tasks.map(t => t.list), ['Verite/Pensions', 'Personal', 'Coursera', 'Inbox']);
+  assert.equal(folderColour(r.lists, 'Verite'), 1, "the old work folder keeps work's teal");
+  assert.equal(tasks[0].list, 'Work/Verite/Pensions', 'the input is not changed');
+  const same = liftKindFolders(['Work/X', 'Personal/X'], []);
+  assert.deepEqual(same.lists, ['X'], 'two folders with one name become one');
+});
+
+test('normalize lifts the old folders once (version 1), never again', () => {
+  const old = { version: 1, lists: ['Inbox', 'Work', 'Personal', 'Work/Verite'], tasks: [{ id: 'a', title: 'x', list: 'Work/Verite', kind: 'work' }] };
+  const d = normalize(old);
+  assert.deepEqual([d.lists, d.tasks[0].list, 'kind' in d.tasks[0], d.version], [['Inbox', 'Verite'], 'Verite', false, 2]);
+  const kept = normalize({ ...d, lists: [...d.lists, 'Personal', 'Personal/Gym'], tasks: [{ id: 'b', title: 'y', list: 'Personal/Gym' }] });
+  assert.deepEqual(kept.tasks[0].list, 'Personal/Gym', 'a new Personal folder made later stays as it is');
 });

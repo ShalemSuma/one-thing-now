@@ -1,4 +1,4 @@
-// Sri Lanka public/bank holidays. Weekends are always skipped for work tasks.
+// Sri Lanka public/bank holidays. They count as weekend days for your blocks.
 // Source: 2027 gazette as reported (qppstudio / Daily Mirror). Lines marked (check) are estimates.
 export const DEFAULT_HOLIDAYS = `2026-12-23 Unduvap Poya (check)
 2026-12-25 Christmas

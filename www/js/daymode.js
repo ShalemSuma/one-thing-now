@@ -17,5 +17,5 @@ export function setMode(data, mode, day = new Date()) {
   return { ...data, days: { ...(data.days || {}), [d]: next } };
 }
 
-/** Today's budget for one kind of work, given the mode. */
+/** Today's budget for a block, given the mode. */
 export const roomToday = (budget, mode) => (mode === 'pause' ? 0 : mode === 'low' ? Math.round(budget * LOW_FACTOR) : budget);

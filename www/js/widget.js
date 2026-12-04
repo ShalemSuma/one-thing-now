@@ -3,7 +3,10 @@
 import { openSteps, minsOf } from './plan.js';
 import { upNext } from './schedule.js';
 import { activeTask } from './focus.js';
-import { leaf } from './folders.js';
+import { leaf, folderColour } from './folders.js';
+
+// The folder colours as the widget draws them (the dark-theme values in app.css); [0] is the Inbox.
+const WIDGET_COLOURS = ['#9aa3b5', '#5cc8be', '#c4a7ff', '#7cc0ea', '#eca6e4', '#e8c07a', '#a6d67c'];
 import { plugin } from './native.js';
 
 export const WIDGET_KEY = 'onething.widget';
@@ -28,7 +31,7 @@ export function widgetSnapshot(data, now = new Date(), at = Date.now()) {
     now: first ? {
       task: cut(first.title), step: cut(step.text), stepId: step.id, est: minsOf(step),
       stepNo: first.steps.length ? first.steps.filter(x => x.done).length + 1 : 0, stepCount: first.steps.length,
-      due: first.due || '', time: first.time || '', list: cut(leaf(first.list)), kind: first.kind === 'life' ? 'life' : 'work',
+      due: first.due || '', time: first.time || '', list: cut(leaf(first.list)), colour: WIDGET_COLOURS[folderColour(data.lists, first.list)], kind: 'work', // kind: for widgets built before colour
     } : null,
     style: { alpha: clampAlpha(s.widgetAlpha), bg: WIDGET_BGS[s.widgetBg] || WIDGET_BGS.midnight },
   };

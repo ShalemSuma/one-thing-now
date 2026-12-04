@@ -5,15 +5,15 @@ import { isIsoDate } from './dates.js';
 import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
 import { cleanHabits, cleanOffers } from './habits.js';
 import { cleanChecklists } from './checklists.js';
-import { cleanPath, withAncestors } from './folders.js';
+import { cleanPath, withAncestors, liftKindFolders } from './folders.js';
 
 const KEY = 'onething.data.v1';
-export const SCHEMA_VERSION = 1;
-export const DEFAULT_LISTS = ['Inbox', 'Work', 'Personal'];
+export const SCHEMA_VERSION = 2; // 2: no more Work/Personal top folders or work/personal tasks
+export const DEFAULT_LISTS = ['Inbox'];
 
 export const blank = () => ({
   version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {},
-  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], syncToken: '', workFirst: true, widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
+  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], syncToken: '', widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
 const arr = v => (Array.isArray(v) ? v : []);
@@ -27,7 +27,7 @@ function cleanTask(t) {
     id: str(t.id, 40), title: str(t.title, 200) || 'Untitled', list: cleanPath(t.list) || 'Inbox',
     tags: arr(t.tags).map(x => str(x, 40)).filter(Boolean), due: isIsoDate(t.due) ? t.due : '',
     time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
-    repeat: str(t.repeat, 10) || 'none', kind: t.kind === 'life' ? 'life' : 'work', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
+    repeat: str(t.repeat, 10) || 'none', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
     anxious: !!t.anxious, noDeadline: !!t.noDeadline && !isIsoDate(t.due), notes: str(t.notes, 5000), done: !!t.done, doneAt: t.doneAt || null, dropped: !!t.dropped, nudged: !!t.nudged, checklist: str(t.checklist, 40), created: t.created || Date.now(),
     est: cleanEst(t.est, 240),
     steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: cleanEst(s.est, 240), done: !!s.done, actual: s.actual || null })),
@@ -42,8 +42,12 @@ export function normalize(raw) {
   const b = blank();
   if (!raw || typeof raw !== 'object') return b;
   const kept = arr(raw.tasks).map(cleanTask).filter(Boolean), ids = new Set(kept.map(t => t.id));
-  const tasks = [...kept, ...parkedToInbox(raw.parking).filter(t => !ids.has(t.id))];
-  const lists = withAncestors([...new Set([...DEFAULT_LISTS, ...arr(raw.lists).map(cleanPath).filter(Boolean), ...tasks.map(t => t.list)])]);
+  const all = [...kept, ...parkedToInbox(raw.parking).filter(t => !ids.has(t.id))];
+  const rawLists = arr(raw.lists).map(cleanPath).filter(Boolean);
+  const old = !(Number(raw.version) >= 2); // from before folders replaced work/personal
+  const moved = old ? liftKindFolders(rawLists, all) : { lists: rawLists, tasks: all };
+  const tasks = moved.tasks;
+  const lists = withAncestors([...new Set([...DEFAULT_LISTS, ...moved.lists, ...tasks.map(t => t.list)])]);
   const s = raw.settings || {};
   const checklists = cleanChecklists(raw.checklists), listIds = new Set(checklists.map(l => l.id));
   return {
@@ -57,7 +61,6 @@ export function normalize(raw) {
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
     settings: { blocks: cleanBlocks(s.blocks), aiKey: str(s.aiKey, 300).trim(),
       inboxCode: str(s.inboxCode, 200).trim(), syncToken: str(s.syncToken, 300).trim(), inboxSeen: arr(s.inboxSeen).filter(x => typeof x === 'string' && x.length <= 64).slice(-300),
-      workFirst: s.workFirst !== false,
       widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight' },
     active: raw.active && typeof raw.active.taskId === 'string' ? { taskId: str(raw.active.taskId, 64), at: Number(raw.active.at) || 0 } : null,
   };

@@ -85,21 +85,12 @@ test('postponeTask moves a task to tomorrow without touching others', async () =
 
 test('taskFromPlan applies overrides, reminders and the tiny anxious start', async () => {
   const { taskFromPlan } = await import('../www/js/tasks.js');
-  const p = { title: 'Deck', due: '', time: '', kind: 'life', stakes: 2, anxious: true, list: '', tags: ['x'], repeat: 'weekly', steps: [{ text: 'Write slides', est: 30 }] };
+  const p = { title: 'Deck', due: '', time: '', stakes: 2, anxious: true, list: '', tags: ['x'], repeat: 'weekly', steps: [{ text: 'Write slides', est: 30 }] };
   const plain = taskFromPlan(p);
-  assert.equal(plain.list, 'Personal'); assert.equal(plain.repeat, 'none'); assert.equal(plain.remind, 'none');
+  assert.equal(plain.list, 'Inbox', 'no folder picked: the Inbox'); assert.equal(plain.repeat, 'none'); assert.equal(plain.remind, 'none');
   assert.equal(plain.steps.length, 2); assert.equal(plain.steps[0].est, 2);
   const o = taskFromPlan({ ...p, anxious: false }, { date: '2026-12-09', stakes: 3 });
   assert.equal(o.due, '2026-12-09'); assert.equal(o.stakes, 3); assert.equal(o.repeat, 'weekly'); assert.equal(o.remind, 'morning');
 });
 
-import { listKind } from '../www/js/tasks.js';
 
-test('listKind: a list counts like its most recent task, else by its name', () => {
-  const data = { tasks: [{ list: 'Study', kind: 'work', created: 1 }, { list: 'Study', kind: 'life', created: 2 }] };
-  assert.equal(listKind(data, 'Study'), 'life');
-  assert.equal(listKind(data, 'Personal'), 'life');
-  assert.equal(listKind(data, 'Home'), 'life');
-  assert.equal(listKind(data, 'Work'), 'work');
-  assert.equal(listKind(data, 'Clients'), 'work');
-});

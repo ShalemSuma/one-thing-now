@@ -8,7 +8,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 export const TINY_START_MAX = 3;
 
 export function newTask(o = {}) {
-  return { id: uid(), title: '', list: 'Inbox', tags: [], due: '', time: '', remind: 'none', repeat: 'none', kind: 'work', stakes: 2, anxious: false, noDeadline: false, est: 15, checklist: '', notes: '', done: false, doneAt: null, created: Date.now(), steps: [], ...o };
+  return { id: uid(), title: '', list: 'Inbox', tags: [], due: '', time: '', remind: 'none', repeat: 'none', stakes: 2, anxious: false, noDeadline: false, est: 15, checklist: '', notes: '', done: false, doneAt: null, created: Date.now(), steps: [], ...o };
 }
 
 /** Anxious tasks always start with a 2-minute "just open it" step. */
@@ -99,21 +99,9 @@ export function postponeTask(data, id, now = startOfDay(new Date())) {
 export function taskFromPlan(p, overrides = {}) {
   // What was set with the sheet's buttons wins over what the model planned.
   const due = overrides.date || p.due, time = overrides.time || p.time;
-  const list = overrides.list || p.list || (p.kind === 'life' ? 'Personal' : 'Work');
-  const kind = overrides.kind || p.kind;
+  const list = overrides.list || p.list || 'Inbox';
   const steps = p.steps.map(x => ({ id: uid(), text: x.text, est: x.est, done: false, actual: null }));
-  return withTinyStart(newTask({ title: p.title, due, time, tags: p.tags, list, kind, stakes: overrides.stakes || p.stakes,
+  return withTinyStart(newTask({ title: p.title, due, time, tags: p.tags, list, stakes: overrides.stakes || p.stakes,
     anxious: p.anxious, repeat: due ? p.repeat : 'none', remind: time ? 'at' : due ? 'morning' : 'none', steps }));
 }
 
-/**
- * Whether a folder counts as work or personal time: like its most recent task, else like the folder it is in,
- * else by the top folder's name.
- */
-export function listKind(data, list) {
-  const last = data.tasks.filter(t => t.list === list).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
-  if (last) return last.kind === 'life' ? 'life' : 'work';
-  const up = parentOf(list);
-  if (up) return listKind(data, up);
-  return /^(personal|home|life|family|health|study|errands)$/i.test(list) ? 'life' : 'work';
-}

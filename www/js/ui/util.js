@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { toneOf } from '../folders.js';
+import { toneOf, folderColour } from '../folders.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const unit = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -16,8 +16,8 @@ export function topbar(title, { left = null, right = '' } = {}) {
 export const MENU = { act: 'drawer:open', icon: 'menu', label: 'Lists' };
 export const BACK = v => ({ act: 'go', v, icon: 'back', label: 'Back' });
 
-/** Colour classes for a task: work or personal, plus its folder's shade (t1..t3) when it sits in a subfolder. */
-export function kindClass(t, lists = []) {
+/** Colour classes for a task: its top folder's colour (fc0 for the Inbox), plus a shade (t1..t3) in a subfolder. */
+export function folderClass(t, lists = []) {
   const n = toneOf(lists, t.list || '');
-  return `k-${t.kind === 'life' ? 'life' : 'work'}${n ? ` t${n}` : ''}`;
+  return `fc${folderColour(lists, t.list || '')}${n ? ` t${n}` : ''}`;
 }

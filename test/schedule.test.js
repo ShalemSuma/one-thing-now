@@ -5,9 +5,9 @@ import { schedule, upNext, extraThatFits, suggestedMoves } from '../www/js/sched
 const TODAY = new Date(2026, 11, 2); // Wednesday 2 Dec 2026
 let n = 0;
 const steps = (...mins) => mins.map(m => ({ id: `s${n++}`, text: 'x', est: m, done: false }));
-const task = o => ({ id: o.title, list: 'Personal', kind: 'life', stakes: 2, due: '', time: '', done: false, created: n++, steps: [], ...o });
-const dayOf = (work, life) => [{ id: 'w', name: 'W', start: '00:00', min: work, weekday: 'work', weekend: 'off' }, { id: 'l', name: 'L', start: '00:00', min: life, weekday: 'life', weekend: 'life' }];
-const data = (tasks, settings = {}, log = []) => ({ tasks, log, holidays: '', settings: { blocks: dayOf(180, 90), ...settings } });
+const task = o => ({ id: o.title, list: 'Personal', stakes: 2, due: '', time: '', done: false, created: n++, steps: [], ...o });
+const dayOf = (min, weekend = 'on') => [{ id: 'b', name: 'B', start: '00:00', min, weekday: 'on', weekend }];
+const data = (tasks, settings = {}, log = []) => ({ tasks, log, holidays: '', settings: { blocks: dayOf(90), ...settings } });
 
 test('time is shared: two tasks due the same day are planned one after the other, earliest deadline first', () => {
   const d = data([
@@ -22,16 +22,16 @@ test('time is shared: two tasks due the same day are planned one after the other
 });
 
 test('too much before a deadline is reported with the hours needed and the room there is', () => {
-  // 6 h of personal work due Friday; 90 min a day Wed-Fri gives 4.5 h.
+  // 6 h due Friday; 90 min a day Wed-Fri gives 4.5 h.
   const d = data([task({ title: 'Big', due: '2026-12-04', steps: steps(60, 60, 60, 60, 60, 60) })]);
   const s = schedule(d, TODAY);
   assert.equal(s.byId.Big.status, 'late');
   assert.equal(s.byId.Big.finish, '2026-12-05');
-  assert.deepEqual(s.overload, [{ kind: 'life', by: '2026-12-04', need: 360, room: 270, ids: ['Big'] }]);
+  assert.deepEqual(s.overload, [{ by: '2026-12-04', need: 360, room: 270, ids: ['Big'] }]);
 });
 
-test('work only uses business days and the holiday list', () => {
-  const d = { ...data([task({ title: 'W', kind: 'work', due: '2026-12-08', steps: steps(60, 60, 60, 60) })], { blocks: dayOf(120, 90) }), holidays: '2026-12-07 Test holiday' };
+test('a block that is off at weekends gives no time on weekends or holidays', () => {
+  const d = { ...data([task({ title: 'W', due: '2026-12-08', steps: steps(60, 60, 60, 60) })], { blocks: dayOf(120, 'off') }), holidays: '2026-12-07 Test holiday' };
   const s = schedule(d, new Date(2026, 11, 4)); // Fri: 2 h Fri, weekend skipped, Mon is a holiday, 2 h Tue
   assert.deepEqual([s.byId.W.start, s.byId.W.finish, s.byId.W.status], ['2026-12-04', '2026-12-08', 'soon']);
 });
@@ -41,13 +41,13 @@ test("today's budget shrinks by what was already done today", () => {
   const s = schedule(d, TODAY);
   // 90 - 60 = 30 minutes left today, so the hour is split over today and tomorrow.
   assert.deepEqual([s.byId.A.start, s.byId.A.finish], ['2026-12-02', '2026-12-03']);
-  assert.equal(s.today.life.room, 30);
+  assert.equal(s.today.room, 30);
 });
 
 test('undated tasks fill the time after dated ones; Now order follows the plan', () => {
   const d = data([
     task({ title: 'Undated', steps: steps(30) }),
-    task({ title: 'Work soon', kind: 'work', due: '2026-12-03', steps: steps(30) }),
+    task({ title: 'Work soon', due: '2026-12-03', steps: steps(30) }),
     task({ title: 'Life later', due: '2026-12-20', steps: steps(30) }),
     task({ title: 'Done', done: true, due: '2026-12-02' }),
   ]);
@@ -74,9 +74,9 @@ test('fixes: the extra daily time that fits everything, and new dates for what d
   const s = schedule(tight, TODAY);
   assert.equal(s.overload[0].by, '2026-12-04');
   assert.deepEqual(suggestedMoves(s, tight, TODAY), [{ id: 'Extra', title: 'Extra', from: '2026-12-04', to: '2026-12-05' }]);
-  assert.equal(extraThatFits(tight, 'life', TODAY), 20); // 5.5 h over 3 days: 110 a day, 20 more than now
-  assert.equal(extraThatFits(d, 'life', TODAY), 0);
-  assert.equal(extraThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), 'life', TODAY), null);
+  assert.equal(extraThatFits(tight, TODAY), 20); // 5.5 h over 3 days: 110 a day, 20 more than now
+  assert.equal(extraThatFits(d, TODAY), 0);
+  assert.equal(extraThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), TODAY), null);
 });
 
 test('steps done earlier take off the time needed; past timings do not change it', () => {
@@ -91,38 +91,27 @@ test('fmtMin words minutes the way the screens show them', async () => {
   assert.deepEqual([fmtMin(45), fmtMin(60), fmtMin(90), fmtMin(4506), fmtMin(125.4)], ['45 min', '1 h', '1 h 30', '75 h', '2 h 05']);
 });
 
-test('work first: on the same day, work steps come before personal ones; off, the earlier deadline leads', () => {
+test('every task shares the same time: the earlier deadline leads, whatever its folder', () => {
   const tasks = [
-    task({ title: 'Personal soon', due: '2026-12-03', steps: steps(30) }),
-    task({ title: 'Work later', kind: 'work', list: 'Work', due: '2026-12-20', steps: steps(30) }),
+    task({ title: 'Later', list: 'Verite', due: '2026-12-20', steps: steps(30) }),
+    task({ title: 'Sooner', list: 'Coursera', due: '2026-12-03', steps: steps(30) }),
   ];
-  assert.deepEqual(upNext(data(tasks, { workFirst: true }), TODAY).map(t => t.title), ['Work later', 'Personal soon']);
-  assert.deepEqual(upNext(data(tasks, { workFirst: false }), TODAY).map(t => t.title), ['Personal soon', 'Work later']);
+  assert.deepEqual(upNext(data(tasks), TODAY).map(t => t.title), ['Sooner', 'Later']);
 });
 
-test('work first never jumps a personal step planned today ahead of work that has no time until tomorrow', () => {
-  const tasks = [
-    task({ title: 'Personal today', due: '2026-12-10', steps: steps(30) }),
-    task({ title: 'Work tomorrow', kind: 'work', due: '2026-12-20', steps: steps(30) }),
-  ];
-  const log = [{ taskId: 'W done', est: 180, date: '2026-12-02' }];
-  const d = data([...tasks, task({ title: 'W done', kind: 'work', done: true })], { workFirst: true }, log);
-  assert.deepEqual(upNext(d, TODAY).map(t => t.title), ['Personal today', 'Work tomorrow']);
-});
-
-test('the default day: work fits into weekday blocks, closed blocks are gone, weekends are personal', () => {
-  const t = (title, kind, mins, due) => task({ title, kind, list: kind === 'work' ? 'Work' : 'Personal', due, steps: steps(...mins) });
-  const d = { tasks: [t('Report', 'work', [60, 60, 60, 60, 60, 60], '2026-12-10'), t('Read', 'life', [60, 60], '2026-12-10')], log: [], holidays: '', settings: {} };
-  const morning = schedule(d, new Date(2026, 11, 4, 8)); // Fri 08:00: 5 h of work blocks ahead
-  assert.deepEqual([morning.today.work.room, morning.today.life.room], [300, 60]);
-  assert.deepEqual([morning.byId.Report.start, morning.byId.Report.finish], ['2026-12-04', '2026-12-07']); // weekend skipped
-  assert.equal(morning.byId.Read.finish, '2026-12-05'); // Saturday's lunch block is personal
-  const evening = schedule(d, new Date(2026, 11, 4, 14)); // breakfast block closed, lunch open
-  assert.equal(evening.today.work.room, 180);
+test('the default day: all blocks on weekdays, closed blocks are gone, weekends skip breakfast', () => {
+  const t = (title, mins, due) => task({ title, due, steps: steps(...mins) });
+  const d = { tasks: [t('Report', [60, 60, 60, 60, 60, 60], '2026-12-10'), t('Read', [60, 60], '2026-12-11')], log: [], holidays: '', settings: {} };
+  const morning = schedule(d, new Date(2026, 11, 4, 8)); // Fri 08:00: 6 h of blocks ahead
+  assert.equal(morning.today.room, 360);
+  assert.deepEqual([morning.byId.Report.start, morning.byId.Report.finish], ['2026-12-04', '2026-12-04']);
+  assert.deepEqual([morning.byId.Read.start, morning.byId.Read.finish], ['2026-12-05', '2026-12-05']);
+  const later = schedule(d, new Date(2026, 11, 4, 14)); // breakfast block closed, lunch open
+  assert.equal(later.today.room, 240);
 });
 
 const AT_10 = new Date(2026, 11, 2, 10), AT_15 = new Date(2026, 11, 2, 15);
-const workDueToday = () => task({ title: 'Work', kind: 'work', list: 'Work', due: '2026-12-02', steps: steps(60) });
+const workDueToday = () => task({ title: 'Work', list: 'Verite', due: '2026-12-02', steps: steps(60) });
 
 test('a 0-minute task with a time jumps to the very front once that time comes, above work', () => {
   const d = data([workDueToday(), task({ title: 'Text Sam', due: '2026-12-02', time: '14:00', steps: steps(0) })]);
@@ -154,7 +143,7 @@ test('0-minute tasks without a time do not clog the front: they take their norma
 });
 
 test('a jumped 0-minute task is still first when today has no room left', () => {
-  const d = data([task({ title: 'Big', due: '2026-12-09', steps: steps(60) }), task({ title: 'Quick', time: '09:00', steps: steps(0) })], { blocks: dayOf(0, 0) });
+  const d = data([task({ title: 'Big', due: '2026-12-09', steps: steps(60) }), task({ title: 'Quick', time: '09:00', steps: steps(0) })], { blocks: dayOf(15) }, [{ taskId: 'x', est: 15, date: '2026-12-02' }]);
   const s = schedule(d, AT_10);
   assert.equal(s.order[0], 'Quick');
   assert.equal(s.byId.Quick.start, '2026-12-02');

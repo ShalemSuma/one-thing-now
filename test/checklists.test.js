@@ -104,10 +104,10 @@ test('an item becomes a task in the folder of the list\'s task (else the Inbox) 
   assert.equal(made.title, 'Post the parcel');
   assert.equal(made.list, 'Inbox');
   assert.deepEqual(listOf(loose.data, id).items.map(i => i.text), ['Buy stamps']);
-  const attached = { ...data, tasks: [{ ...base().tasks[0], checklist: id, list: 'Personal/Home', kind: 'life' }], lists: ['Inbox', 'Personal', 'Personal/Home'] };
+  const attached = { ...data, tasks: [{ ...base().tasks[0], checklist: id, list: 'Personal/Home' }], lists: ['Inbox', 'Personal', 'Personal/Home'] };
   const r = itemToTask(attached, id, item.id);
   const t2 = r.data.tasks.find(t => t.id === r.taskId);
-  assert.deepEqual([t2.list, t2.kind], ['Personal/Home', 'life']);
+  assert.equal(t2.list, 'Personal/Home');
   assert.equal(itemToTask(data, id, 'nope').taskId, null);
 });
 

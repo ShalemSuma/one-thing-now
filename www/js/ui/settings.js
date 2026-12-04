@@ -25,7 +25,7 @@ const PAGES = [
   ['ai', 'AI (Gemini)', 'sparkles', s => (s.aiKey ? 'Key saved' : 'Not set up')],
   ['claude', 'Claude Code', 'send', s => (!s.inboxCode ? 'Not connected' : s.syncToken ? 'Connected, sees your tasks' : 'Connected, sends tasks')],
   ['reminders', 'Reminders', 'bell', (s, p) => (!p.available ? 'In the Android app' : p.display !== 'granted' ? 'Notifications off' : p.exact !== 'granted' ? 'Exact alarms off' : 'On')],
-  ['day', 'Your day', 'clock', s => `${s.blocks.length} block${s.blocks.length === 1 ? '' : 's'} · ${s.workFirst !== false ? 'work first' : 'deadline first'}`],
+  ['day', 'Your day', 'clock', s => `${s.blocks.length} block${s.blocks.length === 1 ? '' : 's'}`],
   ['holidays', 'Sri Lanka holidays', 'calendar', (s, p, data) => `${String(data.holidays).split('\n').filter(l => /^\d{4}-\d{2}-\d{2}/.test(l.trim())).length} days`],
   ['widget', 'Home-screen widget', 'target', s => `${{ midnight: 'Dark', soft: 'Soft blue', accent: 'Blue' }[s.widgetBg] || 'Dark'} · ${s.widgetAlpha}%`],
   ['backup', 'Backup and import', 'upload', () => 'Save or add tasks from a file'],
@@ -52,11 +52,9 @@ const BODIES = {
   claude: (app, s) => claudeCard(s, app.ui),
   reminders: (app, s, p) => `<div class="card"><div class="row">${notifHtml(p)}</div></div>`,
   day: (app, s) => {
-    return `${blocksCard(s)}
-    <div class="card" style="margin-top:10px">
-      <label class="toggle" style="margin-top:0"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label></div>${saveBtn}`;
+    return `${blocksCard(s)}${saveBtn}`;
   },
-  holidays: app => `<div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="12">${esc(app.data.holidays)}</textarea></div>${saveBtn}`,
+  holidays: app => `<div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Holidays count as weekends for your blocks.</label><textarea id="s-hol" rows="12">${esc(app.data.holidays)}</textarea></div>${saveBtn}`,
   widget: (app, s) => `<div class="card"><label for="s-walpha">Background opacity <span class="mut" id="s-walpha-v">${s.widgetAlpha}%</span></label>
       <input id="s-walpha" type="range" min="20" max="100" step="2" value="${s.widgetAlpha}" data-input="set:walpha">
       <p class="small mut" style="margin:12px 0 6px">Background</p>
@@ -134,10 +132,6 @@ export const actions = {
     app.data = { ...app.data, settings: { ...app.data.settings, widgetAlpha: v } };
     clearTimeout(alphaTimer);
     alphaTimer = setTimeout(() => ctx.commit(app.data), 250); // save once the slider settles
-  },
-  'set:workfirst': (el, app, ctx) => {
-    ctx.say(el.checked ? 'Work comes first.' : 'Earliest deadline comes first.');
-    ctx.commit({ ...app.data, settings: { ...app.data.settings, workFirst: el.checked } });
   },
   'set:wbg': (el, app, ctx) => ctx.commit({ ...app.data, settings: { ...app.data.settings, widgetBg: el.dataset.bg } }),
   'set:page': (el, app, ctx) => {

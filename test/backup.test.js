@@ -11,7 +11,7 @@ test('a tasks file gets ids, defaults and validated fields', () => {
   assert.equal(r.kind, 'tasks');
   const [t] = r.tasks;
   assert.ok(t.id && t.steps[0].id && t.steps[0].id !== t.steps[1].id);
-  assert.deepEqual([t.title, t.list, t.kind, t.due, t.stakes, t.done, t.remind], ['Read Popper', 'Books', 'life', '2027-01-15', 2, false, 'morning']);
+  assert.deepEqual([t.title, t.list, 'kind' in t, t.due, t.stakes, t.done, t.remind], ['Read Popper', 'Books', false, '2027-01-15', 2, false, 'morning'], 'an old kind field is ignored');
   assert.deepEqual(t.tags, ['philosophy']);
   assert.deepEqual(t.steps.map(s => [s.text, s.est]), [['Open the book', 3], ['Read ch 1', 60]]);
 });

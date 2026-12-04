@@ -1,5 +1,5 @@
 // Folders inside folders: a task's list is a path such as "Work/Verite/Pensions".
-// Work or personal (for time blocking) is a separate setting on each task; a new folder takes it from its top folder.
+// Each top folder has its own colour (folderColour); the folders inside it take shades of it (toneOf).
 export const SEP = '/';
 export const MAX_DEPTH = 4;
 const PART_MAX = 40;
@@ -107,4 +107,30 @@ export function toneOf(lists, path) {
   const sub = p.slice(0, 2).join(SEP), top = p[0];
   const siblings = withAncestors([...lists, sub]).filter(l => parentOf(l) === top);
   return (siblings.indexOf(sub) % TONES) + 1;
+}
+
+export const COLOURS = 6;
+
+/** Which colour a task's folder wears: 1..COLOURS by its top folder, in the order they were made; 0 for the Inbox. */
+export function folderColour(lists, path) {
+  const top = parts(path)[0] || INBOX;
+  if (top === INBOX) return 0;
+  const tops = withAncestors([...(lists || []), top]).filter(l => l !== INBOX && !parentOf(l));
+  return (tops.indexOf(top) % COLOURS) + 1;
+}
+
+const OLD_TOPS = ['Work', 'Personal'];
+const lift = path => { const p = parts(path); return p.length > 1 && OLD_TOPS.includes(p[0]) ? p.slice(1).join(SEP) : path; };
+
+/**
+ * One-time move away from the Work and Personal top folders: their folders become top folders
+ * ("Work/Verite" → "Verite"). Work or Personal itself stays only while a task sits right in it.
+ * The old Work folders come first, so they keep the first colour (work's old teal).
+ */
+export function liftKindFolders(lists, tasks) {
+  const direct = new Set(tasks.map(t => t.list));
+  const keep = l => !OLD_TOPS.includes(l) || direct.has(l);
+  const fromWork = l => inFolder(l, 'Work') && l !== 'Work';
+  const ordered = [...lists.filter(fromWork), ...lists.filter(l => !fromWork(l))].filter(keep).map(lift);
+  return { lists: [...new Set(ordered)], tasks: tasks.map(t => ({ ...t, list: lift(t.list) })) };
 }

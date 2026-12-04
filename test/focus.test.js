@@ -53,7 +53,7 @@ test('switchGroups sorts the other open tasks into today, this week and later', 
   const d = { ...data(), tasks: [...data().tasks, newTask({ id: 'd', title: 'Someday', steps: [step('d1', 'Think')] })] };
   const g = switchGroups(d, plan, 'a', '2026-12-03');
   assert.deepEqual(g.today, []);
-  assert.deepEqual(g.week.map(x => [x.id, x.step, x.kind]), [['b', 'Print photos', 'life']]);
+  assert.deepEqual(g.week.map(x => [x.id, x.step]), [['b', 'Print photos']]);
   assert.deepEqual(g.later.map(x => x.id), ['d']);
 });
 

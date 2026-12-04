@@ -27,11 +27,11 @@ test('room today: half on a low-energy day, none on a pause day', () => {
 });
 
 test('the plan uses today\'s mode: a pause day moves everything to tomorrow', () => {
-  const t = { id: 'A', title: 'A', list: 'P', kind: 'life', stakes: 2, due: '2026-12-10', time: '', done: false, created: 1, steps: [{ id: 's', text: 'x', est: 60, done: false }] };
+  const t = { id: 'A', title: 'A', list: 'P', stakes: 2, due: '2026-12-10', time: '', done: false, created: 1, steps: [{ id: 's', text: 'x', est: 60, done: false }] };
   const d = { ...base(), tasks: [t] };
   assert.equal(schedule(d, TODAY).byId.A.start, '2026-12-02');
   assert.equal(schedule(setMode(d, 'pause', TODAY), TODAY).byId.A.start, '2026-12-03');
   const low = schedule(setMode(d, 'low', TODAY), TODAY);
-  assert.equal(low.today.life.room, 45);
-  assert.equal(low.byId.A.finish, '2026-12-03');
+  assert.equal(low.today.room, 135, 'half of 4 h 30');
+  assert.equal(low.byId.A.finish, '2026-12-02', 'the hour still fits in half a day');
 });

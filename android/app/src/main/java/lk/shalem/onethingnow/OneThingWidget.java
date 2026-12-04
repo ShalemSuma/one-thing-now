@@ -84,7 +84,7 @@ public class OneThingWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.widget_done, done);
         v.setOnClickPendingIntent(R.id.widget_done_small, done);
 
-        int kindColor = "life".equals(now.optString("kind")) ? LIFE : WORK;
+        int kindColor = folderColour(now);
         v.setViewVisibility(R.id.widget_empty, View.GONE);
         v.setViewVisibility(R.id.widget_step, View.VISIBLE);
         v.setTextViewText(R.id.widget_step, now.optString("step"));
@@ -165,6 +165,13 @@ public class OneThingWidget extends AppWidgetProvider {
         if (days == 1) return "Tomorrow";
         String pattern = days < WEEK ? "EEE" : "d MMM";
         return due.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()));
+    }
+
+    /** The task's folder colour, sent by the app as "#rrggbb"; older app versions sent work or personal. */
+    private static int folderColour(JSONObject now) {
+        String c = now.optString("colour");
+        if (c.matches("#[0-9a-fA-F]{6}")) return Color.parseColor(c);
+        return "life".equals(now.optString("kind")) ? LIFE : WORK;
     }
 
     /** "● Write report · Work" with the dot in the task's kind colour. */

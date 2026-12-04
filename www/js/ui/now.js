@@ -10,7 +10,7 @@ import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
 import { nowItems, listBody, flushBody } from './lists.js';
 import { listOf, tally, isNote } from '../checklists.js';
-import { esc, status, topbar, MENU, kindClass } from './util.js';
+import { esc, status, topbar, MENU, folderClass } from './util.js';
 import { wait, haptic } from './motion.js';
 import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
 import { staleCard } from './stale.js';
@@ -44,7 +44,7 @@ export function current(data) {
 }
 
 
-/** One quiet line: a kind-coloured dot and the deadline, coloured only when it needs attention. */
+/** One quiet line: a folder-coloured dot and the deadline, coloured only when it needs attention. */
 function stateLine(t, p) {
   if (p.status === 'none') return `<span class="due">No deadline · ${esc(shortLabel(t.list))}</span>`;
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
@@ -53,10 +53,9 @@ function stateLine(t, p) {
 
 /** Which block you are in and what is left of it: "After lunch · 1 h 40 left". */
 function blockLine(data) {
-  const kinds = new Map(data.tasks.map(t => [t.id, t.kind === 'life' ? 'life' : 'work']));
-  const b = openBlock(cleanBlocks(data.settings.blocks), new Date(), holidaySet(data.holidays || ''), data.log, id => kinds.get(id), modeOf(data));
+  const b = openBlock(cleanBlocks(data.settings.blocks), new Date(), holidaySet(data.holidays || ''), data.log, modeOf(data));
   if (!b) return '';
-  return `<span class="blk k-${b.kind}">${esc(b.name)} ${b.left ? `${fmtMin(b.left)} left` : 'done'}</span>`;
+  return `<span class="blk">${esc(b.name)} ${b.left ? `${fmtMin(b.left)} left` : 'done'}</span>`;
 }
 
 const progressOf = t => (t.steps.length ? t.steps.filter(s => s.done).length / t.steps.length : 0);
@@ -97,12 +96,11 @@ function trailNav(tr, look) {
 /** Today's planned time and the block you are in: shown when you tap Today, not on the main screen. */
 function todayPanel(data, mode) {
   const plan = schedule(data);
-  const w = plan.today.work.planned, l = plan.today.life.planned;
-  const parts = [w && `<b class="w">${fmtMin(w)}</b> work`, l && `<b class="l">${fmtMin(l)}</b> personal`].filter(Boolean);
+  const { planned, room } = plan.today;
   const blk = blockLine(data);
-  const bar = w + l ? `<div class="tbar"><div class="bar">${w ? `<i class="w" style="flex:${w}"></i>` : ''}${l ? `<i class="l" style="flex:${l}"></i>` : ''}</div></div>` : '';
+  const bar = planned ? `<div class="tbar"><div class="bar"><i class="w" style="flex:${planned}"></i>${room > planned ? `<i class="free" style="flex:${room - planned}"></i>` : ''}</div></div>` : '';
   return `<div class="todaypanel">
-    <p class="dayline">${parts.length ? `Planned today: ${parts.join(' · ')}` : 'Nothing planned for today.'}</p>
+    <p class="dayline">${planned ? `Planned today: <b class="w">${fmtMin(planned)}</b>${room > planned ? ` of ${fmtMin(room)}` : ''}` : 'Nothing planned for today.'}</p>
     ${bar}${blk ? `<p class="dayline">${blk}</p>` : ''}
     ${modePicker(mode)}</div>`;
 }
@@ -134,7 +132,7 @@ export function view(app) {
     <p class="ftitle">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
     ${progress(t, est)}`;
-  return `${head}<section class="focus ${kindClass(t, data.lists)}${fresh && look === 0 ? ' fresh' : ''}">
+  return `${head}<section class="focus ${folderClass(t, data.lists)}${fresh && look === 0 ? ' fresh' : ''}">
     ${mode === 'low' ? '<p class="lowline">Low-energy day: short steps first, half the time.</p>' : ''}
     <div class="fcard${look !== 0 ? ' looking' : ''}">${card}</div>
     ${trailNav(tr, look)}
@@ -154,7 +152,7 @@ export function view(app) {
 /** The task's list, open right here on Now: tick through it while shopping, then go back to the step. */
 function listHere(app, t, l) {
   const { done, total } = tally(l);
-  return `<section class="nowlistview ${kindClass(t, app.data.lists)}">
+  return `<section class="nowlistview ${folderClass(t, app.data.lists)}">
     <p class="small mut nlfor">${icon(isNote(l) ? 'note' : 'list', 14)}For ${esc(t.title)}</p>
     <h2 class="nlname">${esc(l.name)}${total ? ` <span class="mut">${done}/${total}</span>` : ''}</h2>
     ${listBody(app, l, { onNow: true })}

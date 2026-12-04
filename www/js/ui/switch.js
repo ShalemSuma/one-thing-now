@@ -3,7 +3,7 @@ import { schedule } from '../schedule.js';
 import { switchGroups, switchTo, backToPlan } from '../focus.js';
 import { parseD, fmtDay } from '../dates.js';
 import { icon } from './icons.js';
-import { esc, kindClass } from './util.js';
+import { esc, folderClass } from './util.js';
 import { closeSheet } from './motion.js';
 
 const LATER_MAX = 30;
@@ -12,7 +12,7 @@ const GROUPS = [['today', 'Today'], ['week', 'This week'], ['later', 'Later']];
 const matches = (x, q) => !q || `${x.title} ${x.step}`.toLowerCase().includes(q);
 
 function row(x, lists) {
-  return `<li><button class="swrow ${kindClass(x, lists)}" data-act="switch:pick" data-id="${x.id}">
+  return `<li><button class="swrow ${folderClass(x, lists)}" data-act="switch:pick" data-id="${x.id}">
     <span class="dot" aria-hidden="true"></span>
     <span class="tx"><b>${esc(x.title)}</b><span class="small mut">${esc(x.step)}${x.due ? ` · due ${esc(fmtDay(parseD(x.due)))}` : ''}</span></span>
     ${icon('right', 16)}</button></li>`;

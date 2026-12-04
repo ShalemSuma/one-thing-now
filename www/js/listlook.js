@@ -1,5 +1,5 @@
 // What colour a list wears on the Lists tab, and why. Colour means the same here as elsewhere in the app:
-//   owner 'task'  → the task's work/personal colour (with its folder's shade)
+//   owner 'task'  → the task's folder colour (with its subfolder's shade)
 //   owner 'habit' → the habit green (a habit follows this list on some day)
 //   owner 'none'  → grey: just a list you keep
 // `today` marks the lists you need today (accent); `progress` is the ticked share of a started checklist. Pure.

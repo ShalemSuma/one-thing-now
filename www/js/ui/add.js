@@ -4,8 +4,8 @@ import { quickParse } from '../quickadd.js';
 import { listAddOf } from '../listadd.js';
 import { addList, addItems } from '../checklists.js';
 import { planTasks } from '../ai.js';
-import { newTask, upsertTask, taskFromPlan, listKind } from '../tasks.js';
-import { folderTree, findFolder, cleanPath, shortLabel } from '../folders.js';
+import { newTask, upsertTask, taskFromPlan } from '../tasks.js';
+import { folderTree, findFolder, cleanPath, shortLabel, folderColour } from '../folders.js';
 import { folderSheet } from './folders.js';
 import { iso, addDays, parseD, fmtDay, fmtTime, startOfDay } from '../dates.js';
 import { REPEATS } from '../recur.js';
@@ -23,7 +23,6 @@ import { addImported } from './settings.js';
 import { newListSheet } from './lists.js';
 
 const STAKE_NAME = { 3: 'High', 2: 'Medium', 1: 'Low' };
-const KIND_NAME = { work: 'Work time', life: 'Personal time' };
 const TIMES = ['09:00', '12:00', '15:00', '17:00', '20:00'];
 const MINUTES = [0, 5, 10, 15, 30, 45, 60, 90, 120];
 // set: what was chosen with the buttons; it wins over what was typed. A key that is present (even '') overrides.
@@ -36,11 +35,11 @@ function understood(app, s) {
   const q = quickParse(s.text), set = s.set || {};
   const pick = (k, typed) => (k in set ? set[k] : typed);
   const list = findFolder(app.data.lists, pick('list', q.list)) || 'Inbox';
-  return { ...q, due: pick('date', q.due), time: pick('time', q.time), est: pick('est', q.est), list, stakes: pick('stakes', q.stakes), kind: pick('kind', listKind(app.data, list)) };
+  return { ...q, due: pick('date', q.due), time: pick('time', q.time), est: pick('est', q.est), list, stakes: pick('stakes', q.stakes) };
 }
 
-/** A list's dot: teal for work, lilac for personal, plain grey for the Inbox. */
-const dotFor = (list, kind) => `<i class="ldot${list === 'Inbox' ? '' : kind === 'life' ? ' k-life' : ' k-work'}"></i>`;
+/** A folder's dot in its top folder's colour; grey for the Inbox. */
+const dotFor = (lists, list) => `<i class="ldot fc${folderColour(lists, list)}"></i>`;
 const minsLabel = m => (m === 0 ? 'Quick · 0' : m < 60 ? `${m} min` : `${m / 60} h`);
 
 /** The settings row: one button per setting, showing its value. */
@@ -51,7 +50,7 @@ function settingsRow(app, s) {
     ${btn('date', icon('calendar', 15), q.due ? fmtDay(parseD(q.due)) : 'Date', q.due)}
     ${btn('time', icon('clock', 15), q.time ? fmtTime(q.time) : 'Time', q.time)}
     ${btn('est', icon('timer', 15), q.est == null ? 'Minutes' : minsLabel(q.est), q.est != null)}
-    ${btn('list', dotFor(q.list, q.kind), shortLabel(q.list), q.list !== 'Inbox')}
+    ${btn('list', dotFor([...app.data.lists, q.list], q.list), shortLabel(q.list), q.list !== 'Inbox')}
     ${btn('stakes', icon('flag', 15), q.stakes ? STAKE_NAME[q.stakes] : 'Stakes', q.stakes)}</div>`;
 }
 
@@ -80,9 +79,8 @@ function panel(app, s) {
   }
   if (s.open === 'list') {
     const lists = ['Inbox', ...folderTree({ ...app.data, lists: [...app.data.lists, q.list] }).map(f => f.path)];
-    return `<div class="chiprow">${lists.map(l => choice('list', l, `${dotFor(l, listKind(app.data, l))}${esc(shortLabel(l))}`, q.list === l)).join('')}
-      <label class="chip">${icon('plus', 14)}<input data-change="sheet:setin" data-k="list" placeholder="New folder" maxlength="120" aria-label="New folder (Work/Client for one inside Work)" style="width:104px"></label></div>
-      ${q.list === 'Inbox' ? '' : `<div class="seg sheetkind" role="group" aria-label="Counts as"><span class="small mut">Counts as</span>${Object.entries(KIND_NAME).map(([k, l]) => choice('kind', k, l, q.kind === k)).join('')}</div>`}`;
+    return `<div class="chiprow">${lists.map(l => choice('list', l, `${dotFor([...app.data.lists, q.list], l)}${esc(shortLabel(l))}`, q.list === l)).join('')}
+      <label class="chip">${icon('plus', 14)}<input data-change="sheet:setin" data-k="list" placeholder="New folder" maxlength="120" aria-label="New folder (Verite/Pensions for one inside Verite)" style="width:104px"></label></div>`;
   }
   if (s.open === 'stakes') {
     return `<div class="chiprow">${[3, 2, 1].map(n => choice('stakes', n, `${STAKE_NAME[n]}${n === 3 ? ': late really hurts' : n === 1 ? ': late is fine' : ''}`, q.stakes === n)).join('')}
@@ -130,7 +128,6 @@ function valueOf(k, raw) {
   if (k === 'stakes') return [1, 2, 3].includes(Number(v)) ? Number(v) : 0;
   if (k === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   if (k === 'time') return /^\d{2}:\d{2}$/.test(v) ? v : '';
-  if (k === 'kind') return v === 'life' ? 'life' : 'work';
   if (k === 'list') return cleanPath(v);
   return v;
 }
@@ -138,8 +135,7 @@ function valueOf(k, raw) {
 function setValue(app, ctx, k, raw) {
   const s = { ...app.ui.sheet, text: readText(app) };
   const set = { ...s.set, [k]: valueOf(k, raw) };
-  if (k === 'list') delete set.kind; // a different list brings its own work/personal
-  app.ui.sheet = { ...s, set, open: k === 'list' || k === 'kind' ? 'list' : null };
+  app.ui.sheet = { ...s, set, open: k === 'list' ? 'list' : null };
   ctx.render();
 }
 
@@ -223,7 +219,7 @@ export const actions = {
     if (la) return addToList(app, ctx, la);
     const q = understood(app, s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
-    const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list: q.list, stakes: q.stakes || 2, est: q.est ?? 15, repeat: q.due ? q.repeat : 'none', kind: q.kind, remind: remindFor(q.due, q.time) });
+    const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list: q.list, stakes: q.stakes || 2, est: q.est ?? 15, repeat: q.due ? q.repeat : 'none', remind: remindFor(q.due, q.time) });
     await closeSheet();
     app.ui.sheet = null; app.msg = null;
     ctx.undoable(upsertTask(app.data, t), `Added "${t.title}".`);

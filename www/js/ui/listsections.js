@@ -2,7 +2,7 @@
 import { sectionsOf, setSection, renameSection } from '../checklists.js';
 import { listLook } from '../listlook.js';
 import { icon } from './icons.js';
-import { esc, val, kindClass } from './util.js';
+import { esc, val, folderClass } from './util.js';
 
 const SHUT_KEY = 'otn.listsShut'; // folded sections, remembered on this phone
 const OTHER = ''; // the lists in no section
@@ -14,7 +14,7 @@ const shutSections = () => { try { const v = JSON.parse(localStorage.getItem(SHU
 export function lookAttrs(app, l) {
   // Habit lists show the habit leaf rather than a dot: the habit green is too close to work's colour to tell apart.
   const k = listLook(app.data, l);
-  const own = k.owner === 'task' ? kindClass(k.task, app.data.lists) : k.owner === 'habit' ? 'lo-habit' : 'lo-none';
+  const own = k.owner === 'task' ? folderClass(k.task, app.data.lists) : k.owner === 'habit' ? 'lo-habit' : 'lo-none';
   const fill = k.progress !== null ? k.progress : k.today ? 1 : 0;
   return { cls: `${own}${k.today ? ' ltoday' : ''}${fill ? ' lbar' : ''}`, style: `--p:${Math.round(fill * 100)}%`, today: k.today, habit: k.owner === 'habit' };
 }

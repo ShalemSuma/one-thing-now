@@ -302,9 +302,13 @@ html.quick #nav{display:none}
 .fitrow>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fitrow .row{flex:none;gap:6px}
 
-/* Kind colours: work teal, personal lilac */
-.k-work{--kind:var(--work)}.k-life{--kind:var(--life)}
-.cb.k-work::before,.cb.k-life::before{border-color:var(--kind);background:color-mix(in srgb,var(--kind) 10%,transparent)}
+/* Folder colours: one per top folder (fc1..fc6, in the order they were made), grey for the Inbox (fc0).
+   Keep in step with WIDGET_COLOURS in widget.js (the dark values). */
+.fc0{--fcol:var(--mut)}
+.fc1{--fcol:light-dark(#0b746d,#5cc8be)}.fc2{--fcol:light-dark(#7446c9,#c4a7ff)}.fc3{--fcol:light-dark(#1f6f9e,#7cc0ea)}
+.fc4{--fcol:light-dark(#a8429e,#eca6e4)}.fc5{--fcol:light-dark(#9a6a12,#e8c07a)}.fc6{--fcol:light-dark(#4d8a2a,#a6d67c)}
+.fc0,.fc1,.fc2,.fc3,.fc4,.fc5,.fc6{--kind:var(--fcol)}
+.cb.fc0::before,.cb.fc1::before,.cb.fc2::before,.cb.fc3::before,.cb.fc4::before,.cb.fc5::before,.cb.fc6::before{border-color:var(--kind);background:color-mix(in srgb,var(--kind) 10%,transparent)}
 .ldot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--kind,var(--mut));margin-right:2px}
 .meta .hi{color:var(--late)}
 
@@ -316,9 +320,9 @@ html.quick #nav{display:none}
 .tbar{width:100%;max-width:300px;margin:14px auto 2px}
 .tbar .bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--line)}
 .tbar .bar i{display:block;height:6px;flex:none}
-.tbar .bar i.w{background:var(--work)}.tbar .bar i.l{background:var(--life)}
+.tbar .bar i.w{background:var(--act)}
 .tbar p{margin:6px 0 0;font-size:12.5px;color:var(--mut);text-align:center}
-.tbar p b{font-weight:600}.tbar p b.w{color:var(--work)}.tbar p b.l{color:var(--life)}
+.tbar p b{font-weight:600}
 .full{display:inline-flex;gap:6px;align-items:center;color:var(--tight);font-size:13.5px;font-weight:600;padding:6px 4px;min-height:36px}
 .full u{text-underline-offset:3px}
 .cheer{margin:6px 0 0;font-weight:700;color:var(--done);min-height:22px}
@@ -410,8 +414,7 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .blk .grid2{margin-top:8px}
 .blocks>.link{margin:2px 0 6px}
 .blkline{margin:6px 0 0;font-size:12.5px;color:var(--mut)}
-.blkline::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--kind);margin-right:6px;vertical-align:middle}
-.blkline.k-life{--kind:var(--life)}.blkline.k-work{--kind:var(--work)}
+.blkline::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--act);margin-right:6px;vertical-align:middle}
 
 /* Habits */
 .badge.calm{background:var(--act);color:var(--onact)}
@@ -499,9 +502,8 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .focus .nowlist{max-width:520px;margin-top:8px}
 .ffoot{box-sizing:border-box;width:100%;max-width:520px;margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px}
 .dayline{margin:0;font-size:12.5px;color:var(--mut);text-align:center}
-.dayline b{font-weight:600}.dayline b.w{color:var(--work)}.dayline b.l{color:var(--life)}
-.dayline .blk::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--kind);margin-right:5px;vertical-align:middle}
-.blk.k-life{--kind:var(--life)}.blk.k-work{--kind:var(--work)}
+.dayline b{font-weight:600}.dayline b.w{color:var(--act)}
+.dayline .blk::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--act);margin-right:5px;vertical-align:middle}
 .celebrate .fprog .pbar i{width:100%!important;background:var(--done)}
 .celebrate .btn.pri{animation:donepulse 450ms var(--spring)}
 @keyframes donepulse{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
@@ -511,8 +513,7 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .sheettitle{margin:4px 2px 10px;font-weight:700;font-size:17px}
 .swbody{overflow:auto;margin:6px -16px 0;flex:1}
 .swrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 18px;text-align:left}
-.swrow .dot{width:8px;height:8px;border-radius:50%;background:var(--work);flex:none}
-.swrow.k-life .dot{background:var(--life)}
+.swrow .dot{width:8px;height:8px;border-radius:50%;background:var(--kind,var(--mut));flex:none}
 .swrow .tx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
 .swrow .ic{color:var(--mut);flex:none}
 .swrow:active{background:var(--surface)}
@@ -544,10 +545,10 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .dplus{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--mut)}
 .dplus:active{background:var(--surface)}
 
-/* Folder shades: subfolders take one of three shades of their colour (the side menu stays plain) */
-.k-work.t1{--kind:light-dark(#1f6f9e,#7cc0ea)}.k-work.t2{--kind:light-dark(#4d8a2a,#a6d67c)}.k-work.t3{--kind:light-dark(#0d9488,#6ee0d3)}
-.k-life.t1{--kind:light-dark(#a8429e,#eca6e4)}.k-life.t2{--kind:light-dark(#4f5fd0,#a9b5ff)}.k-life.t3{--kind:light-dark(#9a63e0,#d8c4ff)}
-.swrow .dot,.swrow.k-life .dot{background:var(--kind)}
+/* Folder shades: subfolders take one of three shades of their top folder's colour (the side menu stays plain) */
+.t1[class*="fc"]{--kind:color-mix(in srgb,var(--fcol) 78%,var(--ink))}
+.t2[class*="fc"]{--kind:color-mix(in srgb,var(--fcol) 62%,var(--bg))}
+.t3[class*="fc"]{--kind:color-mix(in srgb,var(--fcol) 62%,var(--ink))}
 
 /* Habits: sections fold */
 .hfold{display:flex;align-items:center;gap:8px;width:calc(100% - 36px);min-height:40px;padding:0;text-align:left}

@@ -5,11 +5,11 @@ import { planTasks, splitStep, transcribe, testKey, normalizePlan, planPrompt, r
 const answer = obj => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'thinking…', thought: true }, { text: JSON.stringify(obj) }] } }] });
 const ok = obj => async () => ({ ok: true, status: 200, json: async () => answer(obj) });
 const fail = (status, message = '') => ({ ok: false, status, json: async () => ({ error: { message } }) });
-const TASK = { title: 'Pay rent', due: '2026-12-05', time: '17:00', kind: 'life', stakes: 3, anxious: false, list: 'Personal', tags: [], repeat: 'monthly', steps: [] };
+const TASK = { title: 'Pay rent', due: '2026-12-05', time: '17:00', stakes: 3, anxious: false, list: 'Personal', tags: [], repeat: 'monthly', steps: [] };
 
 test('normalizePlan cleans untrusted fields', () => {
   const [t] = normalizePlan({ tasks: [{ title: '  File taxes ', due: 'friday', time: '25:00', kind: 'x', stakes: 7, anxious: 'yes', list: 'Work', tags: ['Money!', 'a', 'b', 'c'], repeat: 'hourly', steps: [{ text: 'Open portal', minutes: 1 }, { text: '', minutes: 5 }, { text: 'Fill form', minutes: 500 }] }, { title: '' }] });
-  assert.deepEqual(t, { title: 'File taxes', due: '', time: '', kind: 'work', stakes: 2, anxious: false, list: 'Work', tags: ['money', 'a', 'b'], repeat: 'none', steps: [{ text: 'Open portal', est: 2 }, { text: 'Fill form', est: 60 }] });
+  assert.deepEqual(t, { title: 'File taxes', due: '', time: '', stakes: 2, anxious: false, list: 'Work', tags: ['money', 'a', 'b'], repeat: 'none', steps: [{ text: 'Open portal', est: 2 }, { text: 'Fill form', est: 60 }] });
   assert.deepEqual(normalizePlan(null), []);
 });
 
@@ -95,7 +95,7 @@ test('prompt has date and lists, and the rules learned from a real brain-dump', 
   assert.match(p, /Wednesday 2026-12-02[\s\S]*Inbox, Uni/);
   assert.match(p, /One task per separate item/);
   assert.match(p, /cover the whole thing/);
-  assert.match(p, /personal or for work, follow that/);
+  assert.doesNotMatch(p, /kind/);
 });
 
 test('a brain-dump of many items is not cut off at ten', () => {
