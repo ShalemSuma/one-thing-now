@@ -152,7 +152,7 @@ test('paused: nothing is due, no break is offered, and no reminder comes while a
   assert.ok(!times.some(t => t.startsWith('10:')));
 });
 
-test('back from a pause, interval and set-time habits carry on as if the clock had stopped', async () => {
+test('back from a pause, interval habits carry on as if the clock had stopped; set-time ones are waiting', async () => {
   const { startPause, endPause } = await import('../www/js/pause.js');
   const back = endPause(startPause(logHabit(water(), 'wat', true, at(2, 9, 5)), 60, at(2, 10, 20)), at(2, 10, 50)); // out 30 min
   assert.deepEqual(dueNow(back, at(2, 10, 55)), [], 'the 10:30 slot now falls at 11:00');
@@ -160,7 +160,15 @@ test('back from a pause, interval and set-time habits carry on as if the clock h
   const first = habitNotifications(back, at(2, 10, 51)).filter(n => n.schedule.at.getDate() === 2)[0];
   assert.equal(first.schedule.at.getTime(), at(2, 11).getTime());
   const vit = endPause(startPause(data(), 60, at(2, 8)), at(2, 9)); // vitamins at 8:30 fell inside
-  assert.deepEqual(dueNow(vit, at(2, 9, 10)).map(h => h.id), [], 'not yet: 8:30 + the hour away is 9:30');
-  assert.deepEqual(dueNow(vit, at(2, 9, 30)).map(h => h.id), ['vit']);
-  assert.deepEqual(dueNow(vit, at(3, 9, 30)).map(h => h.id), ['vit'], 'the next day is not moved');
+  assert.deepEqual(dueNow(vit, at(2, 9)).map(h => h.id), ['vit'], 'set-time habits keep their time: due the moment you are back');
+});
+
+test('set-time habits that fall while away all ring when the pause ends, not hours later', async () => {
+  const { startPause } = await import('../www/js/pause.js');
+  const { wanted } = await import('../www/js/notify.js');
+  const d = { ...data(), tasks: [], holidays: '', settings: {} };
+  const away = startPause(d, 5 * 60, at(2, 17)); // out 17:00-22:00: creatine at 21:00 falls inside
+  const n = wanted(away, at(2, 17, 5)).filter(x => x.title === 'Creatine');
+  assert.equal(n[0].schedule.at.getTime(), at(2, 22).getTime());
+  assert.equal(wanted(away, at(2, 17, 5)).find(x => x.title === 'Stretch').schedule.at.getTime(), at(2, 23).getTime(), 'one after the pause keeps its time');
 });

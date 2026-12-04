@@ -91,7 +91,8 @@ const slotAt = (date, min) => { const d = parseD(date); d.setMinutes(min + (min 
 
 /**
  * Time away on a habit day, as a function that moves a moment (minutes since the day turned) on by the time
- * spent away before it: the habit clock stops while paused, so what was 10 min off when you left is 10 min off when you are back.
+ * spent away before it: an interval habit's clock stops while paused, so what was 10 min off when you left is
+ * 10 min off when you are back. (Set-time habits are not moved; they wait for the end of the pause.)
  */
 function shiftOn(data, date) {
   const base = slotAt(date, DAY_TURN).getTime(), end = base + DAY * MIN_MS;
@@ -118,8 +119,9 @@ export function dueNow(data, now = new Date()) {
   const date = habitDay(now), weekday = parseD(date).getDay(), nowM = sinceTurn(now.getHours() * 60 + now.getMinutes()), shift = shiftOn(data, date);
   const half = halfOnDate(data, date);
   const today = cleanHabits(data.habits).map(h => effective(h, half)).filter(h => h.days.includes(weekday) && !resting(data, h, date));
-  const timed = today.filter(h => h.type === 'time' && shift(sinceTurn(toMin(h.time))) <= nowM && !answeredOn(data, h.id, date))
-    .map(h => ({ h, key: shift(sinceTurn(toMin(h.time))) }));
+  // Set-time habits keep their time: one that fell while away is simply due once you are back.
+  const timed = today.filter(h => h.type === 'time' && sinceTurn(toMin(h.time)) <= nowM && !answeredOn(data, h.id, date))
+    .map(h => ({ h, key: sinceTurn(toMin(h.time)) }));
   const every = today.filter(h => h.type === 'every').map(h => ({ h, key: openSlot(h, nowM, shift) }))
     .filter(x => x.key !== null && !answeredSince(data, x.h.id, date, shiftedAt(date, x.key).getTime()));
   const offers = data.habitOffers || {};
@@ -183,8 +185,8 @@ export function habitNotifications(data, now = new Date(), hashId = s => s) {
       const date = iso(addDays(startOfDay(now), i)), h = effective(full, halfOnDate(data, date)), shift = shiftOn(data, date);
       if (!h.days.includes(parseD(date).getDay())) continue;
       if (h.type === 'time') {
-        const when = shiftedAt(date, shift(sinceTurn(toMin(h.time))));
-        if (when && when > now && !answeredOn(data, h.id, date)) note(h, date, when, `habit:${h.id}:${date}`);
+        const when = slotAt(date, toMin(h.time)); // one that falls while away rings when the pause ends (notify.js)
+        if (when > now && !answeredOn(data, h.id, date)) note(h, date, when, `habit:${h.id}:${date}`);
       } else {
         const coming = slotsOf(h).map(m => [m, shiftedAt(date, shift(sinceTurn(m)))]).filter(([, w]) => w && w > now);
         coming.forEach(([m, w], k) => note(h, date, w, `habit:${h.id}:${date}:${m}`, k));

@@ -25,7 +25,7 @@ export function withPause(html, p, view) {
 /** Now while paused: when you are back, and other lengths (counted from now). */
 export function pausedView(p) {
   return `<div class="empty away">${icon('pause', 56)}<b>Paused until ${clock(p.to)}</b>Tasks, habits and reminders are waiting.
-    When you are back they carry on from where they stopped.
+    Anything due while you are away comes when you are back.
     <p><button class="btn pri" data-act="pause:end">I'm back</button></p></div>
   <div class="pausepanel"><p class="small mut">Back at another time? From now:</p>
   <div class="modes" role="group" aria-label="Pause for">${PAUSE_CHOICES.map(m => `<button class="chip" data-act="pause:start" data-m="${m}">${fmtMin(m)}</button>`).join('')}</div>
