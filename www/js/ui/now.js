@@ -1,6 +1,6 @@
 // The screen that matters: one task, one step, Done. Readable in five seconds.
 // Swipe the card to look back at what you just did, or ahead at the next steps; Switch jumps to another task.
-import { speedFactor, openSteps, minsOf } from '../plan.js';
+import { openSteps, minsOf } from '../plan.js';
 import { schedule } from '../schedule.js';
 import { overloadLine, fmtMin } from './fit.js';
 import { needsDeadline } from '../deadlines.js';
@@ -13,7 +13,6 @@ import { listOf, tally, isNote } from '../checklists.js';
 import { esc, status, topbar, MENU, kindClass } from './util.js';
 import { wait, haptic } from './motion.js';
 import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
-import { PACE, recordPace } from '../pace.js';
 import { staleCard } from './stale.js';
 import { cleanBlocks, openBlock } from '../blocks.js';
 import { holidaySet } from '../dates.js';
@@ -120,11 +119,11 @@ export function view(app) {
   const head = topbar('Now', { left: MENU, right: modeButton(mode, app.ui.modeOpen) }) + (app.ui.modeOpen ? todayPanel(data, mode) : '') + habitStrip(app);
   if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
-  if (!c) return `${head}${paceRow(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
-  const { t, p, s, plan } = c, f = speedFactor(data.log);
+  if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
+  const { t, p, s, plan } = c;
   const open = app.ui.nowList && t.checklist === app.ui.nowList && listOf(data, t.checklist);
   if (open) return `${head}${listHere(app, t, open)}`;
-  const est = Math.round(minsOf(s) * f.f);
+  const est = minsOf(s);
   const tr = trail(data, t), look = clampLook(app.ui.look, tr);
   app.ui.look = look;
   const items = look === 0 ? nowItems(data, t) : ''; // a list or note for this task
@@ -146,7 +145,6 @@ export function view(app) {
       <button class="btn sq" data-act="now:split" aria-label="Too big? Split it"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 20)}</button></div>
     ${c.pinned ? '<button class="link sm backplan" data-act="switch:back">Back to my plan</button>' : ''}` : ''}
     <p class="cheer" id="cheer" aria-live="polite">${app.ui.splitting ? 'Splitting…' : ''}</p>
-    ${paceRow(app)}
     ${staleCard(app, t.id)}
     ${status(app.msg)}
     ${laterLine(p) || overloadLine(plan) || nudge ? `<div class="ffoot">${laterLine(p)}${overloadLine(plan)}${nudge}</div>` : ''}
@@ -171,14 +169,6 @@ const modeButton = (mode, open) => `<button class="modechip m-${mode}" data-act=
 const modePicker = mode => `<p class="small mut modesq">How is today?</p><div class="modes" role="group" aria-label="How is today?">${Object.keys(MODE_LABEL).map(m =>
   `<button class="chip" aria-pressed="${m === mode}" data-act="now:setmode" data-m="${m}">${icon(MODE_ICON[m], 15)}${MODE_LABEL[m]}</button>`).join('')}</div>`;
 
-/** After Done: one optional tap for how long the step really took. Ignored means "as planned". */
-function paceRow(app) {
-  const p = app.ui.pace;
-  if (!p || !app.data.log.some(l => l.at === p.at)) return '';
-  return `<div class="pace"><p>"${esc(p.text)}" took:</p><div class="chips">${PACE.map(x =>
-    `<button class="chip" data-act="now:pace" data-k="${x.key}"${x.key === 'planned' ? ' aria-pressed="true"' : ''}>${x.label}</button>`).join('')}</div></div>`;
-}
-
 function splitLocal(s) {
   return [{ id: uid(), text: `Open what you need for "${s.text}" and just look at it`, est: 2, done: false, actual: null },
     { id: uid(), text: s.text, est: Math.max(5, Math.min(SPLIT_MAX * 2, minsOf(s) - 2)), done: false, actual: null }];
@@ -196,19 +186,10 @@ export const actions = {
     haptic('medium');
     await wait(CELEBRATE_MS);
     app.msg = null;
-    // Logged "as planned" (the minutes shown); the pace row can correct it.
-    const shown = Math.round(minsOf(c.s) * speedFactor(app.data.log).f), at = Date.now();
-    // A quick (0-minute) step has no pace to correct.
-    app.ui.pace = shown ? { at, shown, text: c.s.text.length > 60 ? c.s.text.slice(0, 57) + '…' : c.s.text } : null;
+    const shown = minsOf(c.s), at = Date.now(); // logged as the estimate: there is no timer and no question
     const brk = breakFor(app.data, shown); // a between-tasks habit, if this step was long enough: it waits at the top
     const done = completeStep(app.data, c.t.id, c.s.id, shown, at);
     ctx.undoable(brk ? offerBreak(done, brk.id, new Date(at)) : done, word);
-  },
-  'now:pace': (el, app, ctx) => {
-    const p = app.ui.pace; app.ui.pace = null;
-    if (!p) return ctx.render();
-    if (el.dataset.k !== 'planned') ctx.commit(recordPace(app.data, p.at, el.dataset.k, p.shown)); else ctx.render();
-    const cheer = document.getElementById('cheer'); if (cheer) cheer.textContent = 'Noted. Plans will use it.';
   },
   'now:look': (el, app, ctx) => {
     const d = Number(el.dataset.d);

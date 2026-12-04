@@ -79,11 +79,11 @@ test('fixes: the extra daily time that fits everything, and new dates for what d
   assert.equal(extraThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), 'life', TODAY), null);
 });
 
-test('steps done earlier and the pace factor change the time needed', () => {
+test('steps done earlier take off the time needed; past timings do not change it', () => {
   const t = task({ title: 'A', due: '2026-12-31', steps: [{ id: 'd', text: 'x', est: 60, done: true }, ...steps(30)] });
   assert.equal(schedule(data([t]), TODAY).byId.A.left, 30);
   const slow = [1, 2, 3].map(() => ({ est: 10, actual: 20, date: '2026-11-01' }));
-  assert.equal(schedule(data([t], {}, slow), TODAY).byId.A.left, 60);
+  assert.equal(schedule(data([t], {}, slow), TODAY).byId.A.left, 30, 'estimates are used as written');
 });
 
 test('fmtMin words minutes the way the screens show them', async () => {

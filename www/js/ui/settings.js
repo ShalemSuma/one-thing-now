@@ -1,5 +1,4 @@
 // Settings: Gemini, reminders, your day's blocks, holidays, backup, updates.
-import { speedFactor, FACTOR } from '../plan.js';
 import { permissionState, requestPermission, openExactSetting } from '../notify.js';
 import { exportBackup, parseImport, mergeTasks } from '../backup.js';
 import { startAsk } from './ask.js';
@@ -53,11 +52,9 @@ const BODIES = {
   claude: (app, s) => claudeCard(s, app.ui),
   reminders: (app, s, p) => `<div class="card"><div class="row">${notifHtml(p)}</div></div>`,
   day: (app, s) => {
-    const f = speedFactor(app.data.log);
     return `${blocksCard(s)}
     <div class="card" style="margin-top:10px">
-      <label class="toggle" style="margin-top:0"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label>
-      ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From what you said after Done, steps take you ${f.f.toFixed(2)}× the estimate. Plans use this.</p>`}</div>${saveBtn}`;
+      <label class="toggle" style="margin-top:0"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label></div>${saveBtn}`;
   },
   holidays: app => `<div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="12">${esc(app.data.holidays)}</textarea></div>${saveBtn}`,
   widget: (app, s) => `<div class="card"><label for="s-walpha">Background opacity <span class="mut" id="s-walpha-v">${s.widgetAlpha}%</span></label>

@@ -386,10 +386,6 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .rest-day .ic{color:var(--life)}
 
 /* After Done: how long it really took */
-.pace{margin:2px 0 4px;animation:rise 220ms var(--ease-out) both}
-.pace p{margin:0 0 8px;font-size:13.5px;color:var(--mut)}
-.pace .chips{justify-content:center}
-.pace .chips{gap:6px}.pace .chip{font-size:13px;min-height:34px;padding:6px 10px}
 
 /* Review: progress across weeks (no streaks) */
 .week{display:flex;flex-direction:column;gap:12px}

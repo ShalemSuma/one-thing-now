@@ -3,7 +3,7 @@
 // do today, when each task will finish, and where there is more to do than time before a deadline.
 // Recomputed from today on every render, so undone steps roll over to the next day by themselves.
 import { iso, addDays, parseD, startOfDay, holidaySet } from './dates.js';
-import { speedFactor, openSteps, isOpen, isUnplanned, isQuick, minsOf } from './plan.js';
+import { openSteps, isOpen, isUnplanned, isQuick, minsOf } from './plan.js';
 import { modeOf } from './daymode.js';
 import { cleanBlocks, capacity, roomLeftToday } from './blocks.js';
 
@@ -84,13 +84,12 @@ function findOverload(dated, need, kind, dayCap, firstDayRoom, today0) {
 export function schedule(data, now = new Date(), extra = null) {
   const today0 = startOfDay(now), todayIso = iso(today0);
   const hs = holidaySet(data.holidays || '');
-  const f = speedFactor(data.log).f;
   const mode = modeOf(data, today0); // low-energy halves today's blocks, a pause day empties them
   const blocks = cleanBlocks(data.settings && data.settings.blocks);
   const kindById = new Map(data.tasks.map(t => [t.id, t.kind === 'life' ? 'life' : 'work']));
   const kindOf = id => kindById.get(id);
   const open = data.tasks.filter(t => isOpen(t) && !isUnplanned(t));
-  const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + minsOf(s), 0) * f]));
+  const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + minsOf(s), 0)]));
   const byId = {}, overload = [], today = {};
   let seq = 0; // position in the plan, to break ties
   for (const kind of KINDS) {

@@ -1,15 +1,4 @@
-// Pace learning and open-step helpers. Day-by-day planning lives in schedule.js.
-
-export const FACTOR = { min: 0.5, max: 3, samples: 15, minSamples: 3 };
-export const STAKE_WEIGHT = 1.5;
-
-/** Median of recent actual/estimate ratios, clamped. Returns {f, n}. */
-export function speedFactor(log) {
-  const ratios = (log || []).filter(l => l.actual >= 1 && l.est > 0).slice(-FACTOR.samples).map(l => l.actual / l.est).sort((a, b) => a - b);
-  if (ratios.length < FACTOR.minSamples) return { f: 1, n: ratios.length };
-  const f = ratios[Math.floor(ratios.length / 2)];
-  return { f: Math.min(FACTOR.max, Math.max(FACTOR.min, f)), n: ratios.length };
-}
+// Open-step helpers. Day-by-day planning lives in schedule.js.
 
 export const DEFAULT_EST = 15;
 /** A step's minutes. 0 is a real answer (a quick task); only a missing estimate falls back to the default. */

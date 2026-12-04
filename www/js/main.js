@@ -26,7 +26,7 @@ import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
 import { logHabit, dueNow, breakFor, breakNotification, offerBreak } from './habits.js';
-import { minsOf, speedFactor } from './plan.js';
+import { minsOf } from './plan.js';
 
 const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
@@ -165,7 +165,7 @@ async function doneFromWidget(stepId) {
   const c = now.current(app.data);
   if (c && c.s.id === stepId) {
     // The same between-tasks break Now offers (it waits at the top of Now); the widget closes, so it also comes as a notification.
-    const brk = breakFor(app.data, Math.round(minsOf(c.s) * speedFactor(app.data.log).f));
+    const brk = breakFor(app.data, minsOf(c.s));
     const done = completeStep(app.data, c.t.id, c.s.id, null);
     app.data = brk ? offerBreak(done, brk.id) : done;
     store.save(app.data);
