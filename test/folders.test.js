@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, MAX_DEPTH } from '../www/js/folders.js';
+import { blank, normalize } from '../www/js/store.js';
+import { newTask, listKind, filterTasks } from '../www/js/tasks.js';
+
+const data = () => ({ ...blank(), lists: ['Inbox', 'Work', 'Personal', 'Work/Verite', 'Work/Verite/Pensions', 'Work/Acme'], tasks: [
+  newTask({ id: 'a', title: 'Model', list: 'Work/Verite/Pensions' }),
+  newTask({ id: 'b', title: 'Brief', list: 'Work/Verite' }),
+  newTask({ id: 'c', title: 'Invoice', list: 'Work/Acme' }),
+  newTask({ id: 'd', title: 'Gym', list: 'Personal', kind: 'life' }),
+] });
+
+test('paths are tidied: trimmed parts, no empty parts, limited depth and length', () => {
+  assert.equal(cleanPath(' Work / Verite //Pensions '), 'Work/Verite/Pensions');
+  assert.equal(cleanPath('a/b/c/d/e/f').split('/').length, MAX_DEPTH);
+  assert.equal(cleanPath('x'.repeat(80)).length, 40);
+  assert.equal(cleanPath('  / '), '');
+  assert.equal(leaf('Work/Verite'), 'Verite');
+  assert.equal(parentOf('Work/Verite'), 'Work');
+  assert.equal(parentOf('Work'), '');
+  assert.equal(pathLabel('Work/Verite/Pensions'), 'Work › Verite › Pensions');
+});
+
+test('inFolder includes subfolders but not lookalike names', () => {
+  assert.ok(inFolder('Work/Verite/Pensions', 'Work'));
+  assert.ok(inFolder('Work', 'Work'));
+  assert.ok(!inFolder('Workshop', 'Work'));
+  assert.ok(!inFolder('Work', 'Work/Verite'));
+});
+
+test('a folder view lists the tasks in it and in its subfolders', () => {
+  const ids = f => filterTasks(data().tasks, { kind: 'list', value: f }).map(t => t.id).sort();
+  assert.deepEqual(ids('Work'), ['a', 'b', 'c']);
+  assert.deepEqual(ids('Work/Verite'), ['a', 'b']);
+});
+
+test('withAncestors adds missing parents; normalize keeps the tree whole', () => {
+  assert.deepEqual(withAncestors(['Inbox', 'Home/Garden/Pots']), ['Inbox', 'Home', 'Home/Garden', 'Home/Garden/Pots']);
+  const n = normalize({ lists: ['Work'], tasks: [{ id: 'x', title: 'X', list: ' Study / Stats ' }] });
+  assert.equal(n.tasks[0].list, 'Study/Stats');
+  assert.ok(n.lists.includes('Study') && n.lists.includes('Study/Stats'));
+});
+
+test('folderTree: parents before children, depth, counts include subfolders, kind from the top', () => {
+  const tree = folderTree(data());
+  assert.deepEqual(tree.map(f => [f.path, f.depth, f.hasKids]), [
+    ['Work', 0, true], ['Work/Verite', 1, true], ['Work/Verite/Pensions', 2, false], ['Work/Acme', 1, false], ['Personal', 0, false],
+  ]);
+  assert.equal(tree.find(f => f.path === 'Work').count, 3);
+  assert.equal(listKind(data(), 'Work/Verite/Pensions'), 'work');
+  assert.equal(listKind({ ...blank(), lists: ['Personal/Health'] }, 'Personal/Health'), 'life');
+});
+
+test('addFolder makes a folder inside another; refuses duplicates, the Inbox and too deep', () => {
+  const r = addFolder(data(), 'Work', 'Client X');
+  assert.equal(r.path, 'Work/Client X');
+  assert.ok(r.data.lists.includes('Work/Client X'));
+  assert.match(addFolder(data(), 'Work', 'verite').error, /already/);
+  assert.match(addFolder(data(), 'Inbox', 'x').error, /Inbox/);
+  assert.match(addFolder(data(), '', ' ').error, /name/);
+  assert.equal(addFolder(data(), '', 'Study').path, 'Study');
+  const deep = { ...blank(), lists: ['a', 'a/b', 'a/b/c', 'a/b/c/d'] };
+  assert.match(addFolder(deep, 'a/b/c/d', 'e').error, /deep/);
+});
+
+test('renameFolder renames the folder, its subfolders and their tasks', () => {
+  const r = renameFolder(data(), 'Work/Verite', 'Verité Research');
+  assert.equal(r.path, 'Work/Verité Research');
+  assert.ok(r.data.lists.includes('Work/Verité Research/Pensions'));
+  assert.ok(!r.data.lists.some(l => l.startsWith('Work/Verite/') || l === 'Work/Verite'));
+  assert.equal(r.data.tasks.find(t => t.id === 'a').list, 'Work/Verité Research/Pensions');
+  assert.match(renameFolder(data(), 'Work/Verite', 'Acme').error, /already/);
+  assert.match(renameFolder(data(), 'Inbox', 'X').error, /Inbox/);
+});
+
+test('deleteFolder moves its tasks up to the parent and removes subfolders', () => {
+  const d = deleteFolder(data(), 'Work/Verite');
+  assert.deepEqual(d.tasks.filter(t => t.list === 'Work').map(t => t.id).sort(), ['a', 'b']);
+  assert.ok(!d.lists.some(l => l.startsWith('Work/Verite')));
+  const top = deleteFolder(data(), 'Personal');
+  assert.equal(top.tasks.find(t => t.id === 'd').list, 'Inbox');
+  const d0 = data();
+  assert.equal(deleteFolder(d0, 'Inbox'), d0, 'the Inbox cannot be deleted');
+});
+
+test('findFolder: typed ~verite finds Work/Verite; full paths and new names pass through', () => {
+  const lists = data().lists;
+  assert.equal(findFolder(lists, 'verite'), 'Work/Verite');
+  assert.equal(findFolder(lists, 'work/verite/pensions'), 'Work/Verite/Pensions');
+  assert.equal(findFolder(lists, 'Gifts'), 'Gifts');
+  assert.equal(findFolder([...lists, 'Personal/Verite'], 'verite'), 'Work/Verite', 'two matches: the first one');
+  assert.equal(findFolder(lists, ''), '');
+});

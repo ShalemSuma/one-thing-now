@@ -16,6 +16,7 @@ import * as habits from './ui/habits.js';
 import * as day from './ui/day.js';
 import * as lists from './ui/lists.js';
 import * as switcher from './ui/switch.js';
+import * as folders from './ui/folders.js';
 import * as settings from './ui/settings.js';
 import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
@@ -69,7 +70,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...switcher.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
+  ...now.actions, ...switcher.actions, ...folders.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }

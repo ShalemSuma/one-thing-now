@@ -1,5 +1,6 @@
 // Side drawer (TickTick style): smart lists, your lists, tags, settings.
 import { filterTasks } from '../tasks.js';
+import { folderTree, leaf } from '../folders.js';
 import { icon } from './icons.js';
 import { esc } from './util.js';
 import { closeDrawer } from './motion.js';
@@ -8,10 +9,12 @@ export const SMART = { today: ['Today', 'today'], tomorrow: ['Tomorrow', 'sunris
 export const DEFAULT_FILTER = { kind: 'smart', value: 'all' }; // the Tasks tab shows everything
 const TAGS_OPEN = 'otn.tagsOpen'; // remembered on this phone
 const tagsOpen = () => { try { return localStorage.getItem(TAGS_OPEN) === '1'; } catch (e) { return false; } };
+const SHUT_KEY = 'otn.foldersShut'; // folded folders, remembered on this phone
+const shutFolders = () => { try { const v = JSON.parse(localStorage.getItem(SHUT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 
 export function filterTitle(f) {
   if (f.kind === 'smart') return (SMART[f.value] || SMART.all)[0];
-  return f.kind === 'tag' ? `#${f.value}` : f.value;
+  return f.kind === 'tag' ? `#${f.value}` : leaf(f.value);
 }
 
 const count = (app, f) => filterTasks(app.data.tasks, f).length;
@@ -23,15 +26,27 @@ function item(app, f, label, ic) {
   return `<button class="ditem" aria-current="${on}" data-act="drawer:pick" data-k="${f.kind}" data-val="${esc(f.value)}">${icon(ic)}<span>${esc(label)}</span><span class="n">${n || ''}</span></button>`;
 }
 
+/** One folder row: indented by depth, a fold arrow if it has folders inside, the count includes them. */
+function folderRow(app, f, shut) {
+  const cur = app.ui.filter || DEFAULT_FILTER;
+  const on = app.view === 'tasks' && cur.kind === 'list' && cur.value === f.path;
+  const fold = f.hasKids ? `<button class="ffold${shut.includes(f.path) ? ' shut' : ''}" data-act="drawer:fold" data-path="${esc(f.path)}" aria-label="${shut.includes(f.path) ? 'Show' : 'Hide'} folders in ${esc(f.name)}" aria-expanded="${!shut.includes(f.path)}">${icon('chevron', 16)}</button>` : '<span class="ffold"></span>';
+  return `<div class="frow" style="--d:${f.depth}">${fold}<button class="ditem" aria-current="${on}" data-act="drawer:pick" data-k="list" data-val="${esc(f.path)}">${icon('folder')}<span>${esc(f.name)}</span><span class="n">${f.count || ''}</span></button></div>`;
+}
+
+const hiddenBy = (path, shut) => shut.some(s => path.startsWith(s + '/'));
+
 export function drawer(app) {
   if (!app.ui.drawer) return '';
-  const lists = app.data.lists.filter(l => l !== 'Inbox');
+  const shut = shutFolders();
+  const folders = folderTree(app.data).filter(f => !hiddenBy(f.path, shut));
   const tags = [...new Set(app.data.tasks.filter(t => !t.done).flatMap(t => t.tags))].sort();
   return `<div class="scrim drawer-scrim" data-act="drawer:close"></div>
   <aside class="drawer" aria-label="Lists">
     <h2>Tasks</h2>
     ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
-    <h4>Task lists</h4>${lists.map(l => item(app, { kind: 'list', value: l }, l, 'folder')).join('')}
+    <h4>Folders</h4>${folders.map(f => folderRow(app, f, shut)).join('')}
+    <button class="ditem dnew" data-act="drawer:newfolder">${icon('plus')}<span>New folder</span></button>
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
       ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}
     <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
@@ -46,6 +61,13 @@ export const actions = {
     try { localStorage.setItem(TAGS_OPEN, tagsOpen() ? '0' : '1'); } catch (e) { console.error('could not remember tags state', e); }
     ctx.render();
   },
+  'drawer:fold': (el, app, ctx) => {
+    const path = el.dataset.path, shut = shutFolders();
+    const next = shut.includes(path) ? shut.filter(p => p !== path) : [...shut, path];
+    try { localStorage.setItem(SHUT_KEY, JSON.stringify(next)); } catch (e) { console.error('could not remember folded folders', e); }
+    ctx.render();
+  },
+  'drawer:newfolder': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; app.ui.sheet = { kind: 'folder', mode: 'new', path: '' }; app.msg = null; ctx.render(); setTimeout(() => { const i = document.getElementById('fd-name'); if (i) i.focus(); }, 60); },
   'drawer:review': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('day'); },
   'drawer:settings': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('settings'); },
 };

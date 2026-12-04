@@ -518,3 +518,13 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .swrow:active{background:var(--surface)}
 .swhint{margin:10px 2px 0}
 @media (prefers-reduced-motion:reduce){.celebrate .btn.pri{animation:none}.fcard{transition:none}}
+/* Folders: tree in the drawer, bar under a folder's title */
+.frow{display:flex;align-items:center;padding-left:calc(var(--d,0) * 18px)}
+.frow .ditem{flex:1;min-width:0}.frow .ditem span:not(.n){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ffold{flex:none;width:28px;height:40px;display:grid;place-items:center;color:var(--mut);transition:transform .2s}
+.ffold.shut .ic{transform:rotate(-90deg)}
+.ditem.dnew{color:var(--mut);font-size:14.5px}
+.fbar{padding:0 16px 6px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.fbar .crumb{display:inline-flex;align-items:center;gap:4px;color:var(--mut)}
+.fbar .chiprow{margin:0}
+.fdmenu{display:flex;flex-direction:column;padding:4px 8px 12px}

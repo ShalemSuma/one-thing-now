@@ -1,6 +1,7 @@
 // Gemini (Google AI Studio key): plan a brain-dump into tasks, split steps that feel too big, transcribe voice.
 // Raw fetch because the app ships plain ES modules with no bundler. The key stays on the phone.
 // Replies are constrained to a JSON schema, and everything that comes back is validated before use.
+import { cleanPath } from './folders.js';
 import { iso } from './dates.js';
 import { REPEATS } from './recur.js';
 
@@ -49,7 +50,7 @@ Turn what they said (often spoken, rambling, or several tasks at once) into task
 - kind: if they say a task is personal or for work, follow that. Otherwise "work" for job or business tasks, "life" for everything else.
 - stakes, if it is late: 3 = serious (money, legal, boss, client, exam), 2 = noticeable, 1 = minor.
 - anxious: true if it sounds stressful, dreaded or long avoided.
-- list: one of their lists (${lists.join(', ')}) or a short new one if clearly better.
+- list: one of their folders, written as a path with / (${lists.join(', ')}). Pick the most specific folder that fits; a short new top-level one only if none fits.
 - tags: 0-${LIMITS.tags} single lowercase words. Include the organisation it is for, if they said one.
 - repeat: "none" unless they said it repeats.
 - steps: the task is marked done when its last step is done, so the steps must cover the whole thing, start to finish.
@@ -85,7 +86,7 @@ export function normalizePlan(raw) {
     kind: KINDS.includes(t.kind) ? t.kind : 'work',
     stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
     anxious: t.anxious === true,
-    list: String(t.list || '').trim().slice(0, 60),
+    list: cleanPath(t.list),
     tags: (Array.isArray(t.tags) ? t.tags : []).map(x => String(x).toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean).slice(0, LIMITS.tags),
     repeat: Object.hasOwn(REPEATS, t.repeat) ? t.repeat : 'none',
     steps: cleanSteps(t.steps),

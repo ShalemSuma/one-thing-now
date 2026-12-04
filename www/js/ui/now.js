@@ -19,6 +19,7 @@ import { holidaySet } from '../dates.js';
 import { habitStrip, breakCard } from './habits.js';
 import { breakFor } from '../habits.js';
 import { activeTask, trail, clampLook } from '../focus.js';
+import { shortLabel } from '../folders.js';
 
 const CELEBRATE_MS = 650;
 
@@ -44,7 +45,7 @@ const kindCls = t => (t.kind === 'life' ? 'k-life' : 'k-work');
 
 /** One quiet line: a kind-coloured dot and the deadline, coloured only when it needs attention. */
 function stateLine(t, p) {
-  if (p.status === 'none') return `<span class="due">No deadline · ${esc(t.list)}</span>`;
+  if (p.status === 'none') return `<span class="due">No deadline · ${esc(shortLabel(t.list))}</span>`;
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
   return `<span class="due s-${p.status}">${LABEL[p.status]} ${esc(due)}</span>`;
 }

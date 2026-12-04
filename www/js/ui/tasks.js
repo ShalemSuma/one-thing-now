@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 import { staleCard } from './stale.js';
+import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH } from '../folders.js';
 
 const GROUP_ORDER = ['Still open', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
 const DONE_SHOWN = 30;
@@ -31,7 +32,7 @@ function listMark(t, lists) {
   return `<span>${icon('list', 13)}${total ? `${done}/${total}` : ''}</span>`;
 }
 
-export function row(t, { showList = true, enter = null, lists = [] } = {}) {
+export function row(t, { folder = null, enter = null, lists = [] } = {}) {
   const w = whenLabel(t);
   const doneSteps = t.steps.filter(s => s.done).length;
   const meta = [
@@ -40,7 +41,7 @@ export function row(t, { showList = true, enter = null, lists = [] } = {}) {
     t.repeat !== 'none' ? `<span>${icon('repeat', 13)}</span>` : '',
     t.remind !== 'none' && t.due ? `<span>${icon('bell', 13)}</span>` : '',
     t.stakes === 3 && !t.done ? `<span class="hi" aria-label="High stakes">${icon('flag', 13)}</span>` : '',
-    showList && t.list !== 'Inbox' ? `<span class="${t.kind === 'life' ? 'k-life' : 'k-work'}"><i class="ldot"></i>${esc(t.list)}</span>` : '',
+    t.list !== 'Inbox' && t.list !== folder ? `<span class="${t.kind === 'life' ? 'k-life' : 'k-work'}"><i class="ldot"></i>${esc(shortLabel(t.list))}</span>` : '',
     ...t.tags.map(x => `<span class="pill">${esc(x)}</span>`),
     t.anxious ? '<span class="pill warm">go small</span>' : '',
     t.dropped ? '<span class="pill">let go</span>' : '',
@@ -58,17 +59,28 @@ function section(app, name, items, extraCls = '', counter = { n: 0 }) {
   const seen = app.ui.seen;
   const enterOf = t => (seen && seen.has(t.id) ? null : counter.n++);
   return `<button class="sec ${extraCls}${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(name)}" aria-expanded="${!shut}">${icon('chevron', 16)}${esc(name)}<span class="n">${items.length}</span></button>
-    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { showList: (app.ui.filter || DEFAULT_FILTER).kind !== 'list', enter: enterOf(t), lists: app.data.checklists || [] })).join('')}</ul>`}`;
+    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { folder: (app.ui.filter || DEFAULT_FILTER).kind === 'list' ? app.ui.filter.value : null, enter: enterOf(t), lists: app.data.checklists || [] })).join('')}</ul>`}`;
+}
+
+/** Under a folder's title: the way back up, and the folders inside it. */
+function folderBar(app, path) {
+  const up = parentOf(path);
+  const crumb = up ? `<button class="link sm crumb" data-act="drawer:pick" data-k="list" data-val="${esc(up)}">${icon('back', 14)}${esc(leaf(up))}</button>` : '';
+  const kids = app.data.lists.filter(l => parentOf(l) === path);
+  const chips = kids.map(k => `<button class="chip" data-act="drawer:pick" data-k="list" data-val="${esc(k)}">${icon('folder', 15)}${esc(leaf(k))}</button>`).join('');
+  const add = parts(path).length < MAX_DEPTH ? `<button class="chip" data-act="folder:new" data-path="${esc(path)}">${icon('plus', 14)}Folder</button>` : '';
+  return `<div class="fbar">${crumb}<div class="chiprow">${chips}${add}</div></div>`;
 }
 
 export function view(app) {
   const f = app.ui.filter || DEFAULT_FILTER;
   const list = filterTasks(app.data.tasks, f, app.ui.query || '');
   const groups = GROUP_ORDER.map(g => [g, list.filter(t => groupLabel(t) === g)]).filter(([, ts]) => ts.length);
-  const done = app.data.tasks.filter(t => t.done && (f.kind !== 'list' || t.list === f.value)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, DONE_SHOWN);
+  const done = app.data.tasks.filter(t => t.done && (f.kind !== 'list' || inFolder(t.list, f.value))).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, DONE_SHOWN);
   const searching = app.ui.searching || app.ui.query;
   const counter = { n: 0 };
-  const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>`;
+  const isFolder = f.kind === 'list' && f.value !== 'Inbox';
+  const right = `<button class="ib" data-act="tasks:search-toggle" aria-label="Search">${icon('search')}</button>${isFolder ? `<button class="ib" data-act="folder:menu" data-path="${esc(f.value)}" aria-label="Folder options">${icon('more')}</button>` : ''}`;
   const undated = app.data.tasks.filter(t => !t.done && !t.due).length;
   const more = !app.ui.query && undated && f.kind === 'smart' && ['today', 'tomorrow', 'week'].includes(f.value)
     ? `<p><button class="btn pri" data-act="ask:open">${icon('calendar', 18)}Add deadlines</button></p><p><button class="link" data-act="drawer:pick" data-k="smart" data-val="all">See all ${undated} without a deadline</button></p>` : '';
@@ -77,6 +89,7 @@ export function view(app) {
     : `<div class="empty">${icon('check', 56)}<b>All clear</b>Tap + to add something.</div>`;
   return `${topbar(filterTitle(f), { left: MENU, right })}
     ${searching ? `<div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Search tasks" value="${esc(app.ui.query || '')}" data-input="tasks:search" aria-label="Search tasks"></div>` : ''}
+    ${isFolder ? folderBar(app, f.value) : ''}
     ${status(app.msg)}
     ${app.ui.query ? '' : staleCard(app)}
     ${groups.map(([g, ts]) => section(app, g, ts, '', counter)).join('') || empty}

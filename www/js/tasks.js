@@ -2,6 +2,7 @@
 import { iso, addDays, parseD, startOfDay } from './dates.js';
 import { advance } from './recur.js';
 import { openSteps, minsOf } from './plan.js';
+import { inFolder, parentOf, withAncestors } from './folders.js';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const TINY_START_MAX = 3;
@@ -20,7 +21,7 @@ export function withTinyStart(t) {
 
 export function upsertTask(data, t) {
   const exists = data.tasks.some(x => x.id === t.id);
-  const lists = data.lists.includes(t.list) ? data.lists : [...data.lists, t.list];
+  const lists = data.lists.includes(t.list) ? data.lists : withAncestors([...data.lists, t.list]);
   return { ...data, lists, tasks: exists ? data.tasks.map(x => (x.id === t.id ? t : x)) : [...data.tasks, t] };
 }
 
@@ -73,7 +74,7 @@ export function filterTasks(tasks, filter, query = '', now = startOfDay(new Date
     inbox: t => t.list === 'Inbox',
     all: () => true,
   };
-  const match = filter.kind === 'list' ? t => t.list === filter.value : filter.kind === 'tag' ? t => t.tags.includes(filter.value) : smart[filter.value] || smart.all;
+  const match = filter.kind === 'list' ? t => inFolder(t.list, filter.value) : filter.kind === 'tag' ? t => t.tags.includes(filter.value) : smart[filter.value] || smart.all;
   return tasks.filter(t => !t.done && match(t) && (!q || `${t.title} ${t.notes} ${t.tags.join(' ')} ${t.steps.map(s => s.text).join(' ')}`.toLowerCase().includes(q)))
     .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || b.stakes - a.stakes);
 }
@@ -105,9 +106,14 @@ export function taskFromPlan(p, overrides = {}) {
     anxious: p.anxious, repeat: due ? p.repeat : 'none', remind: time ? 'at' : due ? 'morning' : 'none', steps }));
 }
 
-/** Whether a list counts as work or personal time: like its most recent task, else by its name. */
+/**
+ * Whether a folder counts as work or personal time: like its most recent task, else like the folder it is in,
+ * else by the top folder's name.
+ */
 export function listKind(data, list) {
   const last = data.tasks.filter(t => t.list === list).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
   if (last) return last.kind === 'life' ? 'life' : 'work';
+  const up = parentOf(list);
+  if (up) return listKind(data, up);
   return /^(personal|home|life|family|health|study|errands)$/i.test(list) ? 'life' : 'work';
 }

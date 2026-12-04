@@ -7,6 +7,7 @@ import { REMINDERS } from '../notify.js';
 import { icon } from './icons.js';
 import { esc, val, $, options, status } from './util.js';
 import { startAsk } from './ask.js';
+import { folderTree } from '../folders.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const KINDS = { work: 'Business days', life: 'Every day' };
@@ -35,7 +36,8 @@ export function view(app) {
   const d = app.ui.draft;
   if (!d) return '<p class="status">Nothing to edit.</p>';
   const isNew = !app.data.tasks.some(t => t.id === d.id);
-  const lists = Object.fromEntries([...new Set([...app.data.lists, d.list].filter(Boolean))].map(l => [l, l]));
+  const tree = folderTree({ ...app.data, lists: [...app.data.lists, d.list] });
+  const lists = Object.fromEntries([['Inbox', 'Inbox'], ...tree.map(f => [f.path, `${'\u2002\u2002'.repeat(f.depth)}${f.name}`])]);
   const back = isNew ? 'sheet' : 'tasks';
   const minutes = d.steps.filter(s => !s.done).reduce((a, s) => a + (Number(s.est) || 0), 0);
   return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>

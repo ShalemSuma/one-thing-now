@@ -3,6 +3,7 @@
 import { openSteps, minsOf } from './plan.js';
 import { upNext } from './schedule.js';
 import { activeTask } from './focus.js';
+import { leaf } from './folders.js';
 import { plugin } from './native.js';
 
 export const WIDGET_KEY = 'onething.widget';
@@ -27,7 +28,7 @@ export function widgetSnapshot(data, now = new Date(), at = Date.now()) {
     now: first ? {
       task: cut(first.title), step: cut(step.text), stepId: step.id, est: minsOf(step),
       stepNo: first.steps.length ? first.steps.filter(x => x.done).length + 1 : 0, stepCount: first.steps.length,
-      due: first.due || '', time: first.time || '', list: cut(first.list), kind: first.kind === 'life' ? 'life' : 'work',
+      due: first.due || '', time: first.time || '', list: cut(leaf(first.list)), kind: first.kind === 'life' ? 'life' : 'work',
     } : null,
     style: { alpha: clampAlpha(s.widgetAlpha), bg: WIDGET_BGS[s.widgetBg] || WIDGET_BGS.midnight },
   };

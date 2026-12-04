@@ -4,6 +4,7 @@
 import { completeTask, deleteTask, reopenTask, uid } from './tasks.js';
 import { openSteps } from './plan.js';
 import { isIsoDate } from './dates.js';
+import { cleanPath, withAncestors } from './folders.js';
 
 export const EDITS_FORMAT = 'one-thing-now-edits';
 const MAX_EDITS = 100, MAX_STEPS = 60;
@@ -11,7 +12,7 @@ const OPS = ['update', 'steps', 'done', 'reopen', 'delete'];
 const FIELDS = {
   title: v => typeof v === 'string' && v.trim() && v.trim().length <= 200,
   notes: v => typeof v === 'string' && v.length <= 5000,
-  list: v => typeof v === 'string' && v.trim() && v.trim().length <= 60,
+  list: v => typeof v === 'string' && !!cleanPath(v),
   kind: v => v === 'work' || v === 'life',
   stakes: v => [1, 2, 3].includes(v),
   due: v => v === '' || isIsoDate(v),
@@ -66,7 +67,7 @@ function updated(t, set) {
   const v = k => (k in set ? (typeof set[k] === 'string' ? set[k].trim() : set[k]) : t[k]);
   const due = v('due'), time = due ? v('time') : '';
   const dated = 'due' in set || 'time' in set;
-  return { ...t, title: v('title'), notes: v('notes'), list: v('list'), kind: v('kind'), stakes: v('stakes'), due, time,
+  return { ...t, title: v('title'), notes: v('notes'), list: 'list' in set ? cleanPath(set.list) : t.list, kind: v('kind'), stakes: v('stakes'), due, time,
     tags: 'tags' in set ? [...new Set(set.tags.map(cleanTag).filter(Boolean))] : t.tags,
     remind: dated ? (time ? 'at' : due ? 'morning' : 'none') : t.remind, noDeadline: due ? false : t.noDeadline };
 }
@@ -79,7 +80,7 @@ function withSteps(t, steps) {
   }) };
 }
 
-const replace = (data, t) => ({ ...data, tasks: data.tasks.map(x => (x.id === t.id ? t : x)), lists: data.lists.includes(t.list) ? data.lists : [...data.lists, t.list] });
+const replace = (data, t) => ({ ...data, tasks: data.tasks.map(x => (x.id === t.id ? t : x)), lists: data.lists.includes(t.list) ? data.lists : withAncestors([...data.lists, t.list]) });
 
 /** One edit on a task that passed the conflict check. Returns new data, or a reason string to skip. */
 function applyOne(data, t, e, now) {

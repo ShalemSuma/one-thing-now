@@ -5,6 +5,7 @@ import { isIsoDate } from './dates.js';
 import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
 import { cleanHabits } from './habits.js';
 import { cleanChecklists } from './checklists.js';
+import { cleanPath, withAncestors } from './folders.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 1;
@@ -23,7 +24,7 @@ const cleanEst = (v, max) => { const n = v === '' || v == null ? NaN : Math.roun
 function cleanTask(t) {
   if (!t || typeof t !== 'object' || !t.id) return null;
   return {
-    id: str(t.id, 40), title: str(t.title, 200) || 'Untitled', list: str(t.list, 60) || 'Inbox',
+    id: str(t.id, 40), title: str(t.title, 200) || 'Untitled', list: cleanPath(t.list) || 'Inbox',
     tags: arr(t.tags).map(x => str(x, 40)).filter(Boolean), due: isIsoDate(t.due) ? t.due : '',
     time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
     repeat: str(t.repeat, 10) || 'none', kind: t.kind === 'life' ? 'life' : 'work', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2,
@@ -42,7 +43,7 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return b;
   const kept = arr(raw.tasks).map(cleanTask).filter(Boolean), ids = new Set(kept.map(t => t.id));
   const tasks = [...kept, ...parkedToInbox(raw.parking).filter(t => !ids.has(t.id))];
-  const lists = [...new Set([...DEFAULT_LISTS, ...arr(raw.lists).map(x => str(x, 60)).filter(Boolean), ...tasks.map(t => t.list)])];
+  const lists = withAncestors([...new Set([...DEFAULT_LISTS, ...arr(raw.lists).map(cleanPath).filter(Boolean), ...tasks.map(t => t.list)])]);
   const s = raw.settings || {};
   const checklists = cleanChecklists(raw.checklists), listIds = new Set(checklists.map(l => l.id));
   return {

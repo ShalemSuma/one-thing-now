@@ -3,6 +3,8 @@
 import { quickParse } from '../quickadd.js';
 import { planTasks } from '../ai.js';
 import { newTask, upsertTask, taskFromPlan, listKind } from '../tasks.js';
+import { folderTree, findFolder, cleanPath, shortLabel } from '../folders.js';
+import { folderSheet } from './folders.js';
 import { iso, addDays, parseD, fmtDay, fmtTime, startOfDay } from '../dates.js';
 import { REPEATS } from '../recur.js';
 import { icon } from './icons.js';
@@ -31,7 +33,7 @@ export const openSheet = (app, text = '') => { app.ui.sheet = blankSheet(text); 
 function understood(app, s) {
   const q = quickParse(s.text), set = s.set || {};
   const pick = (k, typed) => (k in set ? set[k] : typed);
-  const list = pick('list', q.list) || 'Inbox';
+  const list = findFolder(app.data.lists, pick('list', q.list)) || 'Inbox';
   return { ...q, due: pick('date', q.due), time: pick('time', q.time), est: pick('est', q.est), list, stakes: pick('stakes', q.stakes), kind: pick('kind', listKind(app.data, list)) };
 }
 
@@ -47,7 +49,7 @@ function settingsRow(app, s) {
     ${btn('date', icon('calendar', 15), q.due ? fmtDay(parseD(q.due)) : 'Date', q.due)}
     ${btn('time', icon('clock', 15), q.time ? fmtTime(q.time) : 'Time', q.time)}
     ${btn('est', icon('timer', 15), q.est == null ? 'Minutes' : minsLabel(q.est), q.est != null)}
-    ${btn('list', dotFor(q.list, q.kind), q.list, q.list !== 'Inbox')}
+    ${btn('list', dotFor(q.list, q.kind), shortLabel(q.list), q.list !== 'Inbox')}
     ${btn('stakes', icon('flag', 15), q.stakes ? STAKE_NAME[q.stakes] : 'Stakes', q.stakes)}</div>`;
 }
 
@@ -75,9 +77,9 @@ function panel(app, s) {
       ${q.est === 0 ? '<p class="small mut sheethint">Quick task. Set a time and it jumps to the front of Now from then on.</p>' : ''}`;
   }
   if (s.open === 'list') {
-    const lists = [...new Set(['Inbox', ...app.data.lists, q.list])];
-    return `<div class="chiprow">${lists.map(l => choice('list', l, `${dotFor(l, listKind(app.data, l))}${esc(l)}`, q.list === l)).join('')}
-      <label class="chip">${icon('plus', 14)}<input data-change="sheet:setin" data-k="list" placeholder="New list" maxlength="60" aria-label="New list" style="width:96px"></label></div>
+    const lists = ['Inbox', ...folderTree({ ...app.data, lists: [...app.data.lists, q.list] }).map(f => f.path)];
+    return `<div class="chiprow">${lists.map(l => choice('list', l, `${dotFor(l, listKind(app.data, l))}${esc(shortLabel(l))}`, q.list === l)).join('')}
+      <label class="chip">${icon('plus', 14)}<input data-change="sheet:setin" data-k="list" placeholder="New folder" maxlength="120" aria-label="New folder (Work/Client for one inside Work)" style="width:104px"></label></div>
       ${q.list === 'Inbox' ? '' : `<div class="seg sheetkind" role="group" aria-label="Counts as"><span class="small mut">Counts as</span>${Object.entries(KIND_NAME).map(([k, l]) => choice('kind', k, l, q.kind === k)).join('')}</div>`}`;
   }
   if (s.open === 'stakes') {
@@ -101,6 +103,7 @@ export function sheet(app) {
   if (!s) return '';
   if (s.kind === 'list') return newListSheet(app);
   if (s.kind === 'switch') return switchSheet(app, currentTaskId(app.data));
+  if (s.kind === 'folder') return folderSheet(app);
   return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
   <section class="sheet" role="dialog" aria-label="Add a task"><div class="grab" aria-hidden="true"></div>
     <textarea id="qa" rows="2" data-input="sheet:type" placeholder="What do you need to do?" aria-label="Task">${esc(s.text)}</textarea>
@@ -124,7 +127,7 @@ function valueOf(k, raw) {
   if (k === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   if (k === 'time') return /^\d{2}:\d{2}$/.test(v) ? v : '';
   if (k === 'kind') return v === 'life' ? 'life' : 'work';
-  if (k === 'list') return v.slice(0, 60);
+  if (k === 'list') return cleanPath(v);
   return v;
 }
 
@@ -164,7 +167,12 @@ async function addPasted(app, ctx, text) {
 }
 
 export const actions = {
-  'sheet:open': (el, app, ctx) => { openSheet(app); app.msg = null; ctx.render(); setTimeout(() => $('qa') && $('qa').focus(), 50); },
+  'sheet:open': (el, app, ctx) => {
+    openSheet(app);
+    const f = app.ui.filter; // adding from inside a folder puts the task in that folder
+    if (app.view === 'tasks' && f && f.kind === 'list') app.ui.sheet = { ...app.ui.sheet, set: { list: f.value } };
+    app.msg = null; ctx.render(); setTimeout(() => $('qa') && $('qa').focus(), 50);
+  },
   'sheet:close': async (el, app, ctx) => {
     if (!app.ui.sheet || app.ui.sheet.busy) return;
     stopMic(app);
