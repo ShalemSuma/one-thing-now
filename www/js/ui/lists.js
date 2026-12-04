@@ -4,6 +4,7 @@ import { newTask } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 import { closeSheet } from './motion.js';
+import { grouped, metaRow, colorClass, actions as sectionActions } from './listsections.js';
 
 const BODY_SAVE_MS = 400;
 let bodyTimer = null;
@@ -34,14 +35,14 @@ function overview(app) {
   const lists = all.filter(l => !l.template), templates = all.filter(l => l.template);
   const card = l => {
     const used = tasksWith(app.data, l.id);
-    return `<li><button class="lcard" data-act="clist:open" data-l="${l.id}"><b>${isNote(l) ? icon('note', 15) : ''}${esc(l.name)}</b>
+    return `<li class="${colorClass(l)}"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b><i class="ldot" aria-hidden="true"></i>${isNote(l) ? icon('note', 15) : ''}${esc(l.name)}</b>
       <span class="mut small">${isNote(l) ? esc(firstLine(l)) : countText(l)}${used.length ? ` · for ${esc(used.map(t => t.title).join(', '))}` : ''}</span></button></li>`;
   };
-  const tcard = l => `<li class="tplrow"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b>${esc(l.name)}</b><span class="mut small">${isNote(l) ? 'Note' : countText(l)}</span></button>
+  const tcard = l => `<li class="tplrow ${colorClass(l)}"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b><i class="ldot" aria-hidden="true"></i>${esc(l.name)}</b><span class="mut small">${isNote(l) ? 'Note' : countText(l)}</span></button>
     <button class="btn sm" data-act="clist:use" data-l="${l.id}">${icon('plus', 16)}Start</button></li>`;
   return `${topbar('Lists', { left: MENU })}
     ${status(app.msg)}
-    ${lists.length ? `<ul class="list lcards">${lists.map(card).join('')}</ul>`
+    ${lists.length ? grouped(app, lists, card)
       : `<div class="empty">${icon('list', 56)}<b>No lists yet</b>Checklists for shopping or packing, or notes to keep information in one place. Tap + to make one. Attach a list to a task and it shows on Now when that task comes up.</div>`}
     ${templates.length ? `<p class="ghead">Templates</p><ul class="list lcards">${templates.map(tcard).join('')}</ul>` : ''}`;
 }
@@ -76,7 +77,8 @@ function detail(app, l) {
     ? `<div class="tplbar pad"><span class="pill">${icon('repeat', 13)}Template</span><button class="btn pri" data-act="clist:use" data-l="${l.id}">${icon('plus', 18)}Start a fresh copy</button></div>`
     : '';
   return `${topbar('', { left: { act: 'clist:close', icon: 'back', label: 'All lists' }, right: del })}
-    <input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}">
+    <div class="${colorClass(l)} ltitle"><i class="ldot" aria-hidden="true"></i><input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}"></div>
+    ${metaRow(app, l)}
     ${tpl}
     ${isNote(l) ? status(app.msg) : ''}${listBody(app, l)}
     ${l.template ? '' : taskPart(app, l)}
@@ -113,6 +115,7 @@ export function flushBody(app, ctx) {
 }
 
 export const actions = {
+  ...sectionActions,
   'clist:type': (el, app, ctx) => {
     const box = document.getElementById('qa');
     app.ui.sheet = { ...app.ui.sheet, ltype: el.dataset.t === 'note' ? 'note' : 'check', text: box ? box.value : '' };
