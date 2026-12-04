@@ -44,3 +44,13 @@ test('progress only for a checklist that is started and not finished', () => {
   assert.equal(look('dayB').progress, null, 'empty');
   assert.equal(look('n').progress, null, 'a note');
 });
+
+test('belongsTo: the task, and each habit with the days it follows the list', async () => {
+  const { belongsTo } = await import('../www/js/listlook.js');
+  const d = data();
+  const b = belongsTo(d, d.checklists.find(l => l.id === 'dayB'));
+  assert.equal(b.task, null);
+  assert.deepEqual(b.habits.map(x => [x.h.id, x.days]), [['set', [2, 5]]]);
+  assert.equal(belongsTo(d, d.checklists.find(l => l.id === 'shop')).task.id, 't');
+  assert.deepEqual(belongsTo(d, d.checklists.find(l => l.id === 'n')), { task: null, habits: [] });
+});

@@ -585,7 +585,11 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
   background:linear-gradient(to top,var(--bar) var(--p),color-mix(in srgb,var(--bar) 22%,transparent) var(--p))}
 .lleaf{display:inline-flex;color:var(--done);flex:none}.lcard b .lleaf .ic{color:var(--done)}
 .ltag{margin-left:8px;font-size:12px;font-weight:600;color:var(--act);background:color-mix(in srgb,var(--act) 14%,transparent);padding:1px 8px;border-radius:999px}
-.ltitle{display:flex;align-items:center;padding-left:18px}.ltitle .titlein{flex:1;min-width:0;padding-left:0}.ltitle .ldot{width:12px;height:12px;margin-right:10px}
+.ltitle{display:flex;align-items:center;padding-left:18px}.ltitle .titlein{flex:1;min-width:0;padding-left:0}.ltitle .ldot{width:12px;height:12px;margin-right:10px}.ltitle .lleaf{margin-right:10px}
 .lmeta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:2px 0 10px}.lmeta input{flex:1;min-width:160px;padding:8px 12px}
 .sechead{display:flex;align-items:center;margin:22px 12px 6px 18px}.sechead .hfold{flex:1;width:auto;margin:0}
 .secedit{display:flex;align-items:center;gap:8px;margin:16px 18px 6px}.secedit input{flex:1;padding:8px 12px}
+.belongs{margin:0 0 6px}.belongs .ghead{margin:8px 0 6px}
+.bline{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;padding:8px 0;background:none;border:none;font:inherit;color:inherit}
+.bline>span:not(.lleaf):not(.ltag){flex:1;min-width:0}.bline .ldot{margin:7px 0 0}.bline .lleaf{margin-top:3px}.bline .ltag{flex:none;margin:1px 0 0}
+.bbtns{gap:8px;margin-top:6px}.ownpick{margin-top:6px}

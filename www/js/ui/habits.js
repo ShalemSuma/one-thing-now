@@ -65,7 +65,7 @@ function planPicker(d, checklists) {
   if (!lists.length && !hasPlan(d)) return '';
   const plan = d.plan || ['', '', '', '', '', '', ''];
   const pick = k => `<label class="hpday"><span>${DAY3[k]}</span><select id="h-plan-${k}"><option value="">–</option>${lists.map(l => `<option value="${esc(l.id)}"${plan[k] === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
-  return `<details class="hplan"${hasPlan(d) ? ' open' : ''}><summary>Follows a list</summary>
+  return `<details class="hplan"${hasPlan(d) || d.planOpen ? ' open' : ''}><summary>Follows a list</summary>
     <div class="hpdays">${WEEK_ORDER.map(pick).join('')}</div>
     <p class="small mut">Each time it comes up, it shows the next set from that day's list. Write items like <b>Squat ×3</b>, or <b>Push-up / Press ×3</b> to switch each time that day comes round.</p></details>`;
 }

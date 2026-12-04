@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 import { closeSheet } from './motion.js';
 import { grouped, metaRow, lookAttrs, actions as sectionActions } from './listsections.js';
+import { belongsLine, actions as ownerActions } from './listowner.js';
 
 const BODY_SAVE_MS = 400;
 let bodyTimer = null;
@@ -72,24 +73,17 @@ export function listBody(app, l, { onNow = false } = {}) {
       <div class="row pad"><button class="btn" data-act="clist:untick" data-l="${l.id}">Untick all</button><button class="btn" data-act="clist:clear" data-l="${l.id}">Remove ticked</button></div>` : ''}`;
 }
 
-function taskPart(app, l) {
-  const used = tasksWith(app.data, l.id);
-  return `<p class="ghead">Task</p>
-    ${used.length ? `<ul class="list">${used.map(t => `<li><button class="lcard" data-act="edit:open" data-id="${t.id}"><b>${esc(t.title)}</b><span class="mut small">Shows ${isNote(l) ? 'this note' : 'these items'} on Now</span></button></li>`).join('')}</ul>`
-      : `<p class="pad small mut">Not attached to a task. It can stay that way, or:</p><div class="pad"><button class="btn" data-act="clist:task" data-l="${l.id}">${icon('plus', 18)}Make a task for this ${isNote(l) ? 'note' : 'list'}</button></div>`}`;
-}
-
 function detail(app, l) {
   const del = `<button class="ib" data-act="clist:del" data-l="${l.id}" aria-label="Delete list">${icon('trash')}</button>`;
   const tpl = l.template
     ? `<div class="tplbar pad"><span class="pill">${icon('repeat', 13)}Template</span><button class="btn pri" data-act="clist:use" data-l="${l.id}">${icon('plus', 18)}Start a fresh copy</button></div>`
     : '';
   return `${topbar('', { left: { act: 'clist:close', icon: 'back', label: 'All lists' }, right: del })}
-    <div class="${lookAttrs(app, l).cls} ltitle"><i class="ldot" aria-hidden="true"></i><input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}"></div>
+    <div class="${lookAttrs(app, l).cls} ltitle">${lookAttrs(app, l).habit ? `<span class="lleaf">${icon('leaf', 16)}</span>` : '<i class="ldot" aria-hidden="true"></i>'}<input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}"></div>
     ${metaRow(app, l)}
+    ${l.template ? '' : belongsLine(app, l)}
     ${tpl}
     ${isNote(l) ? status(app.msg) : ''}${listBody(app, l)}
-    ${l.template ? '' : taskPart(app, l)}
     <div class="pad tplfoot"><button class="link sm" data-act="clist:template" data-l="${l.id}" data-on="${l.template ? '' : '1'}">${icon('repeat', 15)}${l.template ? 'Stop using as a template' : 'Save as a template to reuse'}</button>
       <p class="small mut">${l.template ? 'Changes here go into every fresh copy you start from now on.' : 'Keeps this list as a starting point: Start makes a fresh, unticked copy each time.'}</p></div>`;
 }
@@ -124,6 +118,7 @@ export function flushBody(app, ctx) {
 
 export const actions = {
   ...sectionActions,
+  ...ownerActions,
   'clist:type': (el, app, ctx) => {
     const box = document.getElementById('qa');
     app.ui.sheet = { ...app.ui.sheet, ltype: el.dataset.t === 'note' ? 'note' : 'check', text: box ? box.value : '' };
@@ -143,8 +138,8 @@ export const actions = {
     app.ui.sheet = null; app.ui.listOpen = id;
     ctx.commit(data); ctx.render({ keepFocus: type === 'note' ? 'cl-body' : 'cl-item' });
   },
-  'clist:open': (el, app, ctx) => { app.ui.listOpen = el.dataset.l; if (app.view === 'lists') { ctx.render(); window.scrollTo(0, 0); } else ctx.go('lists'); },
-  'clist:close': (el, app, ctx) => { flushBody(app, ctx); app.ui.listOpen = null; app.ui.itemEdit = null; ctx.render(); window.scrollTo(0, 0); },
+  'clist:open': (el, app, ctx) => { app.ui.listOpen = el.dataset.l; app.ui.ownPick = null; if (app.view === 'lists') app.msg = null; if (app.view === 'lists') { ctx.render(); window.scrollTo(0, 0); } else ctx.go('lists'); },
+  'clist:close': (el, app, ctx) => { flushBody(app, ctx); app.ui.listOpen = null; app.ui.itemEdit = null; app.ui.ownPick = null; app.msg = null; ctx.render(); window.scrollTo(0, 0); },
   'clist:add': (el, app, ctx) => {
     const text = val('cl-item');
     if (!text.trim()) return;

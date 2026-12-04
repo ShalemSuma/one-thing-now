@@ -21,3 +21,10 @@ export function listLook(data, l, now = new Date()) {
   const progress = ticked && ticked < items.length ? ticked / items.length : null;
   return { owner, task, today: habitToday || taskToday, progress };
 }
+
+/** What a list belongs to: its open task (or null) and the habits that follow it, with their weekdays (Sunday 0). */
+export function belongsTo(data, l) {
+  const habits = cleanHabits(data.habits).filter(h => Array.isArray(h.plan) && h.plan.includes(l.id))
+    .map(h => ({ h, days: h.plan.map((id, k) => (id === l.id && h.days.includes(k) ? k : -1)).filter(k => k >= 0) }));
+  return { task: ownerTask(data, l.id), habits };
+}
