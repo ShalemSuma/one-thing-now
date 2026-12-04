@@ -11,5 +11,6 @@
     <string name="widget_preview_step">Draft the intro paragraph</string>
     <string name="widget_preview_meta">●●○○○○   15 min · Due today</string>
     <string name="widget_add">Add a task</string>
+    <string name="widget_pause">Pause everything for an hour, or end the pause</string>
     <string name="widget_description">The step to do now, what comes next, and a quick add button.</string>
 </resources>

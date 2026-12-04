@@ -72,13 +72,14 @@ async function pushNow(data) {
  */
 export async function quickMode() {
   if (typeof location !== 'undefined' && /[?&]quick\b/.test(location.search)) {
-    return { doneStep: new URLSearchParams(location.search).get('done') || '' };
+    const q = new URLSearchParams(location.search);
+    return { doneStep: q.get('done') || '', pause: q.has('pause') };
   }
   const bridge = plugin('WidgetBridge');
   if (!bridge) return null;
   try {
     const m = await bridge.mode();
-    return m.quickAdd ? { doneStep: String(m.doneStep || '') } : null;
+    return m.quickAdd ? { doneStep: String(m.doneStep || ''), pause: m.pause === true } : null;
   } catch (e) { console.error('widget mode failed', e); return null; }
 }
 

@@ -27,7 +27,8 @@ import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
 import { logHabit, dueNow, breakFor, breakNotification, offerBreak } from './habits.js';
 import { minsOf } from './plan.js';
-import { activePause } from './pause.js';
+import { activePause, startPause, endPause, PAUSE_DEFAULT } from './pause.js';
+import { withPause, clock } from './ui/pauseview.js';
 
 const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
@@ -119,7 +120,8 @@ function render(opts = {}) {
   if (app.quick) return renderQuick();
   const f = FAB[app.view], hidden = app.ui.sheet || (app.view === 'habits' && app.ui.hedit) || (app.view === 'lists' && app.ui.listOpen) || (app.view === 'now' && app.ui.nowList);
   const fab = f && !hidden ? `<button class="fab" data-act="${f[0]}" aria-label="${f[1]}">${icon('plus', 28)}</button>` : '';
-  $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
+  const page = withPause(VIEWS[app.view].view(app), activePause(app.data), app.view);
+  $('app').innerHTML = `<main class="page">${page}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
   $('nav').innerHTML = navHtml();
   app.ui.seen = app.view === 'tasks' ? new Set([...document.querySelectorAll('.trow[data-id]')].map(li => li.dataset.id)) : null;
   if (opts.keepFocus) { const el = $(opts.keepFocus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
@@ -190,10 +192,24 @@ async function doneFromWidget(stepId) {
   closeQuick();
 }
 
+/** The widget's pause button: pause for an hour, or end the pause when paused. Reminders are redone before closing. */
+async function pauseFromWidget() {
+  const p = activePause(app.data);
+  app.data = p ? endPause(app.data) : startPause(app.data, PAUSE_DEFAULT);
+  store.save(app.data);
+  haptic('medium');
+  app.ui.qdone = p ? 'Welcome back.' : `Paused until ${clock(activePause(app.data).to)}`;
+  render();
+  await reconcile(app.data);
+  await wait(QDONE_MS);
+  closeQuick();
+}
+
 async function bootQuick(mode) {
   app.quick = true;
   document.documentElement.classList.add('quick');
   app.data = await store.load();
+  if (mode.pause) { markBooted({ quick: true }); return pauseFromWidget(); }
   if (mode.doneStep) { markBooted({ quick: true }); return doneFromWidget(mode.doneStep); }
   add.openSheet(app);
   render();

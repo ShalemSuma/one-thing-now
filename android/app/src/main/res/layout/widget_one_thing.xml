@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One step, Done, and +. No backlog, on purpose. Background tint/opacity are set from the app's Settings. -->
+<!-- One step, Done, pause and +. No backlog, on purpose. Background tint/opacity are set from the app's Settings. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -73,6 +73,16 @@
                 android:scaleType="center"
                 android:src="@drawable/ic_widget_tick"
                 android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/widget_pause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/widget_add_bg"
+                android:contentDescription="@string/widget_pause"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_pause" />
 
             <ImageButton
                 android:id="@+id/widget_add"

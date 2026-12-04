@@ -596,9 +596,12 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .bbtns{gap:8px;margin-top:6px}.ownpick{margin-top:6px}
 .halfchip{flex:none;min-height:30px;padding:4px 10px;font-size:13px;margin-left:8px;width:96px;justify-content:center}
 .halfchip[aria-pressed="true"]{color:var(--act);background:color-mix(in srgb,var(--act) 14%,transparent)}
-.pausebtn{color:var(--mut);margin-right:2px}.pausebtn[aria-expanded="true"]{color:var(--act)}
+.pausebtn{flex:none}
 .pausepanel{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 18px 12px;text-align:center;animation:rise 200ms var(--ease-out) both}
 .pausepanel>p{margin:0 0 2px}
 .chip.pri{background:var(--act-soft);color:var(--act)}
 .pauseuntil{gap:8px;align-items:center;justify-content:center}.pauseuntil input{width:auto;min-height:38px}
 .away .ic{color:var(--act)}
+.pausestrip{display:flex;align-items:center;gap:8px;margin:0 12px 8px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--act-soft);color:var(--act);font-size:14px;animation:rise 200ms var(--ease-out) both}
+.pausestrip>span{flex:1;color:var(--ink)}.pausestrip b{font-weight:700}
+.pausestrip .btn.sm{min-height:34px;padding:4px 14px}

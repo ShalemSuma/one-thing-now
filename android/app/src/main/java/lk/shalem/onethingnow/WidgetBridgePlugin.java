@@ -27,6 +27,7 @@ public class WidgetBridgePlugin extends Plugin {
         result.put("quickAdd", popup);
         String doneStep = popup && activity.getIntent() != null ? activity.getIntent().getStringExtra(OneThingWidget.EXTRA_DONE_STEP) : null;
         result.put("doneStep", doneStep == null ? "" : doneStep);
+        result.put("pause", popup && activity.getIntent() != null && activity.getIntent().getBooleanExtra(OneThingWidget.EXTRA_PAUSE, false));
         call.resolve(result);
     }
 

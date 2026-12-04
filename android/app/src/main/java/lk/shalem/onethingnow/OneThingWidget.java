@@ -37,6 +37,7 @@ public class OneThingWidget extends AppWidgetProvider {
     private static final String PREFS = "CapacitorStorage";
     private static final String KEY = "onething.widget";
     static final String EXTRA_DONE_STEP = "doneStep";
+    static final String EXTRA_PAUSE = "pause";
 
     private static final int MUTED = 0xCCECEDF2;
     private static final int ACCENT = 0xFF8FA3FF;
@@ -72,11 +73,15 @@ public class OneThingWidget extends AppWidgetProvider {
         boolean small = options != null && options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) < SMALL_HEIGHT_DP;
         v.setOnClickPendingIntent(R.id.widget_root, open(context, MainActivity.class, 0, null));
         v.setOnClickPendingIntent(R.id.widget_add, open(context, QuickAddActivity.class, 1, null));
+        v.setOnClickPendingIntent(R.id.widget_pause, pauseIntent(context));
 
         JSONObject snap = read(context);
         applyStyle(v, snap == null ? null : snap.optJSONObject("style"));
         if (snap == null) return empty(v, "Open Tasks once to show your step here.");
-        if (snap.optLong("pausedUntil") > System.currentTimeMillis()) return empty(v, "Paused until " + snap.optString("pausedLabel") + ". Open Tasks when you are back.");
+        boolean paused = snap.optLong("pausedUntil") > System.currentTimeMillis();
+        v.setImageViewResource(R.id.widget_pause, paused ? R.drawable.ic_widget_play : R.drawable.ic_widget_pause);
+        v.setInt(R.id.widget_pause, "setBackgroundResource", paused ? R.drawable.widget_back_bg : R.drawable.widget_add_bg);
+        if (paused) return empty(v, "Paused until " + snap.optString("pausedLabel") + ".  Tap ▶ when you are back.");
         JSONObject now = snap.optJSONObject("now");
         if (now == null) return empty(v, "All clear ✨  Tap + to add.");
 
@@ -125,6 +130,15 @@ public class OneThingWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.widget_empty, View.VISIBLE);
         v.setTextViewText(R.id.widget_empty, text);
         return v;
+    }
+
+    /** The pause button: the pop-up pauses for an hour, or ends the pause, then closes. */
+    private static PendingIntent pauseIntent(Context context) {
+        Intent intent = new Intent(context, QuickAddActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        intent.putExtra(EXTRA_PAUSE, true);
+        intent.setData(Uri.parse("onethingnow://pause"));
+        return PendingIntent.getActivity(context, 3, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /** Opens a screen. With a step id, opens the pop-up to tick that step (distinct data URI per step). */
