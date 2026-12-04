@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
+import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
 
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // Dec 2026; the 2nd is a Wednesday
 const H = cleanHabits([
@@ -98,4 +98,12 @@ test('interval habits remind at each slot over the next two days', () => {
   assert.ok(!list.some(n => n.schedule.at.getDate() > 3));
   assert.equal(new Set(list.map(n => n.id)).size, list.length);
   assert.equal(list[0].extra.habitId, 'wat');
+});
+
+test('a between-tasks habit can be offered as a notification right away, with the Done button', () => {
+  const now = at(2, 15);
+  const n = breakNotification(data(), H[3], now);
+  assert.deepEqual([n.title, n.body, n.actionTypeId, n.extra], ['Break: Do a set', '2 min', 'HABIT', { habitId: 'set', date: '2026-12-02' }]);
+  assert.ok(n.schedule.at > now);
+  assert.equal(typeof n.id, 'number');
 });

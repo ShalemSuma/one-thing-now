@@ -107,6 +107,13 @@ export async function permissionState() {
 export async function requestPermission() { const ln = plugin('LocalNotifications'); return ln ? ln.requestPermissions() : null; }
 export async function openExactSetting() { const ln = plugin('LocalNotifications'); return ln && ln.changeExactNotificationSetting ? ln.changeExactNotificationSetting() : null; }
 
+/** Show one notification now (a break offered after a step ticked off in the widget). Never throws. */
+export async function notifyNow(n) {
+  const ln = plugin('LocalNotifications');
+  if (!ln || !n) return;
+  try { await ln.schedule({ notifications: [n] }); } catch (e) { console.error('could not show the notification', e); }
+}
+
 /** Replace every pending notification with the current wanted set. */
 export async function reconcile(data) {
   const ln = plugin('LocalNotifications');

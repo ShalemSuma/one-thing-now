@@ -1,6 +1,6 @@
 // App controller: state, routing, event delegation, lifecycle, live updates.
 import * as store from './store.js';
-import { reconcile, registerActions } from './notify.js';
+import { reconcile, registerActions, notifyNow } from './notify.js';
 import { plugin, isNative } from './native.js';
 import { checkInbox } from './inboxsync.js';
 import { scheduleUpload, uploadNow } from './snapshotsync.js';
@@ -25,7 +25,8 @@ import * as stale from './ui/stale.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
-import { logHabit, dueNow } from './habits.js';
+import { logHabit, dueNow, breakFor, breakNotification } from './habits.js';
+import { minsOf, speedFactor } from './plan.js';
 
 const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
@@ -163,10 +164,13 @@ const WIDGET_CHEERS = ['Nice.', 'One less.', 'Done.', 'Good work.'];
 async function doneFromWidget(stepId) {
   const c = now.current(app.data);
   if (c && c.s.id === stepId) {
+    // The same between-tasks break Now offers; the widget closes, so it comes as a notification with Done.
+    const brk = breakFor(app.data, Math.round(minsOf(c.s) * speedFactor(app.data.log).f));
     app.data = completeStep(app.data, c.t.id, c.s.id, null);
     store.save(app.data);
     haptic('medium');
     app.ui.qdone = WIDGET_CHEERS[Math.floor(Math.random() * WIDGET_CHEERS.length)];
+    if (brk) await notifyNow(breakNotification(app.data, brk));
   } else {
     app.ui.qdone = 'Already updated.';
   }
