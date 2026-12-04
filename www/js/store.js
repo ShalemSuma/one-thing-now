@@ -5,6 +5,7 @@ import { isIsoDate } from './dates.js';
 import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
 import { cleanHabits, cleanOffers } from './habits.js';
 import { cleanChecklists } from './checklists.js';
+import { cleanPauses } from './pause.js';
 import { cleanPath, withAncestors, liftKindFolders } from './folders.js';
 
 const KEY = 'onething.data.v1';
@@ -12,7 +13,7 @@ export const SCHEMA_VERSION = 2; // 2: no more Work/Personal top folders or work
 export const DEFAULT_LISTS = ['Inbox'];
 
 export const blank = () => ({
-  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {},
+  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {}, pauses: [],
   holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], syncToken: '', widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
@@ -56,6 +57,7 @@ export function normalize(raw) {
     habits: cleanHabits(raw.habits),
     habitLog: arr(raw.habitLog).filter(l => l && l.habitId && typeof l.date === 'string').slice(-5000),
     habitOffers: cleanOffers(raw.habitOffers),
+    pauses: cleanPauses(raw.pauses),
     log: arr(raw.log).filter(l => l && l.text).slice(-2000),
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,

@@ -3,6 +3,7 @@
 // A block's unused time is gone once the next block starts (the last block runs to midnight).
 import { iso, isBusinessDay } from './dates.js';
 import { roomToday } from './daymode.js';
+import { awayMinutes } from './pause.js';
 
 export const BLOCK_ON = ['on', 'off'];
 export const MAX_BLOCKS = 6;
@@ -55,19 +56,25 @@ function usedIn(block, log, today, nowMin) {
   }, 0);
 }
 
-const left = (b, now, log, mode) => Math.max(0, roomToday(b.min, mode) - usedIn(b, log, iso(now), minOfDay(now)));
+/** Minutes spent away (paused) inside a block's window today, the rest of a pause going on now included. */
+function awayIn(block, now, pauses) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return awayMinutes(pauses, day + block.from * 60000, day + block.to * 60000);
+}
+
+const left = (b, now, log, mode, pauses) => Math.max(0, roomToday(b.min, mode) - usedIn(b, log, iso(now), minOfDay(now)) - awayIn(b, now, pauses));
 
 /** What is left today: closed blocks give nothing, the open one gives what is unused. */
-export function roomLeftToday(blocks, now, hs, log, mode) {
+export function roomLeftToday(blocks, now, hs, log, mode, pauses = []) {
   const nowMin = minOfDay(now);
-  return blocksOn(blocks, now, hs).filter(b => nowMin < b.to).reduce((a, b) => a + left(b, now, log || [], mode), 0);
+  return blocksOn(blocks, now, hs).filter(b => nowMin < b.to).reduce((a, b) => a + left(b, now, log || [], mode, pauses), 0);
 }
 
 /** The block you are in now and how much of it is left, or null on a day without blocks. */
-export function openBlock(blocks, now, hs, log, mode) {
+export function openBlock(blocks, now, hs, log, mode, pauses = []) {
   const nowMin = minOfDay(now);
   const b = blocksOn(blocks, now, hs).find(x => nowMin >= x.from && nowMin < x.to);
-  return b ? { ...b, left: left(b, now, log || [], mode) } : null;
+  return b ? { ...b, left: left(b, now, log || [], mode, pauses) } : null;
 }
 
 /** More time each day: the last weekday block (else the last weekend one) gets longer. */

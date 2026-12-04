@@ -76,6 +76,7 @@ public class OneThingWidget extends AppWidgetProvider {
         JSONObject snap = read(context);
         applyStyle(v, snap == null ? null : snap.optJSONObject("style"));
         if (snap == null) return empty(v, "Open Tasks once to show your step here.");
+        if (snap.optLong("pausedUntil") > System.currentTimeMillis()) return empty(v, "Paused until " + snap.optString("pausedLabel") + ". Open Tasks when you are back.");
         JSONObject now = snap.optJSONObject("now");
         if (now == null) return empty(v, "All clear ✨  Tap + to add.");
 

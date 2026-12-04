@@ -27,6 +27,7 @@ import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
 import { logHabit, dueNow, breakFor, breakNotification, offerBreak } from './habits.js';
 import { minsOf } from './plan.js';
+import { activePause } from './pause.js';
 
 const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
@@ -104,7 +105,16 @@ function renderQuick() {
   $('nav').innerHTML = '';
 }
 
+/** While paused, redraw the moment the pause runs out, so Now and the widget come back by themselves. */
+let pauseTimer = null;
+function armPauseEnd() {
+  clearTimeout(pauseTimer);
+  const p = activePause(app.data);
+  if (p) pauseTimer = setTimeout(() => { render(); syncWidget(app.data); }, p.to - Date.now() + 500);
+}
+
 function render(opts = {}) {
+  armPauseEnd();
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
   if (app.quick) return renderQuick();
   const f = FAB[app.view], hidden = app.ui.sheet || (app.view === 'habits' && app.ui.hedit) || (app.view === 'lists' && app.ui.listOpen) || (app.view === 'now' && app.ui.nowList);

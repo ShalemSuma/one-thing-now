@@ -141,3 +141,26 @@ test('half intensity, for today only: regular habits come half as often, between
   assert.deepEqual(halfOn(setHalf(d, 'every', false, at(2, 11)), at(2, 12)), []);
   assert.deepEqual(halfOn(setHalf(water(), 'time', true, at(2, 10)), at(2, 11)), [], 'set-time habits cannot be halved');
 });
+
+test('paused: nothing is due, no break is offered, and no reminder comes while away', async () => {
+  const { startPause } = await import('../www/js/pause.js');
+  const d = startPause(water(), 60, at(2, 10, 20)); // out 10:20-11:20; the 10:30 slot falls inside
+  assert.deepEqual(dueNow(d, at(2, 10, 40)), []);
+  assert.equal(breakFor(startPause(data(), 60, at(2, 10)), 30, at(2, 10, 5)), null);
+  const times = habitNotifications(d, at(2, 10, 21)).filter(n => n.schedule.at.getDate() === 2).map(n => `${n.schedule.at.getHours()}:${n.schedule.at.getMinutes()}`);
+  assert.equal(times[0], '11:30', 'the clock stopped while away: 10 min were left to 10:30, so it comes 10 min after 11:20');
+  assert.ok(!times.some(t => t.startsWith('10:')));
+});
+
+test('back from a pause, interval and set-time habits carry on as if the clock had stopped', async () => {
+  const { startPause, endPause } = await import('../www/js/pause.js');
+  const back = endPause(startPause(logHabit(water(), 'wat', true, at(2, 9, 5)), 60, at(2, 10, 20)), at(2, 10, 50)); // out 30 min
+  assert.deepEqual(dueNow(back, at(2, 10, 55)), [], 'the 10:30 slot now falls at 11:00');
+  assert.deepEqual(dueNow(back, at(2, 11, 1)).map(h => h.id), ['wat']);
+  const first = habitNotifications(back, at(2, 10, 51)).filter(n => n.schedule.at.getDate() === 2)[0];
+  assert.equal(first.schedule.at.getTime(), at(2, 11).getTime());
+  const vit = endPause(startPause(data(), 60, at(2, 8)), at(2, 9)); // vitamins at 8:30 fell inside
+  assert.deepEqual(dueNow(vit, at(2, 9, 10)).map(h => h.id), [], 'not yet: 8:30 + the hour away is 9:30');
+  assert.deepEqual(dueNow(vit, at(2, 9, 30)).map(h => h.id), ['vit']);
+  assert.deepEqual(dueNow(vit, at(3, 9, 30)).map(h => h.id), ['vit'], 'the next day is not moved');
+});

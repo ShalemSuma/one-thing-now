@@ -8,6 +8,7 @@ import { leaf, folderColour } from './folders.js';
 // The folder colours as the widget draws them (the dark-theme values in app.css); [0] is the Inbox.
 const WIDGET_COLOURS = ['#9aa3b5', '#5cc8be', '#c4a7ff', '#7cc0ea', '#eca6e4', '#e8c07a', '#a6d67c'];
 import { plugin } from './native.js';
+import { activePause } from './pause.js';
 
 export const WIDGET_KEY = 'onething.widget';
 export const WIDGET_BGS = { midnight: '#1B1D22', soft: '#262C44', accent: '#3D56D6' };
@@ -34,7 +35,14 @@ export function widgetSnapshot(data, now = new Date(), at = Date.now()) {
       due: first.due || '', time: first.time || '', list: cut(leaf(first.list)), colour: WIDGET_COLOURS[folderColour(data.lists, first.list)], kind: 'work', // kind: for widgets built before colour
     } : null,
     style: { alpha: clampAlpha(s.widgetAlpha), bg: WIDGET_BGS[s.widgetBg] || WIDGET_BGS.midnight },
+    ...pausedPart(data, now),
   };
+}
+
+/** While paused, the widget says so until the pause ends (it checks the time itself, as the app may be closed then). */
+function pausedPart(data, now) {
+  const p = activePause(data, now);
+  return p ? { pausedUntil: p.to, pausedLabel: new Date(p.to).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) } : {};
 }
 
 let timer = null, last = '';

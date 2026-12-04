@@ -6,6 +6,7 @@ import { openSteps, minsOf } from './plan.js';
 import { modeOf } from './daymode.js';
 import { agenda } from './agenda.js';
 import { habitNotifications } from './habits.js';
+import { deferred } from './pause.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30)' };
@@ -85,7 +86,9 @@ export function wanted(data, now = new Date()) {
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
   out.push(...dayNotifications(data, now), ...habitNotifications(data, now, hashId));
-  return out.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);
+  // Nothing rings while paused: what falls inside a pause waits for its end (habits have already moved on by then).
+  const later = out.map(n => ({ ...n, schedule: { ...n.schedule, at: deferred(data.pauses, n.schedule.at) } }));
+  return later.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);
 }
 
 /** The Done button on habit reminders. */

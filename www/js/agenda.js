@@ -17,7 +17,7 @@ export function agenda(data, plan, day, now = new Date()) {
     if (mins > EPS) q.push({ id, mins });
   }
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const open = isToday ? openBlock(blocks, now, hs, data.log, mode) : null;
+  const open = isToday ? openBlock(blocks, now, hs, data.log, mode, data.pauses) : null;
   const out = [];
   for (const b of blocksOn(blocks, day, hs)) {
     if (isToday && nowMin >= b.to) continue;

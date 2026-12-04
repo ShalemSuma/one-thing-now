@@ -89,7 +89,7 @@ export function schedule(data, now = new Date(), more = 0) {
   const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + minsOf(s), 0)]));
   const byId = {};
   const dayCap = d => { const c = capacity(blocks, d, hs); return c ? c + more : 0; };
-  const roomNow = roomLeftToday(blocks, now, hs, data.log, mode);
+  const roomNow = roomLeftToday(blocks, now, hs, data.log, mode, data.pauses);
   const firstDayRoom = roomNow ? roomNow + more : 0;
   const dated = open.filter(t => t.due).sort(byDeadline);
   const ordered = [...dated, ...open.filter(t => !t.due).sort(startedFirst)];

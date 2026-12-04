@@ -50,3 +50,12 @@ test('the widget shows a task you switched to', async () => {
   const s = widgetState(switchTo(data, 'b'), new Date(2026, 11, 3, 9));
   assert.match(JSON.stringify(s), /Two/);
 });
+
+test('while paused the widget is told until when; afterwards nothing about it', async () => {
+  const { startPause } = await import('../www/js/pause.js');
+  const d = startPause(data([]), 60, now);
+  const s = widgetSnapshot(d, now, 1);
+  assert.equal(s.pausedUntil, now.getTime() + 3600e3);
+  assert.ok(s.pausedLabel);
+  assert.ok(!('pausedUntil' in widgetSnapshot(d, new Date(now.getTime() + 3601e3), 1)));
+});

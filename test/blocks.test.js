@@ -67,3 +67,11 @@ test('addTime lengthens the last weekday block', () => {
   const weekendOnly = cleanBlocks([{ id: 'a', name: 'Sat', start: '10:00', min: 60, weekday: 'off', weekend: 'on' }]);
   assert.equal(addTime(weekendOnly, 15)[0].min, 75);
 });
+
+test('time spent away (paused) is gone from the block it fell in', () => {
+  const away = [{ from: at(14).getTime(), to: at(15).getTime() }];
+  assert.equal(roomLeftToday(DEFAULT_BLOCKS, at(15, 30), hs, [], 'normal', away), 180 - 60 + 60);
+  assert.equal(roomLeftToday(DEFAULT_BLOCKS, at(14, 10), hs, [], 'normal', away), 180 - 60 + 60, 'while away, the whole pause counts');
+  assert.equal(openBlock(DEFAULT_BLOCKS, at(15, 30), hs, [], 'normal', away).left, 120);
+  assert.equal(roomLeftToday(DEFAULT_BLOCKS, at(15, 30), hs, [], 'normal'), 240, 'no pauses, no change');
+});

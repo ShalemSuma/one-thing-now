@@ -20,6 +20,8 @@ import { habitStrip } from './habits.js';
 import { breakFor, offerBreak } from '../habits.js';
 import { activeTask, trail, clampLook } from '../focus.js';
 import { shortLabel } from '../folders.js';
+import { activePause } from '../pause.js';
+import { pauseButton, pausePanel, pausedView, actions as pauseActions } from './pauseview.js';
 
 const CELEBRATE_MS = 650;
 
@@ -53,7 +55,7 @@ function stateLine(t, p) {
 
 /** Which block you are in and what is left of it: "After lunch · 1 h 40 left". */
 function blockLine(data) {
-  const b = openBlock(cleanBlocks(data.settings.blocks), new Date(), holidaySet(data.holidays || ''), data.log, modeOf(data));
+  const b = openBlock(cleanBlocks(data.settings.blocks), new Date(), holidaySet(data.holidays || ''), data.log, modeOf(data), data.pauses);
   if (!b) return '';
   return `<span class="blk">${esc(b.name)} ${b.left ? `${fmtMin(b.left)} left` : 'done'}</span>`;
 }
@@ -113,8 +115,10 @@ export function view(app) {
   const c = current(data);
   const undated = needsDeadline(data.tasks).length;
   const nudge = undated ? `<button class="link" data-act="ask:open">${icon('calendar', 16)}Add deadlines (${undated} without)</button>` : '';
-  const mode = modeOf(data);
-  const head = topbar('Now', { left: MENU, right: modeButton(mode, app.ui.modeOpen) }) + (app.ui.modeOpen ? todayPanel(data, mode) : '') + habitStrip(app);
+  const mode = modeOf(data), away = activePause(data);
+  if (away) return `${topbar('Now', { left: MENU })}${pausedView(away)}${status(app.msg)}`;
+  const head = topbar('Now', { left: MENU, right: pauseButton(app.ui.pauseOpen) + modeButton(mode, app.ui.modeOpen) })
+    + (app.ui.pauseOpen ? pausePanel() : app.ui.modeOpen ? todayPanel(data, mode) : '') + habitStrip(app);
   if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
   if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
@@ -199,7 +203,8 @@ export const actions = {
     app.ui.nowList = el.dataset.l || null;
     app.msg = null; ctx.render(); window.scrollTo(0, 0);
   },
-  'now:modes': (el, app, ctx) => { app.ui.modeOpen = !app.ui.modeOpen; ctx.render(); },
+  ...pauseActions,
+  'now:modes': (el, app, ctx) => { app.ui.modeOpen = !app.ui.modeOpen; app.ui.pauseOpen = false; ctx.render(); },
   'now:setmode': (el, app, ctx) => {
     const m = el.dataset.m;
     app.ui.modeOpen = false; app.ui.peek = false;

@@ -65,3 +65,12 @@ test('a pause day still gets a card when something is due that day', () => {
   const today = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.schedule.at.getDate() === 1);
   assert.deepEqual(today.map(n => [n.kind, n.title, n.body]), [['morning', 'Due today: Pay rent', 'Due today: Pay rent']]);
 });
+
+test('a reminder that would ring while paused rings when the pause ends', async () => {
+  const { startPause } = await import('../www/js/pause.js');
+  const base = { ...blank(), holidays: '', tasks: [newTask({ id: 'a', title: 'Call bank', due: '2026-12-01', time: '10:30', remind: 'at', est: 10 })] };
+  const d = startPause(base, 60, new Date(2026, 11, 1, 10));
+  const n = wanted(d, new Date(2026, 11, 1, 10, 5)).find(x => x.title === 'Call bank');
+  assert.equal(n.schedule.at.getTime(), new Date(2026, 11, 1, 11).getTime());
+  assert.ok(!wanted(d, new Date(2026, 11, 1, 10, 5)).some(x => x.schedule.at < new Date(2026, 11, 1, 11) && x.schedule.at.getDate() === 1), 'nothing at all rings while away');
+});
