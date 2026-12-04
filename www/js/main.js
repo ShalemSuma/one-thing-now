@@ -25,7 +25,7 @@ import * as stale from './ui/stale.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
-import { logHabit, dueNow, breakFor, breakNotification } from './habits.js';
+import { logHabit, dueNow, breakFor, breakNotification, offerBreak } from './habits.js';
 import { minsOf, speedFactor } from './plan.js';
 
 const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
@@ -59,7 +59,7 @@ const ctx = {
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
     stopMic(app);
-    Object.assign(app.ui, { setPage: null, pace: null, brk: null, hedit: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
+    Object.assign(app.ui, { setPage: null, pace: null, hedit: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
     const changed = app.view !== view;
     app.view = VIEWS[view] ? view : 'now';
     if (changed) app.ui.seen = null;
@@ -164,9 +164,10 @@ const WIDGET_CHEERS = ['Nice.', 'One less.', 'Done.', 'Good work.'];
 async function doneFromWidget(stepId) {
   const c = now.current(app.data);
   if (c && c.s.id === stepId) {
-    // The same between-tasks break Now offers; the widget closes, so it comes as a notification with Done.
+    // The same between-tasks break Now offers (it waits at the top of Now); the widget closes, so it also comes as a notification.
     const brk = breakFor(app.data, Math.round(minsOf(c.s) * speedFactor(app.data.log).f));
-    app.data = completeStep(app.data, c.t.id, c.s.id, null);
+    const done = completeStep(app.data, c.t.id, c.s.id, null);
+    app.data = brk ? offerBreak(done, brk.id) : done;
     store.save(app.data);
     haptic('medium');
     app.ui.qdone = WIDGET_CHEERS[Math.floor(Math.random() * WIDGET_CHEERS.length)];

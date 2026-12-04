@@ -1,6 +1,7 @@
 // Habits: small things that come back, never pile up and never keep a streak.
 //  time:  at a set time on chosen days (vitamins 8:30, stretch 23:00 for 30 min). Due from that time until the day turns.
 //  break: between tasks, offered after finishing a step of at least `after` minutes, up to `perDay` times a day.
+//         Once offered it is due like the others (top of Now) until done or skipped, that day only.
 //  every: at regular intervals (water every 90 min from 9:00 to 21:00). Due at each slot until answered; missed slots never pile up.
 // A habit day runs from 3:00 to 3:00, so a late-night habit still belongs to the evening it was meant for.
 import { iso, addDays, parseD, startOfDay } from './dates.js';
@@ -82,8 +83,21 @@ export function dueNow(data, now = new Date()) {
     .map(h => ({ h, key: sinceTurn(toMin(h.time)) }));
   const every = today.filter(h => h.type === 'every').map(h => ({ h, key: openSlot(h, nowM) }))
     .filter(x => x.key !== null && !answeredSince(data, x.h.id, date, slotAt(date, (x.key + DAY_TURN) % DAY).getTime()));
-  return [...timed, ...every].sort((a, b) => a.key - b.key).map(x => x.h);
+  const offers = data.habitOffers || {};
+  const breaks = today.filter(h => h.type === 'break' && offers[h.id] && habitDay(new Date(offers[h.id])) === date && !answeredSince(data, h.id, date, offers[h.id]))
+    .map(h => { const t = new Date(offers[h.id]); return { h, key: sinceTurn(t.getHours() * 60 + t.getMinutes()) }; });
+  return [...timed, ...every, ...breaks].sort((a, b) => a.key - b.key).map(x => x.h);
 }
+
+/** Remember that a between-tasks habit was offered, so it waits at the top of Now until answered. */
+export function offerBreak(data, id, now = new Date()) {
+  if (!cleanHabits(data.habits).some(h => h.id === id)) return data;
+  return { ...data, habitOffers: { ...(data.habitOffers || {}), [id]: now.getTime() } };
+}
+
+/** Saved offers, checked: habit id → when it was offered. */
+export const cleanOffers = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {})
+  .filter(([k, v]) => typeof k === 'string' && k.length <= 30 && Number.isFinite(v) && v > 0).slice(0, MAX_HABITS));
 
 /** The between-task habit to offer after a step of `stepMin` minutes, or null. The least-done one today goes first. */
 export function breakFor(data, stepMin, now = new Date()) {
@@ -146,6 +160,6 @@ const BREAK_DELAY_MS = 1500, BREAK_ID_BASE = 2000000000;
 /** A between-tasks break as a notification to show now (for when a step is ticked off outside the app, e.g. the widget). */
 export function breakNotification(data, h, now = new Date()) {
   const date = habitDay(now), s = hasPlan(h) && currentSet(data, h, date);
-  return { id: BREAK_ID_BASE + (now.getTime() % 100000000), title: `Break: ${s ? s.name : h.name}`, body: s ? setLabel(s) : h.min ? `${h.min} min` : 'Tap Done when it is done',
+  return { id: BREAK_ID_BASE + (now.getTime() % 100000000), title: s ? s.name : h.name, body: s ? setLabel(s) : h.min ? `Between tasks · ${h.min} min` : 'Between tasks',
     actionTypeId: 'HABIT', extra: { habitId: h.id, date }, schedule: { at: new Date(now.getTime() + BREAK_DELAY_MS), allowWhileIdle: true } };
 }

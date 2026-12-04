@@ -17,8 +17,8 @@ import { PACE, recordPace } from '../pace.js';
 import { staleCard } from './stale.js';
 import { cleanBlocks, openBlock } from '../blocks.js';
 import { holidaySet } from '../dates.js';
-import { habitStrip, breakCard } from './habits.js';
-import { breakFor } from '../habits.js';
+import { habitStrip } from './habits.js';
+import { breakFor, offerBreak } from '../habits.js';
 import { activeTask, trail, clampLook } from '../focus.js';
 import { shortLabel } from '../folders.js';
 
@@ -120,7 +120,7 @@ export function view(app) {
   const head = topbar('Now', { left: MENU, right: modeButton(mode, app.ui.modeOpen) }) + (app.ui.modeOpen ? todayPanel(data, mode) : '') + habitStrip(app);
   if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
-  if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
+  if (!c) return `${head}${paceRow(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
   const open = app.ui.nowList && t.checklist === app.ui.nowList && listOf(data, t.checklist);
   if (open) return `${head}${listHere(app, t, open)}`;
@@ -147,7 +147,6 @@ export function view(app) {
     ${c.pinned ? '<button class="link sm backplan" data-act="switch:back">Back to my plan</button>' : ''}` : ''}
     <p class="cheer" id="cheer" aria-live="polite">${app.ui.splitting ? 'Splitting…' : ''}</p>
     ${paceRow(app)}
-    ${breakCard(app)}
     ${staleCard(app, t.id)}
     ${status(app.msg)}
     ${laterLine(p) || overloadLine(plan) || nudge ? `<div class="ffoot">${laterLine(p)}${overloadLine(plan)}${nudge}</div>` : ''}
@@ -201,9 +200,9 @@ export const actions = {
     const shown = Math.round(minsOf(c.s) * speedFactor(app.data.log).f), at = Date.now();
     // A quick (0-minute) step has no pace to correct.
     app.ui.pace = shown ? { at, shown, text: c.s.text.length > 60 ? c.s.text.slice(0, 57) + '…' : c.s.text } : null;
-    const brk = breakFor(app.data, shown); // a between-tasks habit, if this step was long enough
-    app.ui.brk = brk ? { id: brk.id, name: brk.name, min: brk.min } : null;
-    ctx.undoable(completeStep(app.data, c.t.id, c.s.id, shown, at), word);
+    const brk = breakFor(app.data, shown); // a between-tasks habit, if this step was long enough: it waits at the top
+    const done = completeStep(app.data, c.t.id, c.s.id, shown, at);
+    ctx.undoable(brk ? offerBreak(done, brk.id, new Date(at)) : done, word);
   },
   'now:pace': (el, app, ctx) => {
     const p = app.ui.pace; app.ui.pace = null;

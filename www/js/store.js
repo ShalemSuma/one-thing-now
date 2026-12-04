@@ -3,7 +3,7 @@ import { plugin } from './native.js';
 import { DEFAULT_HOLIDAYS } from './holidays.js';
 import { isIsoDate } from './dates.js';
 import { cleanBlocks, DEFAULT_BLOCKS } from './blocks.js';
-import { cleanHabits } from './habits.js';
+import { cleanHabits, cleanOffers } from './habits.js';
 import { cleanChecklists } from './checklists.js';
 import { cleanPath, withAncestors } from './folders.js';
 
@@ -51,6 +51,7 @@ export function normalize(raw) {
     tasks: tasks.map(t => (t.checklist && !listIds.has(t.checklist) ? { ...t, checklist: '' } : t)),
     habits: cleanHabits(raw.habits),
     habitLog: arr(raw.habitLog).filter(l => l && l.habitId && typeof l.date === 'string').slice(-5000),
+    habitOffers: cleanOffers(raw.habitOffers),
     log: arr(raw.log).filter(l => l && l.text).slice(-2000),
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,

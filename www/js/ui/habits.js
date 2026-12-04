@@ -106,7 +106,7 @@ export function view(app) {
     ${ideas.length && !app.ui.hedit ? `<p class="ghead">Ideas</p><div class="chips pad">${ideas.map(s => `<button class="chip" data-act="habit:idea" data-i="${SUGGESTED.indexOf(s)}">${icon('plus', 15)}${esc(s.name)} · ${esc(ideaWhen(s))}</button>`).join('')}</div>` : ''}`;
 }
 
-const stripWhen = h => (h.type === 'every' ? `every ${fmtMin(h.every)}` : `${fmtTime(h.time)}${h.min ? ` · ${h.min} min` : ''}`);
+const stripWhen = h => (h.type === 'every' ? `every ${fmtMin(h.every)}` : h.type === 'break' ? (h.min ? `${h.min} min` : 'between tasks') : `${fmtTime(h.time)}${h.min ? ` · ${h.min} min` : ''}`);
 
 /** What to call a habit right now: the set to do for one that follows a list, else its name and when. */
 function nowLabel(data, h) {
@@ -120,15 +120,6 @@ export function habitStrip(app, max = 3) {
   if (!due.length) return '';
   return `<div class="hstrip">${due.map(h => { const l = nowLabel(app.data, h); return `<div class="hitem">${icon('leaf', 16)}<span><b>${esc(l.name)}</b> <span class="mut">${esc(l.sub || stripWhen(h))}</span></span>
     <button class="btn sm" data-act="habit:done" data-id="${h.id}">Done</button><button class="link sm" data-act="habit:skip" data-id="${h.id}">Skip</button></div>`; }).join('')}</div>`;
-}
-
-/** The between-tasks break offered after Done. */
-export function breakCard(app) {
-  const b = app.ui.brk;
-  if (!b) return '';
-  const l = nowLabel(app.data, b);
-  return `<div class="brk">${icon('leaf', 16)}<span>Break: <b>${esc(l.name)}</b>${l.sub ? ` · ${esc(l.sub)}` : b.min ? ` · ${b.min} min` : ''}</span>
-    <button class="btn sm" data-act="habit:breakdone">Done</button><button class="link sm" data-act="habit:breakskip">Not now</button></div>`;
 }
 
 /** The weekday lists from the editor, or the draft's own if the picker is not on screen. */
@@ -187,7 +178,8 @@ export const actions = {
   },
   'habit:plus': (el, app, ctx) => ctx.commit(logHabit(app.data, el.dataset.id, true)),
   'habit:done': (el, app, ctx) => ctx.undoable(logHabit(app.data, el.dataset.id, true), 'Nice.'),
-  'habit:skip': (el, app, ctx) => ctx.undoable(logHabit(app.data, el.dataset.id, false), 'Skipped for today. That is fine.'),
-  'habit:breakdone': (el, app, ctx) => { const b = app.ui.brk; app.ui.brk = null; if (b) ctx.commit(logHabit(app.data, b.id, true)); else ctx.render(); },
-  'habit:breakskip': (el, app, ctx) => { app.ui.brk = null; ctx.render(); },
+  'habit:skip': (el, app, ctx) => {
+    const h = cleanHabits(app.data.habits).find(x => x.id === el.dataset.id);
+    ctx.undoable(logHabit(app.data, el.dataset.id, false), h && h.type !== 'time' ? 'Skipped this one. That is fine.' : 'Skipped for today. That is fine.');
+  },
 };

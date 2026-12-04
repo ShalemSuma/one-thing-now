@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
+import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, offerBreak, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
+import { normalize } from '../www/js/store.js';
 
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // Dec 2026; the 2nd is a Wednesday
 const H = cleanHabits([
@@ -103,7 +104,21 @@ test('interval habits remind at each slot over the next two days', () => {
 test('a between-tasks habit can be offered as a notification right away, with the Done button', () => {
   const now = at(2, 15);
   const n = breakNotification(data(), H[3], now);
-  assert.deepEqual([n.title, n.body, n.actionTypeId, n.extra], ['Break: Do a set', '2 min', 'HABIT', { habitId: 'set', date: '2026-12-02' }]);
+  assert.deepEqual([n.title, n.body, n.actionTypeId, n.extra], ['Do a set', 'Between tasks · 2 min', 'HABIT', { habitId: 'set', date: '2026-12-02' }]);
   assert.ok(n.schedule.at > now);
   assert.equal(typeof n.id, 'number');
+});
+
+test('an offered break joins the habits due at the top, until done or skipped, and only on its day', () => {
+  const offered = offerBreak(data(), 'set', at(2, 15));
+  assert.deepEqual(dueNow(offered, at(2, 15, 5)).map(h => h.id), ['vit', 'set']);
+  assert.deepEqual(dueNow(logHabit(offered, 'set', true, at(2, 15, 10)), at(2, 15, 20)).map(h => h.id), ['vit']);
+  assert.deepEqual(dueNow(logHabit(offered, 'set', false, at(2, 15, 10)), at(2, 15, 20)).map(h => h.id), ['vit']);
+  assert.deepEqual(dueNow(offered, at(3, 9)).map(h => h.id), ['vit'], 'gone the next day');
+  assert.deepEqual(dueNow(data(), at(2, 15, 5)).map(h => h.id), ['vit'], 'nothing offered, nothing due');
+  const again = offerBreak(logHabit(offered, 'set', true, at(2, 15, 10)), 'set', at(2, 16));
+  assert.deepEqual(dueNow(again, at(2, 16, 1)).map(h => h.id), ['vit', 'set'], 'a later step offers it again');
+  const kept = normalize({ ...offered, habitOffers: { ...offered.habitOffers, bad: 'x' } });
+  assert.deepEqual(kept.habitOffers, offered.habitOffers, 'saved, junk dropped');
+  assert.equal((offerBreak(data(), 'nope', at(2, 15)).habitOffers || {}).nope, undefined, 'only real habits');
 });
