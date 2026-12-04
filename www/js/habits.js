@@ -5,6 +5,7 @@
 // A habit day runs from 3:00 to 3:00, so a late-night habit still belongs to the evening it was meant for.
 import { iso, addDays, parseD, startOfDay } from './dates.js';
 import { modeOf } from './daymode.js';
+import { cleanPlan, hasPlan, setsFor, setLabel } from './workout.js';
 
 export const HABIT_TYPES = ['time', 'break', 'every'];
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]; // Sunday first, as Date.getDay()
@@ -38,6 +39,7 @@ export function cleanHabit(h) {
     days: days.length ? days : ALL_DAYS,
     after: clamp(h.after, 5, 240, 15), perDay: clamp(h.perDay, 1, 20, 3),
     until: HHMM.test(h.until || '') ? h.until : '21:00', every: clamp(h.every, EVERY_MIN, EVERY_MAX, 90),
+    ...(cleanPlan(h.plan) ? { plan: cleanPlan(h.plan) } : {}),
   };
 }
 export const cleanHabits = raw => (Array.isArray(raw) ? raw.map(cleanHabit).filter(Boolean).slice(0, MAX_HABITS) : []);
@@ -47,6 +49,10 @@ export const habitDay = now => iso(new Date(now.getTime() - DAY_TURN * 60000));
 
 const logOf = data => data.habitLog || [];
 export const doneOn = (data, id, date) => logOf(data).filter(l => l.habitId === id && l.date === date && l.done).length;
+/** For a habit that follows a list: the set to do now (`ahead` more Dones from now), or null when there is none left. */
+export const currentSet = (data, h, date, ahead = 0) => setsFor(data, h, date)[doneOn(data, h.id, date) + ahead] || null;
+/** A habit with nothing to do today: it follows a list, and the day has no list or its sets are done. */
+const resting = (data, h, date) => hasPlan(h) && !currentSet(data, h, date);
 const answeredOn = (data, id, date) => logOf(data).some(l => l.habitId === id && l.date === date);
 
 /** An interval habit's slots, as minutes from midnight: from its start time to its end time, one per interval. */
@@ -71,7 +77,7 @@ const answeredSince = (data, id, date, at) => logOf(data).some(l => l.habitId ==
 /** Time habits due now (their time has come today, neither done nor skipped), and interval habits whose latest slot is unanswered. */
 export function dueNow(data, now = new Date()) {
   const date = habitDay(now), weekday = parseD(date).getDay(), nowM = sinceTurn(now.getHours() * 60 + now.getMinutes());
-  const today = cleanHabits(data.habits).filter(h => h.days.includes(weekday));
+  const today = cleanHabits(data.habits).filter(h => h.days.includes(weekday) && !resting(data, h, date));
   const timed = today.filter(h => h.type === 'time' && sinceTurn(toMin(h.time)) <= nowM && !answeredOn(data, h.id, date))
     .map(h => ({ h, key: sinceTurn(toMin(h.time)) }));
   const every = today.filter(h => h.type === 'every').map(h => ({ h, key: openSlot(h, nowM) }))
@@ -83,7 +89,7 @@ export function dueNow(data, now = new Date()) {
 export function breakFor(data, stepMin, now = new Date()) {
   const date = habitDay(now);
   if (modeOf(data, parseD(date)) === 'pause') return null;
-  const fits = cleanHabits(data.habits).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && stepMin >= h.after && doneOn(data, h.id, date) < h.perDay);
+  const fits = cleanHabits(data.habits).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin >= h.after && doneOn(data, h.id, date) < h.perDay);
   return fits.sort((a, b) => doneOn(data, a.id, date) - doneOn(data, b.id, date))[0] || null;
 }
 
@@ -108,8 +114,15 @@ export function weekOf(data, id, now = new Date()) {
 /** Reminders for time habits over the coming week and interval habits over the next two days, with a Done button. */
 export function habitNotifications(data, now = new Date(), hashId = s => s) {
   const out = [];
-  const note = (h, date, when, key, body) => out.push({ id: hashId(key), kind: 'habit', title: h.name, body,
+  const plain = h => (h.min ? `${h.min} min` : 'Tap Done when it is done');
+  const push = (h, date, when, key, title, body) => out.push({ id: hashId(key), kind: 'habit', title, body,
     actionTypeId: 'HABIT', extra: { habitId: h.id, date }, schedule: { at: when, allowWhileIdle: true } });
+  // A habit that follows a list names the set each reminder will be, counting the reminders before it as done.
+  const note = (h, date, when, key, ahead = 0) => {
+    if (!hasPlan(h)) return push(h, date, when, key, h.name, plain(h));
+    const s = currentSet(data, h, date, ahead);
+    if (s) push(h, date, when, key, s.name, setLabel(s));
+  };
   for (const h of cleanHabits(data.habits)) {
     if (h.type === 'break') continue;
     const days = h.type === 'every' ? EVERY_NOTIFY_DAYS : NOTIFY_DAYS;
@@ -118,12 +131,10 @@ export function habitNotifications(data, now = new Date(), hashId = s => s) {
       if (!h.days.includes(parseD(date).getDay())) continue;
       if (h.type === 'time') {
         const when = slotAt(date, toMin(h.time));
-        if (when > now && !answeredOn(data, h.id, date)) note(h, date, when, `habit:${h.id}:${date}`, h.min ? `${h.min} min` : 'Tap Done when it is done');
+        if (when > now && !answeredOn(data, h.id, date)) note(h, date, when, `habit:${h.id}:${date}`);
       } else {
-        for (const m of slotsOf(h)) {
-          const when = slotAt(date, m);
-          if (when > now) note(h, date, when, `habit:${h.id}:${date}:${m}`, h.min ? `${h.min} min` : 'Tap Done when it is done');
-        }
+        const coming = slotsOf(h).filter(m => slotAt(date, m) > now);
+        coming.forEach((m, k) => note(h, date, slotAt(date, m), `habit:${h.id}:${date}:${m}`, k));
       }
     }
   }

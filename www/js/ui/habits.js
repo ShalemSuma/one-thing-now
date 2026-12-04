@@ -1,11 +1,13 @@
 // Habits tab: the habits you are building, today's state, this week as dots, and the editor.
-import { cleanHabit, cleanHabits, habitDay, doneOn, logHabit, unlog, weekOf, dueNow, slotsOf, SUGGESTED, ALL_DAYS } from '../habits.js';
+import { cleanHabit, cleanHabits, habitDay, doneOn, logHabit, unlog, weekOf, dueNow, slotsOf, currentSet, SUGGESTED, ALL_DAYS } from '../habits.js';
+import { hasPlan, setLabel } from '../workout.js';
 import { fmtMin } from './fit.js';
 import { fmtTime } from '../dates.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first on screen
 const NEW = { name: '', type: 'time', time: '08:00', min: 0, days: ALL_DAYS, after: 15, perDay: 3, until: '21:00', every: 90 };
 const SECTIONS = [['time', 'At set times'], ['every', 'Regularly'], ['break', 'Between tasks']];
@@ -21,6 +23,10 @@ function daysText(days) {
 }
 
 export function metaOf(h) {
+  return baseMeta(h) + (hasPlan(h) ? ' · follows a list' : '');
+}
+
+function baseMeta(h) {
   const len = h.min ? `${h.min} min` : 'no time';
   if (h.type === 'every') return `Every ${fmtMin(h.every)} · ${fmtTime(h.time)} to ${fmtTime(h.until)} · ${daysText(h.days)}`;
   return h.type === 'time' ? `${fmtTime(h.time)} · ${len} · ${daysText(h.days)}` : `After steps of ${h.after}+ min · ${len} · up to ${h.perDay} a day`;
@@ -53,7 +59,18 @@ function fieldsFor(d) {
     <label for="h-min">Takes (min)</label><input id="h-min" type="number" inputmode="numeric" min="0" max="180" value="${d.min}">`;
 }
 
-function editor(d) {
+/** Pick a list for each weekday; each time the habit comes up it names the next set from that day's list. */
+function planPicker(d, checklists) {
+  const lists = checklists.filter(l => l.type !== 'note');
+  if (!lists.length && !hasPlan(d)) return '';
+  const plan = d.plan || ['', '', '', '', '', '', ''];
+  const pick = k => `<label class="hpday"><span>${DAY3[k]}</span><select id="h-plan-${k}"><option value="">–</option>${lists.map(l => `<option value="${esc(l.id)}"${plan[k] === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
+  return `<details class="hplan"${hasPlan(d) ? ' open' : ''}><summary>Follows a list</summary>
+    <div class="hpdays">${WEEK_ORDER.map(pick).join('')}</div>
+    <p class="small mut">Each time it comes up, it shows the next set from that day's list. Write items like <b>Squat ×3</b>, or <b>Push-up / Press ×3</b> to switch each time that day comes round.</p></details>`;
+}
+
+function editor(d, checklists = []) {
   const dayChips = WEEK_ORDER.map(k => `<button class="chip day" aria-pressed="${d.days.includes(k)}" data-act="habit:day" data-d="${k}">${LETTERS[k]}</button>`).join('');
   return `<div class="card heditor">
     <label for="h-name">Habit</label><input id="h-name" value="${esc(d.name)}" placeholder="Vitamins, water, a set of push-ups" maxlength="60">
@@ -61,6 +78,7 @@ function editor(d) {
     ${fieldsFor(d)}
     <p class="small mut" style="margin:12px 0 6px">Days</p><div class="chips">${dayChips}</div>
     <p class="small mut" style="margin-top:10px">${HINT[d.type] || HINT.time}</p>
+    ${planPicker(d, checklists)}
     <div class="row" style="margin-top:12px"><button class="btn pri" data-act="habit:save">Save</button><button class="btn" data-act="habit:cancel">Cancel</button>
       ${d.id ? `<button class="btn danger" data-act="habit:delete" data-id="${d.id}">Delete</button>` : ''}</div></div>`;
 }
@@ -82,7 +100,7 @@ export function view(app) {
   const ofType = t => habits.filter(h => h.type === t).sort((a, b) => (t === 'break' ? 0 : a.time.localeCompare(b.time)));
   return `${topbar('Habits', { left: MENU })}
     ${status(app.msg)}
-    ${app.ui.hedit ? editor(app.ui.hedit) : ''}
+    ${app.ui.hedit ? editor(app.ui.hedit, data.checklists || []) : ''}
     ${SECTIONS.map(([t, title]) => section(data, t, title, ofType(t), today, shut)).join('')}
     ${habits.length || app.ui.hedit ? '' : `<div class="empty">${icon('leaf', 56)}<b>No habits yet</b>Small things that come back each day. No streaks: a missed day is just a missed day.</div>`}
     ${ideas.length && !app.ui.hedit ? `<p class="ghead">Ideas</p><div class="chips pad">${ideas.map(s => `<button class="chip" data-act="habit:idea" data-i="${SUGGESTED.indexOf(s)}">${icon('plus', 15)}${esc(s.name)} · ${esc(ideaWhen(s))}</button>`).join('')}</div>` : ''}`;
@@ -90,20 +108,33 @@ export function view(app) {
 
 const stripWhen = h => (h.type === 'every' ? `every ${fmtMin(h.every)}` : `${fmtTime(h.time)}${h.min ? ` · ${h.min} min` : ''}`);
 
+/** What to call a habit right now: the set to do for one that follows a list, else its name and when. */
+function nowLabel(data, h) {
+  const s = hasPlan(h) && currentSet(data, h, habitDay(new Date()));
+  return s ? { name: s.name, sub: setLabel(s) } : { name: h.name, sub: '' };
+}
+
 /** Habits due now, as a small strip on Now: one tap to do or skip. */
 export function habitStrip(app, max = 3) {
   const due = dueNow(app.data).slice(0, max);
   if (!due.length) return '';
-  return `<div class="hstrip">${due.map(h => `<div class="hitem">${icon('leaf', 16)}<span><b>${esc(h.name)}</b> <span class="mut">${esc(stripWhen(h))}</span></span>
-    <button class="btn sm" data-act="habit:done" data-id="${h.id}">Done</button><button class="link sm" data-act="habit:skip" data-id="${h.id}">Skip</button></div>`).join('')}</div>`;
+  return `<div class="hstrip">${due.map(h => { const l = nowLabel(app.data, h); return `<div class="hitem">${icon('leaf', 16)}<span><b>${esc(l.name)}</b> <span class="mut">${esc(l.sub || stripWhen(h))}</span></span>
+    <button class="btn sm" data-act="habit:done" data-id="${h.id}">Done</button><button class="link sm" data-act="habit:skip" data-id="${h.id}">Skip</button></div>`; }).join('')}</div>`;
 }
 
 /** The between-tasks break offered after Done. */
 export function breakCard(app) {
   const b = app.ui.brk;
   if (!b) return '';
-  return `<div class="brk">${icon('leaf', 16)}<span>Break: <b>${esc(b.name)}</b>${b.min ? ` · ${b.min} min` : ''}</span>
+  const l = nowLabel(app.data, b);
+  return `<div class="brk">${icon('leaf', 16)}<span>Break: <b>${esc(l.name)}</b>${l.sub ? ` · ${esc(l.sub)}` : b.min ? ` · ${b.min} min` : ''}</span>
     <button class="btn sm" data-act="habit:breakdone">Done</button><button class="link sm" data-act="habit:breakskip">Not now</button></div>`;
+}
+
+/** The weekday lists from the editor, or the draft's own if the picker is not on screen. */
+function readPlan(plan) {
+  if (!document.getElementById('h-plan-1')) return plan;
+  return ALL_DAYS.map(k => val(`h-plan-${k}`));
 }
 
 /** Read the editor's fields into the draft, keeping what only lives in the draft (type, days, id). */
@@ -111,7 +142,7 @@ function readDraft(app) {
   const d = app.ui.hedit;
   const num = (id, def) => (document.getElementById(id) ? val(id) : def);
   return { ...d, name: document.getElementById('h-name') ? val('h-name') : d.name, time: num('h-time', d.time), min: num('h-min', d.min), after: num('h-after', d.after), perDay: num('h-per', d.perDay),
-    until: num('h-until', d.until), every: num('h-every', d.every) };
+    until: num('h-until', d.until), every: num('h-every', d.every), plan: readPlan(d.plan) };
 }
 
 const saveHabits = (app, ctx, habits) => ctx.commit({ ...app.data, habits: cleanHabits(habits) });
