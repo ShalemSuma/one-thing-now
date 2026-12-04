@@ -4,7 +4,7 @@ import { newTask } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
 import { closeSheet } from './motion.js';
-import { grouped, metaRow, colorClass, actions as sectionActions } from './listsections.js';
+import { grouped, metaRow, lookAttrs, actions as sectionActions } from './listsections.js';
 
 const BODY_SAVE_MS = 400;
 let bodyTimer = null;
@@ -42,10 +42,11 @@ function overview(app) {
   const lists = all.filter(l => !l.template), templates = all.filter(l => l.template);
   const card = l => {
     const used = tasksWith(app.data, l.id);
-    return `<li class="${colorClass(l)}"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b><i class="ldot" aria-hidden="true"></i>${isNote(l) ? icon('note', 15) : ''}${esc(l.name)}</b>
+    const k = lookAttrs(app, l);
+    return `<li class="lrow ${k.cls}" style="${k.style}"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b>${k.habit ? `<span class="lleaf" aria-label="A habit follows this list">${icon('leaf', 14)}</span>` : '<i class="ldot" aria-hidden="true"></i>'}${isNote(l) ? icon('note', 15) : ''}${esc(l.name)}${k.today ? '<span class="ltag">Today</span>' : ''}</b>
       <span class="mut small">${isNote(l) ? esc(firstLine(l)) : countText(l)}${used.length ? ` · for ${esc(used.map(t => t.title).join(', '))}` : ''}</span></button></li>`;
   };
-  const tcard = l => `<li class="tplrow ${colorClass(l)}"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b><i class="ldot" aria-hidden="true"></i>${esc(l.name)}</b><span class="mut small">${isNote(l) ? 'Note' : countText(l)}</span></button>
+  const tcard = l => `<li class="tplrow lo-none"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b><i class="ldot" aria-hidden="true"></i>${esc(l.name)}</b><span class="mut small">${isNote(l) ? 'Note' : countText(l)}</span></button>
     <button class="btn sm" data-act="clist:use" data-l="${l.id}">${icon('plus', 16)}Start</button></li>`;
   return `${topbar('Lists', { left: MENU })}
     ${status(app.msg)}
@@ -84,7 +85,7 @@ function detail(app, l) {
     ? `<div class="tplbar pad"><span class="pill">${icon('repeat', 13)}Template</span><button class="btn pri" data-act="clist:use" data-l="${l.id}">${icon('plus', 18)}Start a fresh copy</button></div>`
     : '';
   return `${topbar('', { left: { act: 'clist:close', icon: 'back', label: 'All lists' }, right: del })}
-    <div class="${colorClass(l)} ltitle"><i class="ldot" aria-hidden="true"></i><input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}"></div>
+    <div class="${lookAttrs(app, l).cls} ltitle"><i class="ldot" aria-hidden="true"></i><input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}"></div>
     ${metaRow(app, l)}
     ${tpl}
     ${isNote(l) ? status(app.msg) : ''}${listBody(app, l)}

@@ -581,14 +581,15 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .nowlistview .row.pad{margin-bottom:10px}.nowlistview > .pad:last-child{margin-top:14px}
 
 /* Lists: a colour per list, and sections that fold */
-.lc-sky{--lc:light-dark(#2f7fc1,#7db8ea)}.lc-sage{--lc:light-dark(#4f8a3c,#9fd08a)}.lc-sand{--lc:light-dark(#b07d22,#e6c07a)}
-.lc-rose{--lc:light-dark(#c0506e,#f0a0b4)}.lc-lilac{--lc:light-dark(#7d5cc4,#c3adf2)}.lc-teal{--lc:light-dark(#1b8a84,#78d3cc)}
-.ldot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--lc);flex:none;margin-right:8px;vertical-align:1px}
+.lo-habit{--kind:var(--done)}.lo-none{--kind:color-mix(in srgb,var(--mut) 55%,transparent)}
+.ldot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--kind);flex:none;margin-right:8px;vertical-align:1px}
 .lcard b:has(.ldot){display:flex;align-items:center;gap:8px}.lcard b .ldot{margin:0}
-.lcards li[class*="lc-"]{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--lc) 70%,transparent)}
+.lrow{position:relative;--bar:var(--kind)}.lrow.ltoday{--bar:var(--act)}
+.lrow.lbar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:0 2px 2px 0;
+  background:linear-gradient(to top,var(--bar) var(--p),color-mix(in srgb,var(--bar) 22%,transparent) var(--p))}
+.lleaf{display:inline-flex;color:var(--done);flex:none}.lcard b .lleaf .ic{color:var(--done)}
+.ltag{margin-left:8px;font-size:12px;font-weight:600;color:var(--act);background:color-mix(in srgb,var(--act) 14%,transparent);padding:1px 8px;border-radius:999px}
 .ltitle{display:flex;align-items:center;padding-left:18px}.ltitle .titlein{flex:1;min-width:0;padding-left:0}.ltitle .ldot{width:12px;height:12px;margin-right:10px}
 .lmeta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:2px 0 10px}.lmeta input{flex:1;min-width:160px;padding:8px 12px}
-.swatches{display:flex;gap:8px}.sw{width:26px;height:26px;border-radius:50%;background:var(--lc);border:2px solid transparent;padding:0}
-.sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--bg)}
 .sechead{display:flex;align-items:center;margin:22px 12px 6px 18px}.sechead .hfold{flex:1;width:auto;margin:0}
 .secedit{display:flex;align-items:center;gap:8px;margin:16px 18px 6px}.secedit input{flex:1;padding:8px 12px}

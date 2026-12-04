@@ -5,8 +5,6 @@ export const MAX_ITEMS = 200, MAX_LISTS = 100;
 const NAME_MAX = 60, ITEM_MAX = 120;
 export const BODY_MAX = 20000;
 export const LIST_TYPES = ['check', 'note'];
-/** Calm colours a list can wear (see the .lc-* styles). */
-export const LIST_COLORS = ['sky', 'sage', 'sand', 'rose', 'lilac', 'teal'];
 const SECTION_MAX = 40;
 
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -18,8 +16,7 @@ export const cleanChecklists = raw => (Array.isArray(raw) ? raw : [])
   .map(l => ({ id: str(l.id, 40), name: str(l.name, NAME_MAX) || 'Untitled list', type: l.type === 'note' ? 'note' : 'check',
     items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS),
     body: typeof l.body === 'string' ? l.body.slice(0, BODY_MAX) : '', ...(l.template ? { template: true } : {}),
-    ...(str(typeof l.section === 'string' ? l.section : '', SECTION_MAX) ? { section: str(l.section, SECTION_MAX) } : {}),
-    ...(LIST_COLORS.includes(l.color) ? { color: l.color } : {}) }));
+    ...(str(typeof l.section === 'string' ? l.section : '', SECTION_MAX) ? { section: str(l.section, SECTION_MAX) } : {}) }));
 
 /** "milk, eggs\nbread" → ['milk', 'eggs', 'bread']. */
 export const splitItems = text => String(text ?? '').split(/[,\n]/).map(x => x.trim().slice(0, ITEM_MAX)).filter(Boolean);
@@ -94,7 +91,7 @@ export function itemToTask(data, id, itemId) {
   return { data: removeItem(upsertTask(data, t), id, itemId), taskId: t.id };
 }
 
-// Sections (a named, folding group on the Lists tab) and colours.
+// Sections: a named, folding group on the Lists tab.
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const without = (l, key) => { const { [key]: _, ...rest } = l; return rest; };
 
@@ -117,12 +114,3 @@ export function renameSection(data, from, to) {
   return { ...data, checklists: lists.map(l => (l.section && same(l.section, from) ? (target ? { ...l, section: target } : without(l, 'section')) : l)) };
 }
 
-/** Give a list one of the colours; anything else goes back to its own default. */
-export const setColor = (data, id, color) => mapList(data, id, l => (LIST_COLORS.includes(color) ? { ...l, color } : without(l, 'color')));
-
-/** A list's colour: the one chosen, or a steady one picked from its id. */
-export function colorOf(l) {
-  if (l && LIST_COLORS.includes(l.color)) return l.color;
-  const h = [...String(l && l.id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
-  return LIST_COLORS[h % LIST_COLORS.length];
-}

@@ -1,16 +1,23 @@
-// Lists tab: lists grouped into named sections that fold (like habits), a colour per list, and the pickers for both.
-import { sectionsOf, setSection, renameSection, setColor, colorOf, LIST_COLORS } from '../checklists.js';
+// Lists tab: lists grouped into named sections that fold (like habits), the section picker, and each list's colour.
+import { sectionsOf, setSection, renameSection } from '../checklists.js';
+import { listLook } from '../listlook.js';
 import { icon } from './icons.js';
-import { esc, val } from './util.js';
+import { esc, val, kindClass } from './util.js';
 
 const SHUT_KEY = 'otn.listsShut'; // folded sections, remembered on this phone
 const OTHER = ''; // the lists in no section
-const COLOR_NAMES = { sky: 'Blue', sage: 'Green', sand: 'Sand', rose: 'Rose', lilac: 'Lilac', teal: 'Teal' };
 
 const shutSections = () => { try { const v = JSON.parse(localStorage.getItem(SHUT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 
-/** The class that gives a list its colour. */
-export const colorClass = l => `lc-${colorOf(l)}`;
+/** A list's colour, as class and style: its task's colour, the habit green, or grey; the accent when needed today;
+ *  the stripe filled as far as it is ticked. See listlook.js. */
+export function lookAttrs(app, l) {
+  // Habit lists show the habit leaf rather than a dot: the habit green is too close to work's colour to tell apart.
+  const k = listLook(app.data, l);
+  const own = k.owner === 'task' ? kindClass(k.task, app.data.lists) : k.owner === 'habit' ? 'lo-habit' : 'lo-none';
+  const fill = k.progress !== null ? k.progress : k.today ? 1 : 0;
+  return { cls: `${own}${k.today ? ' ltoday' : ''}${fill ? ' lbar' : ''}`, style: `--p:${Math.round(fill * 100)}%`, today: k.today, habit: k.owner === 'habit' };
+}
 
 function heading(app, name, n, closed) {
   if (name !== OTHER && app.ui.secEdit === name) {
@@ -37,11 +44,10 @@ export function grouped(app, lists, card) {
   return [...names, OTHER].map(part).join('');
 }
 
-/** In a list: its colour and its section. */
+/** In a list: its section. */
 export function metaRow(app, l) {
   const names = sectionsOf(app.data.checklists || []);
-  const swatches = LIST_COLORS.map(c => `<button class="sw lc-${c}" data-act="clist:color" data-l="${l.id}" data-c="${c}" aria-pressed="${colorOf(l) === c}" aria-label="${COLOR_NAMES[c]}"></button>`).join('');
-  return `<div class="lmeta pad"><div class="swatches" role="group" aria-label="Colour">${swatches}</div>
+  return `<div class="lmeta pad">
     <input id="cl-sec" list="cl-secs" value="${esc(l.section || '')}" maxlength="40" placeholder="Section, e.g. Exercise" aria-label="Section" autocomplete="off" data-change="clist:section" data-l="${l.id}">
     <datalist id="cl-secs">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>`;
 }
@@ -61,5 +67,4 @@ export const actions = {
     ctx.undoable(renameSection(app.data, from, to), to ? `Renamed to "${to}".` : `"${from}" is no longer a section; its lists are under Other lists.`);
   },
   'clist:section': (el, app, ctx) => ctx.commit(setSection(app.data, el.dataset.l, el.value)),
-  'clist:color': (el, app, ctx) => ctx.commit(setColor(app.data, el.dataset.l, el.dataset.c)),
 };

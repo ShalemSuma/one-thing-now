@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanChecklists, setSection, renameSection, setColor, colorOf, sectionsOf, LIST_COLORS } from '../www/js/checklists.js';
+import { cleanChecklists, setSection, renameSection, sectionsOf } from '../www/js/checklists.js';
 
 const l = (id, extra = {}) => ({ id, name: id, type: 'check', items: [], body: '', ...extra });
 const data = () => ({ tasks: [], checklists: [l('A', { section: 'Exercise' }), l('S'), l('B', { section: 'Exercise' }), l('T', { section: 'Trips' })] });
 
-test('sections and colours survive cleaning; junk is dropped', () => {
+test('sections survive cleaning; junk is dropped', () => {
   const c = cleanChecklists([l('a', { section: '  Exercise  ', color: 'sage' }), l('b', { section: 7, color: 'neon' }), l('c', { section: 'x'.repeat(80) })]);
-  assert.deepEqual([c[0].section, c[0].color], ['Exercise', 'sage']);
+  assert.equal(c[0].section, 'Exercise');
+  assert.equal(c[0].color, undefined, 'old picked colours are dropped');
   assert.equal(c[1].section, undefined);
-  assert.equal(c[1].color, undefined);
   assert.equal(c[2].section.length, 40);
 });
 
@@ -36,10 +36,3 @@ test('renameSection renames every list in it; an empty name ungroups them', () =
   assert.deepEqual(sectionsOf(merged.checklists), ['Exercise'], 'renaming onto another section merges them');
 });
 
-test('every list has a colour: its own, or a steady one picked from its id', () => {
-  const d = setColor(data(), 'A', 'rose');
-  assert.equal(colorOf(d.checklists[0]), 'rose');
-  assert.ok(LIST_COLORS.includes(colorOf(l('S'))));
-  assert.equal(colorOf(l('S')), colorOf(l('S')));
-  assert.equal(setColor(data(), 'A', 'neon').checklists[0].color, undefined);
-});
