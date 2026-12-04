@@ -58,7 +58,7 @@ const ctx = {
     if (!opts.keepMsg) app.msg = null;
     if (app.view !== 'edit') app.ui.prevView = app.view;
     stopMic(app);
-    Object.assign(app.ui, { pace: null, brk: null, hedit: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
+    Object.assign(app.ui, { setPage: null, pace: null, brk: null, hedit: null, modeOpen: false, confirmDel: false, pendingImport: null, reasons: null, sheet: null, drawer: false });
     const changed = app.view !== view;
     app.view = VIEWS[view] ? view : 'now';
     if (changed) app.ui.seen = null;
@@ -143,6 +143,7 @@ async function onBack(App) {
   if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
   if (app.view === 'now') return App.minimizeApp();
   if (app.view === 'lists' && app.ui.listOpen) { lists.flushBody(app, ctx); app.ui.listOpen = null; return render(); }
+  if (settings.backFromPage(app, ctx)) return;
   ctx.go(app.view === 'edit' || app.view === 'settings' ? (app.ui.prevView === 'edit' ? 'tasks' : app.ui.prevView || 'tasks') : 'now');
 }
 

@@ -528,3 +528,9 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .fbar .crumb{display:inline-flex;align-items:center;gap:4px;color:var(--mut)}
 .fbar .chiprow{margin:0}
 .fdmenu{display:flex;flex-direction:column;padding:4px 8px 12px}
+/* Settings index: one row per section */
+.setlist li{border:none}
+.setrowi{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;text-align:left}
+.setrowi .tx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.setrowi>.ic:first-child{color:var(--act)}
+.setrowi>.ic:last-child{color:var(--mut)}

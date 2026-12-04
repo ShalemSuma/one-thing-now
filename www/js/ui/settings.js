@@ -9,7 +9,7 @@ import { checkForUpdate, updateLog } from '../updater.js';
 import { claudeCard, actions as claudeActions } from './claude.js';
 import { BUILD } from '../version.js';
 import { icon } from './icons.js';
-import { esc, val, status, topbar, BACK } from './util.js';
+import { esc, status, topbar, BACK } from './util.js';
 import { blocksCard, readBlocks, blockActions } from './blocks.js';
 
 function aiCard(s) {
@@ -21,40 +21,74 @@ function aiCard(s) {
   </div>`;
 }
 
-export function view(app) {
-  const s = app.data.settings, f = speedFactor(app.data.log), p = app.ui.perm || {};
-  const notif = !p.available ? 'Reminders work in the installed Android app.'
-    : p.display !== 'granted' ? '<button class="btn" data-act="set:perm">Allow notifications</button>'
-    : p.exact !== 'granted' ? '<span>Notifications on.</span> <button class="btn" data-act="set:exact">Allow exact-time alarms</button>' : 'Notifications and exact alarms are on.';
+/** The sections, each its own page. sub: a short status line on the index. */
+const PAGES = [
+  ['ai', 'AI (Gemini)', 'sparkles', s => (s.aiKey ? 'Key saved' : 'Not set up')],
+  ['claude', 'Claude Code', 'send', s => (!s.inboxCode ? 'Not connected' : s.syncToken ? 'Connected, sees your tasks' : 'Connected, sends tasks')],
+  ['reminders', 'Reminders', 'bell', (s, p) => (!p.available ? 'In the Android app' : p.display !== 'granted' ? 'Notifications off' : p.exact !== 'granted' ? 'Exact alarms off' : 'On')],
+  ['day', 'Your day', 'clock', s => `${s.blocks.length} block${s.blocks.length === 1 ? '' : 's'} · ${s.workFirst !== false ? 'work first' : 'deadline first'}`],
+  ['holidays', 'Sri Lanka holidays', 'calendar', (s, p, data) => `${String(data.holidays).split('\n').filter(l => /^\d{4}-\d{2}-\d{2}/.test(l.trim())).length} days`],
+  ['widget', 'Home-screen widget', 'target', s => `${{ midnight: 'Dark', soft: 'Soft blue', accent: 'Blue' }[s.widgetBg] || 'Dark'} · ${s.widgetAlpha}%`],
+  ['backup', 'Backup and import', 'upload', () => 'Save or add tasks from a file'],
+  ['app', 'App', 'download', () => `Version 1.0.${BUILD}`],
+];
+
+function index(app) {
+  const s = app.data.settings, p = app.ui.perm || {};
   return `${topbar('Settings', { left: BACK('tasks') })}
     ${status(app.msg)}
-    <p class="ghead">AI</p>${aiCard(s)}
-    <p class="ghead">Claude Code</p>${claudeCard(s, app.ui)}
-    <p class="ghead">Reminders</p><div class="card"><div class="row">${notif}</div></div>
-    <p class="ghead">Your day</p>
-    ${blocksCard(s)}
+    <ul class="list setlist">${PAGES.map(([k, title, ic, sub]) => `<li><button class="setrowi" data-act="set:page" data-p="${k}">${icon(ic)}<span class="tx"><b>${title}</b><span class="small mut">${esc(sub(s, p, app.data))}</span></span>${icon('right', 18)}</button></li>`).join('')}</ul>`;
+}
+
+function notifHtml(p) {
+  return !p.available ? 'Reminders work in the installed Android app.'
+    : p.display !== 'granted' ? '<button class="btn" data-act="set:perm">Allow notifications</button>'
+    : p.exact !== 'granted' ? '<span>Notifications on.</span> <button class="btn" data-act="set:exact">Allow exact-time alarms</button>' : 'Notifications and exact alarms are on.';
+}
+
+const saveBtn = '<div class="pad" style="margin-top:14px"><button class="btn pri wide" data-act="set:save">Save</button></div>';
+
+const BODIES = {
+  ai: (app, s) => aiCard(s),
+  claude: (app, s) => claudeCard(s, app.ui),
+  reminders: (app, s, p) => `<div class="card"><div class="row">${notifHtml(p)}</div></div>`,
+  day: (app, s) => {
+    const f = speedFactor(app.data.log);
+    return `${blocksCard(s)}
     <div class="card" style="margin-top:10px">
       <label class="toggle" style="margin-top:0"><input type="checkbox" data-act="set:workfirst"${s.workFirst !== false ? ' checked' : ''}><span><b>Work first</b><span class="small mut">On a day with both, work steps come before personal ones.</span></span></label>
-      ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From what you said after Done, steps take you ${f.f.toFixed(2)}× the estimate. Plans use this.</p>`}</div>
-    <p class="ghead">Sri Lanka holidays</p>
-    <div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="6">${esc(app.data.holidays)}</textarea></div>
-    <div class="pad" style="margin-top:14px"><button class="btn pri wide" data-act="set:save">Save settings</button></div>
-    <p class="ghead">Home-screen widget</p>
-    <div class="card"><label for="s-walpha">Background opacity <span class="mut" id="s-walpha-v">${s.widgetAlpha}%</span></label>
+      ${f.n < FACTOR.minSamples ? '' : `<p class="small mut" style="margin-top:10px">From what you said after Done, steps take you ${f.f.toFixed(2)}× the estimate. Plans use this.</p>`}</div>${saveBtn}`;
+  },
+  holidays: app => `<div class="card"><label for="s-hol" class="small mut" style="font-weight:400">One per line: YYYY-MM-DD name. Weekends are always skipped for work tasks.</label><textarea id="s-hol" rows="12">${esc(app.data.holidays)}</textarea></div>${saveBtn}`,
+  widget: (app, s) => `<div class="card"><label for="s-walpha">Background opacity <span class="mut" id="s-walpha-v">${s.widgetAlpha}%</span></label>
       <input id="s-walpha" type="range" min="20" max="100" step="2" value="${s.widgetAlpha}" data-input="set:walpha">
       <p class="small mut" style="margin:12px 0 6px">Background</p>
       <div class="row">${Object.entries({ midnight: 'Dark', soft: 'Soft blue', accent: 'Blue' }).map(([k, label]) => `<button class="swatch" aria-pressed="${s.widgetBg === k}" data-act="set:wbg" data-bg="${k}" style="--sw:${WIDGET_BGS[k]}"><i></i>${label}</button>`).join('')}</div>
-      <p class="small mut" style="margin-top:10px">Changes show on the widget within a second.</p></div>
-    <p class="ghead">Backup and import</p>
-    <div class="card">
-      <button class="act" data-act="set:export">${icon('upload', 22)}<span><b>Save a backup</b><span class="small mut">All your tasks in one file. Keep it in Drive, email or Files. Your Gemini key is left out.</span></span></button>
+      <p class="small mut" style="margin-top:10px">Changes show on the widget within a second.</p></div>`,
+  backup: app => `<div class="card">
+      <button class="act" data-act="set:export">${icon('upload', 22)}<span><b>Save a backup</b><span class="small mut">All your tasks in one file. Keep it in Drive, email or Files. Your keys are left out.</span></span></button>
       <button class="act" data-act="set:pick">${icon('download', 22)}<span><b>Add tasks from a file</b><span class="small mut">A backup, or a task list from Claude. Adds to what you have; replacing everything is only offered for a full backup.</span></span></button>
       <input id="s-import" type="file" hidden>
-    ${importConfirm(app.ui.pendingImport)}</div>
-    <p class="ghead">App</p>
-    <div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>
+    ${importConfirm(app.ui.pendingImport)}</div>`,
+  app: app => `<div class="card"><p>Version 1.0.${BUILD}. Updates download by themselves and load the next time you open the app.</p>
       <p class="small mut">If a version needs a fresh install: <b>github.com/ShalemSuma/one-thing-now/releases</b>, download the .apk, open it.</p>
-      <button class="btn" data-act="set:update"${app.ui.checking ? ' disabled' : ''}>${icon('download', 18)}${app.ui.checking ? 'Checking…' : 'Check for updates'}</button>${historyHtml()}</div>`;
+      <button class="btn" data-act="set:update"${app.ui.checking ? ' disabled' : ''}>${icon('download', 18)}${app.ui.checking ? 'Checking…' : 'Check for updates'}</button>${historyHtml()}</div>`,
+};
+
+export function view(app) {
+  const page = PAGES.find(x => x[0] === app.ui.setPage);
+  if (!page) return index(app);
+  const s = app.data.settings, p = app.ui.perm || {};
+  return `${topbar(page[1], { left: { act: 'set:page', icon: 'back', label: 'All settings' } })}
+    ${status(app.msg)}
+    ${BODIES[page[0]](app, s, p)}`;
+}
+
+/** Back from a section goes to the list of sections. True when it handled the back press. */
+export function backFromPage(app, ctx) {
+  if (app.view !== 'settings' || !app.ui.setPage) return false;
+  app.ui.setPage = null; app.ui.pendingImport = null; app.msg = null; ctx.render(); window.scrollTo(0, 0);
+  return true;
 }
 
 const when = at => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -65,9 +99,10 @@ const historyHtml = () => {
 
 export async function refreshPerm(app, ctx) { app.ui.perm = await permissionState(); if (app.view === 'settings') ctx.render(); }
 
+/** Settings from the fields on screen; anything on another page keeps its saved value. */
 const readSettings = app => {
-  const s = app.data.settings;
-  return { ...s, blocks: readBlocks(s), aiKey: val('s-key').trim() };
+  const s = app.data.settings, key = document.getElementById('s-key');
+  return { ...s, blocks: readBlocks(s), aiKey: key ? key.value.trim() : s.aiKey };
 };
 
 /** Adding is the safe default; replacing is only offered for a full backup. */
@@ -108,7 +143,14 @@ export const actions = {
     ctx.commit({ ...app.data, settings: { ...app.data.settings, workFirst: el.checked } });
   },
   'set:wbg': (el, app, ctx) => ctx.commit({ ...app.data, settings: { ...app.data.settings, widgetBg: el.dataset.bg } }),
-  'set:save': (el, app, ctx) => { ctx.say('Saved.'); ctx.commit({ ...app.data, holidays: val('s-hol'), settings: readSettings(app) }); window.scrollTo(0, 0); },
+  'set:page': (el, app, ctx) => {
+    if (!el.dataset.p) return backFromPage(app, ctx);
+    app.ui.setPage = el.dataset.p; app.msg = null; ctx.render(); window.scrollTo(0, 0);
+  },
+  'set:save': (el, app, ctx) => {
+    const hol = document.getElementById('s-hol');
+    ctx.say('Saved.'); ctx.commit({ ...app.data, holidays: hol ? hol.value : app.data.holidays, settings: readSettings(app) }); window.scrollTo(0, 0);
+  },
   'set:test': async (el, app, ctx) => {
     const settings = readSettings(app);
     try { ctx.say(await testKey(settings.aiKey)); ctx.commit({ ...app.data, settings }); } catch (e) { ctx.say(e.message, true); }
