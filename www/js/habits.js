@@ -48,6 +48,28 @@ export const cleanHabits = raw => (Array.isArray(raw) ? raw.map(cleanHabit).filt
 /** The habit day a moment belongs to (days turn at 3:00). */
 export const habitDay = now => iso(new Date(now.getTime() - DAY_TURN * 60000));
 
+// Intensity, for one day at a time (like the Today mode): a section at half comes half as often.
+export const HALF_TYPES = ['every', 'break'];
+const halfOnDate = (data, date) => { const v = data.days && data.days[date] && data.days[date].habitHalf; return Array.isArray(v) ? v.filter(t => HALF_TYPES.includes(t)) : []; };
+/** The habit sections at half today. */
+export const halfOn = (data, now = new Date()) => halfOnDate(data, habitDay(now));
+
+/** Turn half on or off for a section, for today's habit day. */
+export function setHalf(data, type, on, now = new Date()) {
+  if (!HALF_TYPES.includes(type)) return data;
+  const date = habitDay(now), rec = (data.days && data.days[date]) || {}, cur = halfOnDate(data, date).filter(t => t !== type);
+  const { habitHalf: _old, ...rest } = rec;
+  return { ...data, days: { ...(data.days || {}), [date]: on ? { ...rest, habitHalf: [...cur, type] } : cur.length ? { ...rest, habitHalf: cur } : rest } };
+}
+
+/** A habit as it runs at the given intensity: twice the interval, or twice the step and half as many breaks. */
+export function effective(h, half = []) {
+  if (!half.includes(h.type)) return h;
+  if (h.type === 'every') return { ...h, every: Math.min(EVERY_MAX, h.every * 2) };
+  if (h.type === 'break') return { ...h, after: Math.min(240, h.after * 2), perDay: Math.max(1, Math.ceil(h.perDay / 2)) };
+  return h;
+}
+
 const logOf = data => data.habitLog || [];
 export const doneOn = (data, id, date) => logOf(data).filter(l => l.habitId === id && l.date === date && l.done).length;
 /** For a habit that follows a list: the set to do now (`ahead` more Dones from now), or null when there is none left. */
@@ -78,7 +100,8 @@ const answeredSince = (data, id, date, at) => logOf(data).some(l => l.habitId ==
 /** Time habits due now (their time has come today, neither done nor skipped), and interval habits whose latest slot is unanswered. */
 export function dueNow(data, now = new Date()) {
   const date = habitDay(now), weekday = parseD(date).getDay(), nowM = sinceTurn(now.getHours() * 60 + now.getMinutes());
-  const today = cleanHabits(data.habits).filter(h => h.days.includes(weekday) && !resting(data, h, date));
+  const half = halfOnDate(data, date);
+  const today = cleanHabits(data.habits).map(h => effective(h, half)).filter(h => h.days.includes(weekday) && !resting(data, h, date));
   const timed = today.filter(h => h.type === 'time' && sinceTurn(toMin(h.time)) <= nowM && !answeredOn(data, h.id, date))
     .map(h => ({ h, key: sinceTurn(toMin(h.time)) }));
   const every = today.filter(h => h.type === 'every').map(h => ({ h, key: openSlot(h, nowM) }))
@@ -103,7 +126,7 @@ export const cleanOffers = raw => Object.fromEntries(Object.entries(raw && typeo
 export function breakFor(data, stepMin, now = new Date()) {
   const date = habitDay(now);
   if (modeOf(data, parseD(date)) === 'pause') return null;
-  const fits = cleanHabits(data.habits).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin >= h.after && doneOn(data, h.id, date) < h.perDay);
+  const fits = cleanHabits(data.habits).map(h => effective(h, halfOnDate(data, date))).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin >= h.after && doneOn(data, h.id, date) < h.perDay);
   return fits.sort((a, b) => doneOn(data, a.id, date) - doneOn(data, b.id, date))[0] || null;
 }
 
@@ -137,11 +160,11 @@ export function habitNotifications(data, now = new Date(), hashId = s => s) {
     const s = currentSet(data, h, date, ahead);
     if (s) push(h, date, when, key, s.name, setLabel(s));
   };
-  for (const h of cleanHabits(data.habits)) {
-    if (h.type === 'break') continue;
-    const days = h.type === 'every' ? EVERY_NOTIFY_DAYS : NOTIFY_DAYS;
+  for (const full of cleanHabits(data.habits)) {
+    if (full.type === 'break') continue;
+    const days = full.type === 'every' ? EVERY_NOTIFY_DAYS : NOTIFY_DAYS;
     for (let i = 0; i < days; i++) {
-      const date = iso(addDays(startOfDay(now), i));
+      const date = iso(addDays(startOfDay(now), i)), h = effective(full, halfOnDate(data, date));
       if (!h.days.includes(parseD(date).getDay())) continue;
       if (h.type === 'time') {
         const when = slotAt(date, toMin(h.time));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, offerBreak, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
+import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, offerBreak, setHalf, halfOn, effective, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
 import { normalize } from '../www/js/store.js';
 
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // Dec 2026; the 2nd is a Wednesday
@@ -121,4 +121,23 @@ test('an offered break joins the habits due at the top, until done or skipped, a
   const kept = normalize({ ...offered, habitOffers: { ...offered.habitOffers, bad: 'x' } });
   assert.deepEqual(kept.habitOffers, offered.habitOffers, 'saved, junk dropped');
   assert.equal((offerBreak(data(), 'nope', at(2, 15)).habitOffers || {}).nope, undefined, 'only real habits');
+});
+
+test('half intensity, for today only: regular habits come half as often, between-task ones need twice the step, half as many', () => {
+  const d = setHalf(water(), 'every', true, at(2, 10));
+  assert.deepEqual(halfOn(d, at(2, 23)), ['every']);
+  assert.deepEqual(halfOn(d, at(3, 10)), [], 'tomorrow is back to full');
+  assert.equal(slotsOf(effective(W[0], ['every'])).length, 5, '9:00 to 21:00 every 3 h');
+  const nine = logHabit(d, 'wat', true, at(2, 9, 5));
+  assert.deepEqual(dueNow(nine, at(2, 10, 31)), [], 'no 10:30 slot today');
+  assert.deepEqual(dueNow(nine, at(2, 12, 1)).map(h => h.id), ['wat'], '12:00 is still one');
+  assert.equal(habitNotifications(d, at(2, 8)).filter(n => n.schedule.at.getDate() === 2).length, 5);
+  assert.equal(habitNotifications(d, at(2, 8)).filter(n => n.schedule.at.getDate() === 3).length, 9, 'tomorrow full again');
+  const b = effective(H[3], ['break']);
+  assert.deepEqual([b.after, b.perDay], [30, 1]);
+  const hb = setHalf(data(), 'break', true, at(2, 10));
+  assert.equal(breakFor(hb, 20, at(2, 11)), null, 'a 20-minute step is no longer enough');
+  assert.equal(breakFor(hb, 30, at(2, 11)).id, 'set');
+  assert.deepEqual(halfOn(setHalf(d, 'every', false, at(2, 11)), at(2, 12)), []);
+  assert.deepEqual(halfOn(setHalf(water(), 'time', true, at(2, 10)), at(2, 11)), [], 'set-time habits cannot be halved');
 });

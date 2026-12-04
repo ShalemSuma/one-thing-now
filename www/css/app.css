@@ -593,3 +593,5 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .bline{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;padding:8px 0;background:none;border:none;font:inherit;color:inherit}
 .bline>span:not(.lleaf):not(.ltag){flex:1;min-width:0}.bline .ldot{margin:7px 0 0}.bline .lleaf{margin-top:3px}.bline .ltag{flex:none;margin:1px 0 0}
 .bbtns{gap:8px;margin-top:6px}.ownpick{margin-top:6px}
+.halfchip{flex:none;min-height:30px;padding:4px 10px;font-size:13px;margin-left:8px;width:96px;justify-content:center}
+.halfchip[aria-pressed="true"]{color:var(--act);background:color-mix(in srgb,var(--act) 14%,transparent)}
