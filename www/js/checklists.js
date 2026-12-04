@@ -1,5 +1,5 @@
 // Lists of items (shopping, packing): stand-alone, or attached to a task. Pure and immutable.
-import { uid } from './tasks.js';
+import { uid, newTask, upsertTask } from './tasks.js';
 
 export const MAX_ITEMS = 200, MAX_LISTS = 100;
 const NAME_MAX = 60, ITEM_MAX = 120;
@@ -14,7 +14,7 @@ export const cleanChecklists = raw => (Array.isArray(raw) ? raw : [])
   .filter(l => l && typeof l === 'object' && l.id).slice(0, MAX_LISTS)
   .map(l => ({ id: str(l.id, 40), name: str(l.name, NAME_MAX) || 'Untitled list', type: l.type === 'note' ? 'note' : 'check',
     items: (Array.isArray(l.items) ? l.items : []).map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS),
-    body: typeof l.body === 'string' ? l.body.slice(0, BODY_MAX) : '' }));
+    body: typeof l.body === 'string' ? l.body.slice(0, BODY_MAX) : '', ...(l.template ? { template: true } : {}) }));
 
 /** "milk, eggs\nbread" → ['milk', 'eggs', 'bread']. */
 export const splitItems = text => String(text ?? '').split(/[,\n]/).map(x => x.trim().slice(0, ITEM_MAX)).filter(Boolean);
@@ -58,3 +58,30 @@ export const attachList = (data, taskId, id) => {
 };
 
 export const tasksWith = (data, id) => data.tasks.filter(t => t.checklist === id && !t.done);
+
+/** Keep a list as a template (or stop): something like a packing list you start fresh each time. */
+export const setTemplate = (data, id, on) => mapList(data, id, l => {
+  const { template, ...rest } = l;
+  return on ? { ...rest, template: true } : rest;
+});
+
+/** A fresh copy of a template, all unticked, with new ids. Returns { data, id }; id is null if there is no such list. */
+export function useTemplate(data, id) {
+  const t = listOf(data, id);
+  if (!t || (data.checklists || []).length >= MAX_LISTS) return { data, id: null };
+  const { template, ...rest } = t;
+  const copy = { ...rest, id: uid(), items: t.items.map(i => ({ id: uid(), text: i.text, done: false })) };
+  return { data: { ...data, checklists: [...data.checklists, copy] }, id: copy.id };
+}
+
+/**
+ * Turn an item into a task and take it off the list. The task goes in the same folder as the task the list
+ * belongs to, or the Inbox. Returns { data, taskId }; taskId is null if the item is not there.
+ */
+export function itemToTask(data, id, itemId) {
+  const l = listOf(data, id), item = l && l.items.find(i => i.id === itemId);
+  if (!item) return { data, taskId: null };
+  const owner = data.tasks.find(t => t.checklist === id);
+  const t = newTask({ title: item.text, list: owner ? owner.list : 'Inbox', kind: owner ? owner.kind : 'work' });
+  return { data: removeItem(upsertTask(data, t), id, itemId), taskId: t.id };
+}

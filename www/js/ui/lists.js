@@ -1,5 +1,5 @@
 // Lists tab: checklists (shopping, packing) to tick off in one go, and notes to keep information. Either can be attached to a task.
-import { addList, setBody, isNote, addItems, toggleItem, removeItem, clearTicked, untickAll, renameList, deleteList, listOf, tally, tasksWith } from '../checklists.js';
+import { addList, setBody, isNote, addItems, toggleItem, removeItem, clearTicked, untickAll, renameList, deleteList, listOf, tally, tasksWith, setTemplate, useTemplate, itemToTask } from '../checklists.js';
 import { newTask } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
@@ -11,34 +11,39 @@ const firstLine = l => (l.body || '').split('\n').map(x => x.trim()).find(Boolea
 const countText = l => { const { done, total } = tally(l); return !total ? 'Empty' : done ? `${done} of ${total} ticked` : `${total} ${total === 1 ? 'item' : 'items'}`; };
 
 /** One item with a tick box. Used here and on Now. */
-export const itemRow = (listId, i, { remove = true } = {}) => `<li class="irow${i.done ? ' done' : ''}">
+export const itemRow = (listId, i, { remove = true, toTask = remove } = {}) => `<li class="irow${i.done ? ' done' : ''}">
   <button class="cb${i.done ? ' on' : ''}" data-act="clist:tick" data-l="${listId}" data-i="${i.id}" aria-label="${i.done ? 'Untick' : 'Tick'} ${esc(i.text)}"></button>
   <span class="itext">${esc(i.text)}</span>
+  ${toTask && !i.done ? `<button data-act="clist:totask" data-l="${listId}" data-i="${i.id}" aria-label="Make a task of ${esc(i.text)}" class="itask">To task</button>` : ''}
   ${remove ? `<button class="ib sm" data-act="clist:rm" data-l="${listId}" data-i="${i.id}" aria-label="Remove ${esc(i.text)}">${icon('close', 16)}</button>` : ''}</li>`;
 
 /** The items of a task's list, on Now: what is still to get, ticked ones folded into a count. */
 export function nowItems(data, t) {
   const l = t.checklist && listOf(data, t.checklist);
   if (isNote(l)) return l.body.trim() ? `<div class="nowlist"><p class="small mut">${icon('note', 14)}${esc(l.name)}</p>
-    <p class="notebody">${esc(l.body)}</p><button class="link sm" data-act="clist:open" data-l="${l.id}">Open note</button></div>` : '';
+    <p class="notebody">${esc(l.body)}</p><button class="link sm" data-act="now:list" data-l="${l.id}">Open the note here</button></div>` : '';
   if (!l || !l.items.length) return '';
   const open = l.items.filter(i => !i.done), { done, total } = tally(l);
   return `<div class="nowlist"><p class="small mut">${icon('list', 14)}${esc(l.name)} · ${done} of ${total}</p>
     ${open.length ? `<ul class="ilist">${open.map(i => itemRow(l.id, i, { remove: false })).join('')}</ul>` : '<p class="small">Everything is ticked.</p>'}
-    <button class="link sm" data-act="clist:open" data-l="${l.id}">Open list</button></div>`;
+    <button class="link sm" data-act="now:list" data-l="${l.id}">${icon('list', 15)}Open the list here</button></div>`;
 }
 
 function overview(app) {
-  const lists = app.data.checklists || [];
+  const all = app.data.checklists || [];
+  const lists = all.filter(l => !l.template), templates = all.filter(l => l.template);
   const card = l => {
     const used = tasksWith(app.data, l.id);
     return `<li><button class="lcard" data-act="clist:open" data-l="${l.id}"><b>${isNote(l) ? icon('note', 15) : ''}${esc(l.name)}</b>
       <span class="mut small">${isNote(l) ? esc(firstLine(l)) : countText(l)}${used.length ? ` · for ${esc(used.map(t => t.title).join(', '))}` : ''}</span></button></li>`;
   };
+  const tcard = l => `<li class="tplrow"><button class="lcard" data-act="clist:open" data-l="${l.id}"><b>${esc(l.name)}</b><span class="mut small">${isNote(l) ? 'Note' : countText(l)}</span></button>
+    <button class="btn sm" data-act="clist:use" data-l="${l.id}">${icon('plus', 16)}Start</button></li>`;
   return `${topbar('Lists', { left: MENU })}
     ${status(app.msg)}
     ${lists.length ? `<ul class="list lcards">${lists.map(card).join('')}</ul>`
-      : `<div class="empty">${icon('list', 56)}<b>No lists yet</b>Checklists for shopping or packing, or notes to keep information in one place. Tap + to make one. Attach a list to a task and it shows on Now when that task comes up.</div>`}`;
+      : `<div class="empty">${icon('list', 56)}<b>No lists yet</b>Checklists for shopping or packing, or notes to keep information in one place. Tap + to make one. Attach a list to a task and it shows on Now when that task comes up.</div>`}
+    ${templates.length ? `<p class="ghead">Templates</p><ul class="list lcards">${templates.map(tcard).join('')}</ul>` : ''}`;
 }
 
 function noteDetail(app, l) {
@@ -46,20 +51,37 @@ function noteDetail(app, l) {
     <p class="pad small mut">Saved as you type.</p>`;
 }
 
-function detail(app, l) {
+/** The items (or the note) with the add bar: used on the Lists tab and, for a task's list, on Now. */
+export function listBody(app, l, { onNow = false } = {}) {
+  if (isNote(l)) return noteDetail(app, l);
   const open = l.items.filter(i => !i.done), ticked = l.items.filter(i => i.done);
+  const opts = onNow ? { remove: false, toTask: false } : {};
+  return `<form class="addrow pad" data-submit="clist:add" data-l="${l.id}"><input id="cl-item" placeholder="Add items (commas add several)" aria-label="Add items" autocomplete="off"><button class="btn" type="submit">${icon('plus', 18)}Add</button></form>
+    ${onNow ? '' : status(app.msg)}
+    ${open.length ? `<ul class="ilist">${open.map(i => itemRow(l.id, i, opts)).join('')}</ul>` : l.items.length ? '<p class="pad mut">Everything is ticked.</p>' : '<p class="pad mut">Nothing on this list yet.</p>'}
+    ${ticked.length ? `<p class="ghead">Ticked · ${ticked.length}</p><ul class="ilist">${ticked.map(i => itemRow(l.id, i, opts)).join('')}</ul>
+      <div class="row pad"><button class="btn" data-act="clist:untick" data-l="${l.id}">Untick all</button><button class="btn" data-act="clist:clear" data-l="${l.id}">Remove ticked</button></div>` : ''}`;
+}
+
+function taskPart(app, l) {
   const used = tasksWith(app.data, l.id);
-  const del = `<button class="ib" data-act="clist:del" data-l="${l.id}" aria-label="Delete list">${icon('trash')}</button>`;
-  return `${topbar('', { left: { act: 'clist:close', icon: 'back', label: 'All lists' }, right: del })}
-    <input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}">
-    ${isNote(l) ? `${status(app.msg)}${noteDetail(app, l)}` : `<form class="addrow pad" data-submit="clist:add" data-l="${l.id}"><input id="cl-item" placeholder="Add items (commas add several)" aria-label="Add items" autocomplete="off"><button class="btn" type="submit">${icon('plus', 18)}Add</button></form>
-    ${status(app.msg)}
-    ${open.length ? `<ul class="ilist">${open.map(i => itemRow(l.id, i)).join('')}</ul>` : l.items.length ? '<p class="pad mut">Everything is ticked.</p>' : '<p class="pad mut">Nothing on this list yet.</p>'}
-    ${ticked.length ? `<p class="ghead">Ticked · ${ticked.length}</p><ul class="ilist">${ticked.map(i => itemRow(l.id, i)).join('')}</ul>
-      <div class="row pad"><button class="btn" data-act="clist:untick" data-l="${l.id}">Untick all</button><button class="btn" data-act="clist:clear" data-l="${l.id}">Remove ticked</button></div>` : ''}`}
-    <p class="ghead">Task</p>
+  return `<p class="ghead">Task</p>
     ${used.length ? `<ul class="list">${used.map(t => `<li><button class="lcard" data-act="edit:open" data-id="${t.id}"><b>${esc(t.title)}</b><span class="mut small">Shows ${isNote(l) ? 'this note' : 'these items'} on Now</span></button></li>`).join('')}</ul>`
       : `<p class="pad small mut">Not attached to a task. It can stay that way, or:</p><div class="pad"><button class="btn" data-act="clist:task" data-l="${l.id}">${icon('plus', 18)}Make a task for this ${isNote(l) ? 'note' : 'list'}</button></div>`}`;
+}
+
+function detail(app, l) {
+  const del = `<button class="ib" data-act="clist:del" data-l="${l.id}" aria-label="Delete list">${icon('trash')}</button>`;
+  const tpl = l.template
+    ? `<div class="tplbar pad"><span class="pill">${icon('repeat', 13)}Template</span><button class="btn pri" data-act="clist:use" data-l="${l.id}">${icon('plus', 18)}Start a fresh copy</button></div>`
+    : '';
+  return `${topbar('', { left: { act: 'clist:close', icon: 'back', label: 'All lists' }, right: del })}
+    <input class="titlein" id="cl-name" value="${esc(l.name)}" maxlength="60" aria-label="List name" data-change="clist:rename" data-l="${l.id}">
+    ${tpl}
+    ${isNote(l) ? status(app.msg) : ''}${listBody(app, l)}
+    ${l.template ? '' : taskPart(app, l)}
+    <div class="pad tplfoot"><button class="link sm" data-act="clist:template" data-l="${l.id}" data-on="${l.template ? '' : '1'}">${icon('repeat', 15)}${l.template ? 'Stop using as a template' : 'Save as a template to reuse'}</button>
+      <p class="small mut">${l.template ? 'Changes here go into every fresh copy you start from now on.' : 'Keeps this list as a starting point: Start makes a fresh, unticked copy each time.'}</p></div>`;
 }
 
 /** The bottom sheet the + button opens on the Lists tab: just a name. */
@@ -126,6 +148,25 @@ export const actions = {
     const l = listOf(app.data, el.dataset.l); if (!l) return;
     app.ui.listOpen = null;
     ctx.undoable(deleteList(app.data, l.id), `Deleted "${l.name}".`);
+  },
+  'clist:template': (el, app, ctx) => {
+    const on = !!el.dataset.on;
+    ctx.say(on ? 'Saved as a template. Start a fresh copy whenever you need it.' : 'No longer a template.');
+    ctx.commit(setTemplate(app.data, el.dataset.l, on));
+  },
+  'clist:use': (el, app, ctx) => {
+    const { data, id } = useTemplate(app.data, el.dataset.l);
+    if (!id) return ctx.say('There are too many lists to start another one.', true);
+    app.ui.listOpen = id;
+    ctx.say('A fresh copy. The template stays as it was.');
+    ctx.commit(data);
+    if (app.view !== 'lists') ctx.go('lists', { keepMsg: true }); else window.scrollTo(0, 0);
+  },
+  'clist:totask': (el, app, ctx) => {
+    const { data, taskId } = itemToTask(app.data, el.dataset.l, el.dataset.i);
+    if (!taskId) return;
+    const t = data.tasks.find(x => x.id === taskId);
+    ctx.undoable(data, `"${t.title}" is now a task in ${t.list === 'Inbox' ? 'the Inbox' : t.list.split('/').pop()}.`);
   },
   'clist:task': (el, app, ctx) => {
     const l = listOf(app.data, el.dataset.l); if (!l) return;

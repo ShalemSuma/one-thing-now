@@ -106,7 +106,7 @@ function renderQuick() {
 function render(opts = {}) {
   if (app.ui.sheet && $('qa')) app.ui.sheet = { ...app.ui.sheet, text: $('qa').value };
   if (app.quick) return renderQuick();
-  const f = FAB[app.view], hidden = app.ui.sheet || (app.view === 'habits' && app.ui.hedit) || (app.view === 'lists' && app.ui.listOpen);
+  const f = FAB[app.view], hidden = app.ui.sheet || (app.view === 'habits' && app.ui.hedit) || (app.view === 'lists' && app.ui.listOpen) || (app.view === 'now' && app.ui.nowList);
   const fab = f && !hidden ? `<button class="fab" data-act="${f[0]}" aria-label="${f[1]}">${icon('plus', 28)}</button>` : '';
   $('app').innerHTML = `<main class="page">${VIEWS[app.view].view(app)}</main>${fab}${add.sheet(app)}${drawer.drawer(app)}`;
   $('nav').innerHTML = navHtml();
@@ -141,6 +141,7 @@ async function onBack(App) {
   if (app.quick) return closeQuick();
   if (app.ui.sheet) { stopMic(app); await closeSheet(); app.ui.sheet = null; return render(); }
   if (app.ui.drawer) { await closeDrawer(); app.ui.drawer = false; return render(); }
+  if (app.view === 'now' && app.ui.nowList) { lists.flushBody(app, ctx); app.ui.nowList = null; return render(); }
   if (app.view === 'now') return App.minimizeApp();
   if (app.view === 'lists' && app.ui.listOpen) { lists.flushBody(app, ctx); app.ui.listOpen = null; return render(); }
   if (settings.backFromPage(app, ctx)) return;

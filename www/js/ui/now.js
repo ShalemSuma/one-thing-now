@@ -8,7 +8,8 @@ import { completeStep, replaceStep, uid } from '../tasks.js';
 import { splitStep } from '../ai.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
-import { nowItems } from './lists.js';
+import { nowItems, listBody, flushBody } from './lists.js';
+import { listOf, tally, isNote } from '../checklists.js';
 import { esc, status, topbar, MENU, kindClass } from './util.js';
 import { wait, haptic } from './motion.js';
 import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
@@ -121,6 +122,8 @@ export function view(app) {
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
   if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c, f = speedFactor(data.log);
+  const open = app.ui.nowList && t.checklist === app.ui.nowList && listOf(data, t.checklist);
+  if (open) return `${head}${listHere(app, t, open)}`;
   const est = Math.round(minsOf(s) * f.f);
   const tr = trail(data, t), look = clampLook(app.ui.look, tr);
   app.ui.look = look;
@@ -148,6 +151,18 @@ export function view(app) {
     ${staleCard(app, t.id)}
     ${status(app.msg)}
     ${laterLine(p) || overloadLine(plan) || nudge ? `<div class="ffoot">${laterLine(p)}${overloadLine(plan)}${nudge}</div>` : ''}
+  </section>`;
+}
+
+/** The task's list, open right here on Now: tick through it while shopping, then go back to the step. */
+function listHere(app, t, l) {
+  const { done, total } = tally(l);
+  return `<section class="nowlistview ${kindClass(t, app.data.lists)}">
+    <p class="small mut nlfor">${icon(isNote(l) ? 'note' : 'list', 14)}For ${esc(t.title)}</p>
+    <h2 class="nlname">${esc(l.name)}${total ? ` <span class="mut">${done}/${total}</span>` : ''}</h2>
+    ${listBody(app, l, { onNow: true })}
+    ${status(app.msg)}
+    <div class="pad"><button class="btn wide" data-act="now:list" data-l="">${icon('left', 18)}Back to the task</button></div>
   </section>`;
 }
 
@@ -200,6 +215,11 @@ export const actions = {
     const d = Number(el.dataset.d);
     app.ui.look = d === 0 ? 0 : (app.ui.look || 0) + d;
     ctx.render();
+  },
+  'now:list': (el, app, ctx) => {
+    flushBody(app, ctx);
+    app.ui.nowList = el.dataset.l || null;
+    app.msg = null; ctx.render(); window.scrollTo(0, 0);
   },
   'now:modes': (el, app, ctx) => { app.ui.modeOpen = !app.ui.modeOpen; ctx.render(); },
   'now:setmode': (el, app, ctx) => {

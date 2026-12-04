@@ -1,6 +1,8 @@
 // Quick-add bottom sheet (TickTick style): type or speak, see what was understood, send.
 // Plan sends the text to Gemini, which plans tasks, deadlines and small steps.
 import { quickParse } from '../quickadd.js';
+import { listAddOf } from '../listadd.js';
+import { addList, addItems } from '../checklists.js';
 import { planTasks } from '../ai.js';
 import { newTask, upsertTask, taskFromPlan, listKind } from '../tasks.js';
 import { folderTree, findFolder, cleanPath, shortLabel } from '../folders.js';
@@ -90,7 +92,9 @@ function panel(app, s) {
 }
 
 /** What was typed that has no button: repeat and tags. */
-function extrasHtml(s) {
+function extrasHtml(app, s) {
+  const la = listAddOf(s.text, app.data.checklists || []);
+  if (la) return `<span class="pill">${icon('list', 13)}${la.items.length ? `${la.items.length} ${la.items.length === 1 ? 'item' : 'items'} to` : 'Add to'} ${esc(la.name)}${la.listId ? '' : ' (new list)'}</span>`;
   const q = quickParse(s.text);
   return [
     q.repeat !== 'none' && `<span class="pill">${icon('repeat', 13)}${esc(REPEATS[q.repeat])}</span>`,
@@ -107,7 +111,7 @@ export function sheet(app) {
   return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
   <section class="sheet" role="dialog" aria-label="Add a task"><div class="grab" aria-hidden="true"></div>
     <textarea id="qa" rows="2" data-input="sheet:type" placeholder="What do you need to do?" aria-label="Task">${esc(s.text)}</textarea>
-    <div class="parsed" id="parsed">${extrasHtml(s)}</div>
+    <div class="parsed" id="parsed">${extrasHtml(app, s)}</div>
     <div id="setarea">${settingsRow(app, s)}${panel(app, s)}</div>
     <div class="tools">
       <button class="ib" data-act="sheet:insert" data-t="#" aria-label="Tag">${icon('hash')}</button>
@@ -157,6 +161,17 @@ function applyPlan(app, ctx, planned, overrides = {}) {
   if (!startAsk(app, ctx, tasks.map(t => t.id), { keepMsg: true })) ctx.go('tasks', { keepMsg: true });
 }
 
+/** "+groceries milk, eggs": items go onto a checklist instead of becoming a task. */
+async function addToList(app, ctx, la) {
+  if (!la.items.length) return ctx.say(`Type the items after +${la.name.split(' ')[0].toLowerCase()}, with commas between them.`, true);
+  const made = la.listId ? { data: app.data, id: la.listId } : addList(app.data, la.name);
+  if (!made.id) return ctx.say('There are too many lists to make another one.', true);
+  await closeSheet();
+  app.ui.sheet = null; app.msg = null;
+  const what = la.items.length === 1 ? la.items[0] : `${la.items.length} items`;
+  ctx.undoable(addItems(made.data, made.id, la.items.join(',')), `Added ${what} to ${la.name}${la.listId ? '' : ' (a new list)'}.`);
+}
+
 /** A task list pasted into the bar (for example JSON from a Claude chat) is added as tasks, not as one title. */
 async function addPasted(app, ctx, text) {
   let parsed;
@@ -180,7 +195,7 @@ export const actions = {
   },
   'sheet:type': (el, app) => {
     app.ui.sheet = { ...app.ui.sheet, text: el.value };
-    $('parsed').innerHTML = extrasHtml(app.ui.sheet);
+    $('parsed').innerHTML = extrasHtml(app, app.ui.sheet);
     $('setarea').innerHTML = settingsRow(app, app.ui.sheet) + panel(app, app.ui.sheet);
   },
   'sheet:panel': (el, app, ctx) => { const s = app.ui.sheet; app.ui.sheet = { ...s, text: readText(app), open: s.open === el.dataset.p ? null : el.dataset.p }; ctx.render(); },
@@ -204,6 +219,8 @@ export const actions = {
     const s = { ...app.ui.sheet, text: readText(app).trim() };
     if (!s.text) return ctx.say('Type or say the task first.', true);
     if (/^(```|\{|\[)/.test(s.text)) return addPasted(app, ctx, s.text);
+    const la = listAddOf(s.text, app.data.checklists || []);
+    if (la) return addToList(app, ctx, la);
     const q = understood(app, s);
     if (!q.title) return ctx.say('The task needs a name, not just a date.', true);
     const t = newTask({ title: q.title, due: q.due, time: q.time, tags: q.tags, list: q.list, stakes: q.stakes || 2, est: q.est ?? 15, repeat: q.due ? q.repeat : 'none', kind: q.kind, remind: remindFor(q.due, q.time) });
