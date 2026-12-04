@@ -10,7 +10,7 @@ const MAX_IMPORT = 100;
 
 export async function exportBackup(data) {
   const name = `tasks-backup-${iso(new Date())}.json`;
-  const json = JSON.stringify({ ...data, settings: { ...data.settings, aiKey: '', inboxCode: '' } }, null, 1);
+  const json = JSON.stringify({ ...data, settings: { ...data.settings, aiKey: '', inboxCode: '', syncToken: '' } }, null, 1);
   const fs = plugin('Filesystem'), share = plugin('Share');
   if (fs && share) {
     const { uri } = await fs.writeFile({ path: name, data: json, directory: 'CACHE', encoding: 'utf8' });

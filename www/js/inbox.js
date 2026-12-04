@@ -2,6 +2,7 @@
 // The computer encrypts each batch (AES-GCM); only this phone, holding the key from the setup code, can read it.
 // The gist id and key never leave the phone's settings (left out of backups).
 import { parseImport } from './backup.js';
+import { parseEdits, EDITS_FORMAT } from './edits.js';
 
 export const GIST_FILE = 'inbox.json';
 const CODE_RE = /^otn1:([0-9a-f]{20,40}):([A-Za-z0-9_-]{43})$/;
@@ -46,28 +47,49 @@ export function newItems(content, seen) {
 
 export const remember = (seen, ids) => [...(seen || []), ...ids].slice(-MAX_SEEN);
 
+const isEdits = text => { try { return JSON.parse(text).format === EDITS_FORMAT; } catch (e) { return false; } };
+
 /**
- * Decrypt and parse the new items. Bad items (wrong key, broken JSON) are reported and skipped, never retried.
- * Returns { tasks, ids, errors }.
+ * Decrypt and parse the new items: new tasks, or edits to existing ones.
+ * Bad items (wrong key, broken JSON) are reported and skipped, never retried.
+ * Returns { tasks, edits, ids, errors }.
  */
 export async function unpack(items, key) {
-  const out = { tasks: [], ids: [], errors: 0 };
+  const out = { tasks: [], edits: [], ids: [], errors: 0 };
   for (const item of items) {
     out.ids.push(item.id);
-    try { out.tasks.push(...parseImport(await open(item, key)).tasks); } catch (e) { console.error('inbox item skipped', item.id, e); out.errors += 1; }
+    try {
+      const text = await open(item, key);
+      if (isEdits(text)) out.edits.push(...parseEdits(text));
+      else out.tasks.push(...parseImport(text).tasks);
+    } catch (e) { console.error('inbox item skipped', item.id, e); out.errors += 1; }
   }
   return out;
 }
 
 /** Fetch the gist's inbox file text. `get(url)` returns { status, data }. */
-export async function fetchInbox(gist, get) {
+export const fetchInbox = (gist, get) => fetchGistFile(gist, get, GIST_FILE);
+
+/** Fetch one file of the gist, following GitHub's truncation of large files. */
+export async function fetchGistFile(gist, get, name) {
   const res = await get(`https://api.github.com/gists/${gist}`);
   if (res.status === 404) throw new Error('Inbox not found. Check the setup code.');
   if (res.status !== 200) throw new Error(`Inbox check failed (${res.status}).`);
   const body = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-  const file = body && body.files && body.files[GIST_FILE];
+  const file = body && body.files && body.files[name];
   if (!file) return '';
   if (!file.truncated) return file.content || '';
   const raw = await get(file.raw_url);
   return raw.status === 200 ? String(raw.data) : '';
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** The snack after a check. Empty when there is nothing to say (unless `loud`, from the Settings button). */
+export function summary({ added, applied, skipped, errors, loud = false }) {
+  const did = [added && `added ${plural(added, 'task', 'tasks')}`, applied && `made ${plural(applied, 'change', 'changes')}`].filter(Boolean);
+  const main = did.length ? `${did.join(' and ').replace(/^./, c => c.toUpperCase())} from Claude Code.` : '';
+  const notes = [skipped && `${skipped} skipped: you changed those tasks here first.`, errors && `${errors} could not be read; check the setup code.`].filter(Boolean);
+  const text = [main, ...notes].filter(Boolean).join(' ');
+  return text || (loud ? 'Nothing new from Claude Code.' : '');
 }

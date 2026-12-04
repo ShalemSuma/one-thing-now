@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { reconcile, registerActions } from './notify.js';
 import { plugin, isNative } from './native.js';
 import { checkInbox } from './inboxsync.js';
+import { scheduleUpload, uploadNow } from './snapshotsync.js';
 import { markBooted, applyReady, checkForUpdate, healOnBoot, runningBuiltIn } from './updater.js';
 import { icon } from './ui/icons.js';
 import { snack, hideSnack, enableCardSwipe, enableRowSwipe, enableOverlayDrag, closeSheet, closeDrawer, transition, haptic, wait } from './ui/motion.js';
@@ -40,8 +41,8 @@ let reconcileTimer = null;
 const ctx = {
   say(text, err = false) { app.msg = { text, err }; const el = $('status'); if (el) { el.textContent = text; el.classList.toggle('err', err); } },
   /** Save without redrawing: for typing in a note, where a redraw would move the cursor. */
-  saveQuiet(next) { app.data = next; store.save(next, m => ctx.say(m, true)); },
-  commit(next) { app.data = next; store.save(next, m => ctx.say(m, true)); ctx.reconcile(); syncWidget(next); render(); },
+  saveQuiet(next) { app.data = next; store.save(next, m => ctx.say(m, true)); scheduleUpload(() => app.data); },
+  commit(next) { app.data = next; store.save(next, m => ctx.say(m, true)); ctx.reconcile(); syncWidget(next); scheduleUpload(() => app.data); render(); },
   /** Commit a change and offer Undo in the snackbar. */
   undoable(next, message) {
     const prev = app.data;
@@ -195,7 +196,7 @@ async function boot() {
   const App = plugin('App');
   if (App) {
     App.addListener('backButton', () => onBack(App));
-    App.addListener('pause', () => store.flush());
+    App.addListener('pause', () => { store.flush(); uploadNow(app.data); });
     App.addListener('resume', async () => {
       await store.flush();
       // The speech popup and the mic permission prompt pause the app; reloading now would lose the words.
@@ -228,8 +229,10 @@ async function pullInbox() {
   const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
   const busy = app.ui.sheet || app.view === 'edit' || app.ui.drawer || typing;
   if (busy || !app.data.settings.inboxCode) return;
-  const msg = await checkInbox(app, ctx);
+  const { msg } = await checkInbox(app, ctx);
   if (msg) snack(msg);
+  uploadNow(app.data); // Claude sees the result (and any skipped edits) straight away; sends nothing if unchanged
+
 }
 
 /** On the version built into the APK, fetch the latest now and switch to it at once if nothing is open. */

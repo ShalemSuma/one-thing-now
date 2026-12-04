@@ -6,8 +6,7 @@ import { startAsk } from './ask.js';
 import { WIDGET_BGS } from '../widget.js';
 import { testKey } from '../ai.js';
 import { checkForUpdate, updateLog } from '../updater.js';
-import { parseSetup } from '../inbox.js';
-import { checkInbox } from '../inboxsync.js';
+import { claudeCard, actions as claudeActions } from './claude.js';
 import { BUILD } from '../version.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, BACK } from './util.js';
@@ -22,16 +21,6 @@ function aiCard(s) {
   </div>`;
 }
 
-function inboxCard(s, checking) {
-  const on = !!parseSetup(s.inboxCode);
-  return `<div class="card">
-    <label for="s-inbox">Setup code</label>
-    <input id="s-inbox" type="password" autocomplete="off" placeholder="otn1:…" value="${esc(s.inboxCode)}">
-    <div class="row" style="margin-top:10px"><button class="btn" data-act="set:inbox"${checking ? ' disabled' : ''}>${icon('download', 18)}${checking ? 'Checking…' : on ? 'Save and check now' : 'Save'}</button></div>
-    <p class="small mut" style="margin-top:12px">${on ? 'Connected. ' : ''}Tasks you ask Claude Code to add on your computer arrive here whenever you open the app. Get the code by asking Claude Code to set up the task inbox. Stays on this phone, never in backups.</p>
-  </div>`;
-}
-
 export function view(app) {
   const s = app.data.settings, f = speedFactor(app.data.log), p = app.ui.perm || {};
   const notif = !p.available ? 'Reminders work in the installed Android app.'
@@ -40,7 +29,7 @@ export function view(app) {
   return `${topbar('Settings', { left: BACK('tasks') })}
     ${status(app.msg)}
     <p class="ghead">AI</p>${aiCard(s)}
-    <p class="ghead">Tasks from Claude Code</p>${inboxCard(s, app.ui.inboxChecking)}
+    <p class="ghead">Claude Code</p>${claudeCard(s, app.ui)}
     <p class="ghead">Reminders</p><div class="card"><div class="row">${notif}</div></div>
     <p class="ghead">Your day</p>
     ${blocksCard(s)}
@@ -105,6 +94,7 @@ export function addImported(app, ctx, tasks) {
 let alphaTimer = null;
 
 export const actions = {
+  ...claudeActions,
   ...blockActions,
   'set:walpha': (el, app, ctx) => {
     const v = Number(el.value);
@@ -123,14 +113,6 @@ export const actions = {
     const settings = readSettings(app);
     try { ctx.say(await testKey(settings.aiKey)); ctx.commit({ ...app.data, settings }); } catch (e) { ctx.say(e.message, true); }
     window.scrollTo(0, 0);
-  },
-  'set:inbox': async (el, app, ctx) => {
-    const code = val('s-inbox').trim();
-    if (code && !parseSetup(code)) { ctx.say('That setup code does not look right. Copy the whole line starting with otn1:', true); return window.scrollTo(0, 0); }
-    ctx.commit({ ...app.data, settings: { ...app.data.settings, inboxCode: code } });
-    if (!code) { ctx.say('Inbox turned off.'); return window.scrollTo(0, 0); }
-    app.ui.inboxChecking = true; ctx.render();
-    try { ctx.say(await checkInbox(app, ctx, { loud: true })); } finally { app.ui.inboxChecking = false; ctx.render(); window.scrollTo(0, 0); }
   },
   'set:perm': async (el, app, ctx) => { await requestPermission(); await refreshPerm(app, ctx); ctx.reconcile(); },
   'set:exact': async (el, app, ctx) => { await openExactSetting(); await refreshPerm(app, ctx); },
@@ -153,7 +135,7 @@ export const actions = {
     const p = app.ui.pendingImport; if (!p || p.kind !== 'backup') return;
     app.ui.pendingImport = null;
     ctx.say(`Restored ${p.data.tasks.length} tasks.`);
-    ctx.commit({ ...p.data, settings: { ...p.data.settings, aiKey: app.data.settings.aiKey, inboxCode: app.data.settings.inboxCode, inboxSeen: app.data.settings.inboxSeen } });
+    ctx.commit({ ...p.data, settings: { ...p.data.settings, aiKey: app.data.settings.aiKey, inboxCode: app.data.settings.inboxCode, inboxSeen: app.data.settings.inboxSeen, syncToken: app.data.settings.syncToken } });
   },
   'set:importno': (el, app, ctx) => { app.ui.pendingImport = null; ctx.render(); },
   'set:update': async (el, app, ctx) => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSetup, seal, open, newItems, remember, unpack, fetchInbox, toB64, GIST_FILE } from '../www/js/inbox.js';
+import { parseSetup, seal, open, newItems, remember, unpack, fetchInbox, toB64, GIST_FILE, summary } from '../www/js/inbox.js';
 
 const key = toB64(new Uint8Array(32).fill(7));
 const other = toB64(new Uint8Array(32).fill(9));
@@ -49,6 +49,15 @@ test('unpack turns good items into tasks and skips bad ones without throwing', a
   assert.equal(r.tasks[0].steps[0].est, 10);
 });
 
+test('unpack sorts edit batches from task batches', async () => {
+  const edits = JSON.stringify({ format: 'one-thing-now-edits', edits: [{ op: 'done', id: 'a', seen: '0123abcd' }] });
+  const badEdits = JSON.stringify({ format: 'one-thing-now-edits', edits: [{ op: 'zap', id: 'a', seen: '0123abcd' }] });
+  const r = await unpack([await seal(batch, key, 't'), await seal(edits, key, 'e'), await seal(badEdits, key, 'b')], key);
+  assert.equal(r.tasks.length, 1);
+  assert.deepEqual(r.edits.map(e => [e.op, e.id]), [['done', 'a']]);
+  assert.equal(r.errors, 1);
+});
+
 test('fetchInbox reads the file, follows truncation and reports errors', async () => {
   const content = '{"items":[]}';
   const ok = async () => ({ status: 200, data: { files: { [GIST_FILE]: { content } } } });
@@ -58,4 +67,13 @@ test('fetchInbox reads the file, follows truncation and reports errors', async (
   await assert.rejects(fetchInbox(gist, async () => ({ status: 404 })), /not found/);
   await assert.rejects(fetchInbox(gist, async () => ({ status: 500 })), /500/);
   assert.equal(await fetchInbox(gist, async () => ({ status: 200, data: { files: {} } })), '');
+});
+
+test('summary says what arrived in one calm line', () => {
+  assert.equal(summary({ added: 2, applied: 0, skipped: 0, errors: 0 }), 'Added 2 tasks from Claude Code.');
+  assert.equal(summary({ added: 1, applied: 3, skipped: 0, errors: 0 }), 'Added 1 task and made 3 changes from Claude Code.');
+  assert.equal(summary({ added: 0, applied: 1, skipped: 2, errors: 0 }), 'Made 1 change from Claude Code. 2 skipped: you changed those tasks here first.');
+  assert.equal(summary({ added: 0, applied: 0, skipped: 0, errors: 1 }), '1 could not be read; check the setup code.');
+  assert.equal(summary({ added: 0, applied: 0, skipped: 0, errors: 0 }), '');
+  assert.equal(summary({ added: 0, applied: 0, skipped: 0, errors: 0, loud: true }), 'Nothing new from Claude Code.');
 });
