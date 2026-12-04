@@ -110,3 +110,13 @@ test('an item becomes a task in the folder of the list\'s task (else the Inbox) 
   assert.deepEqual([t2.list, t2.kind], ['Personal/Home', 'life']);
   assert.equal(itemToTask(data, id, 'nope').taskId, null);
 });
+
+test('editItem changes an item’s words; blank keeps the old words; the original is untouched', async () => {
+  const { editItem } = await import('../www/js/checklists.js');
+  const d0 = { tasks: [], checklists: [{ id: 'L', name: 'Day B', type: 'check', body: '', items: [{ id: 'i', text: 'Chest-supported row ×2', done: true }] }] };
+  const d = editItem(d0, 'L', 'i', '  Head-supported row ×2 ');
+  assert.deepEqual(d.checklists[0].items[0], { id: 'i', text: 'Head-supported row ×2', done: true });
+  assert.equal(d0.checklists[0].items[0].text, 'Chest-supported row ×2');
+  assert.equal(editItem(d0, 'L', 'i', '   '), d0);
+  assert.equal(editItem(d0, 'L', 'i', 'x'.repeat(300)).checklists[0].items[0].text.length, 120);
+});

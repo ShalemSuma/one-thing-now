@@ -44,6 +44,9 @@ export const addItems = (data, id, text) => mapList(data, id, l => ({
   ...l, items: [...l.items, ...splitItems(text).map(t => ({ id: uid(), text: t, done: false }))].slice(0, MAX_ITEMS),
 }));
 export const toggleItem = (data, id, itemId) => mapList(data, id, l => ({ ...l, items: l.items.map(i => (i.id === itemId ? { ...i, done: !i.done } : i)) }));
+/** Change an item's words (a blank leaves it as it was). */
+export const editItem = (data, id, itemId, text) => (str(text, ITEM_MAX)
+  ? mapList(data, id, l => ({ ...l, items: l.items.map(i => (i.id === itemId ? { ...i, text: str(text, ITEM_MAX) } : i)) })) : data);
 export const removeItem = (data, id, itemId) => mapList(data, id, l => ({ ...l, items: l.items.filter(i => i.id !== itemId) }));
 export const clearTicked = (data, id) => mapList(data, id, l => ({ ...l, items: l.items.filter(i => !i.done) }));
 export const untickAll = (data, id) => mapList(data, id, l => ({ ...l, items: l.items.map(i => ({ ...i, done: false })) }));

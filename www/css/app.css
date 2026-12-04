@@ -453,6 +453,8 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .irow{display:flex;align-items:center;gap:4px;min-height:48px}
 .irow .itext{flex:1;min-width:0;overflow-wrap:anywhere}
 .irow.done .itext{color:var(--mut);text-decoration:line-through}
+button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inherit;color:inherit;cursor:text}
+.iedit{flex:1;min-width:0}.iedit input{width:100%;padding:8px 10px}
 .irow .cb.on::before{background:var(--done);border-color:var(--done)}
 .ib.sm{width:36px;height:36px;color:var(--mut)}
 .nowlist{align-self:stretch;width:100%;box-sizing:border-box;margin:6px 0 4px;padding:8px 8px 6px 10px;border-radius:14px;background:color-mix(in srgb,var(--kind,var(--act)) 6%,var(--surface));text-align:left}

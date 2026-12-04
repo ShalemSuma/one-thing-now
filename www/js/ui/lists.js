@@ -1,5 +1,5 @@
 // Lists tab: checklists (shopping, packing) to tick off in one go, and notes to keep information. Either can be attached to a task.
-import { addList, setBody, isNote, addItems, toggleItem, removeItem, clearTicked, untickAll, renameList, deleteList, listOf, tally, tasksWith, setTemplate, useTemplate, itemToTask } from '../checklists.js';
+import { addList, setBody, isNote, addItems, toggleItem, removeItem, editItem, clearTicked, untickAll, renameList, deleteList, listOf, tally, tasksWith, setTemplate, useTemplate, itemToTask } from '../checklists.js';
 import { newTask } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
@@ -11,10 +11,17 @@ let bodyTimer = null;
 const firstLine = l => (l.body || '').split('\n').map(x => x.trim()).find(Boolean) || 'Empty note';
 const countText = l => { const { done, total } = tally(l); return !total ? 'Empty' : done ? `${done} of ${total} ticked` : `${total} ${total === 1 ? 'item' : 'items'}`; };
 
+/** An item's words: tap to edit them on the Lists tab; plain text on Now. */
+function itemText(listId, i, editable, editing) {
+  if (!editable) return `<span class="itext">${esc(i.text)}</span>`;
+  if (editing === i.id) return `<form class="iedit" data-submit="clist:itemsave" data-l="${listId}" data-i="${i.id}"><input id="cl-iedit" value="${esc(i.text)}" maxlength="120" aria-label="Edit item" autocomplete="off" enterkeyhint="done" data-change="clist:itemsave" data-l="${listId}" data-i="${i.id}"></form>`;
+  return `<button class="itext" data-act="clist:itemedit" data-l="${listId}" data-i="${i.id}" aria-label="Edit ${esc(i.text)}">${esc(i.text)}</button>`;
+}
+
 /** One item with a tick box. Used here and on Now. */
-export const itemRow = (listId, i, { remove = true, toTask = remove } = {}) => `<li class="irow${i.done ? ' done' : ''}">
+export const itemRow = (listId, i, { remove = true, toTask = remove, editing = null } = {}) => `<li class="irow${i.done ? ' done' : ''}">
   <button class="cb${i.done ? ' on' : ''}" data-act="clist:tick" data-l="${listId}" data-i="${i.id}" aria-label="${i.done ? 'Untick' : 'Tick'} ${esc(i.text)}"></button>
-  <span class="itext">${esc(i.text)}</span>
+  ${itemText(listId, i, remove, editing)}
   ${toTask && !i.done ? `<button data-act="clist:totask" data-l="${listId}" data-i="${i.id}" aria-label="Make a task of ${esc(i.text)}" class="itask">To task</button>` : ''}
   ${remove ? `<button class="ib sm" data-act="clist:rm" data-l="${listId}" data-i="${i.id}" aria-label="Remove ${esc(i.text)}">${icon('close', 16)}</button>` : ''}</li>`;
 
@@ -56,7 +63,7 @@ function noteDetail(app, l) {
 export function listBody(app, l, { onNow = false } = {}) {
   if (isNote(l)) return noteDetail(app, l);
   const open = l.items.filter(i => !i.done), ticked = l.items.filter(i => i.done);
-  const opts = onNow ? { remove: false, toTask: false } : {};
+  const opts = onNow ? { remove: false, toTask: false } : { editing: app.ui.itemEdit };
   return `<form class="addrow pad" data-submit="clist:add" data-l="${l.id}"><input id="cl-item" placeholder="Add items (commas add several)" aria-label="Add items" autocomplete="off"><button class="btn" type="submit">${icon('plus', 18)}Add</button></form>
     ${onNow ? '' : status(app.msg)}
     ${open.length ? `<ul class="ilist">${open.map(i => itemRow(l.id, i, opts)).join('')}</ul>` : l.items.length ? '<p class="pad mut">Everything is ticked.</p>' : '<p class="pad mut">Nothing on this list yet.</p>'}
@@ -136,11 +143,18 @@ export const actions = {
     ctx.commit(data); ctx.render({ keepFocus: type === 'note' ? 'cl-body' : 'cl-item' });
   },
   'clist:open': (el, app, ctx) => { app.ui.listOpen = el.dataset.l; if (app.view === 'lists') { ctx.render(); window.scrollTo(0, 0); } else ctx.go('lists'); },
-  'clist:close': (el, app, ctx) => { flushBody(app, ctx); app.ui.listOpen = null; ctx.render(); window.scrollTo(0, 0); },
+  'clist:close': (el, app, ctx) => { flushBody(app, ctx); app.ui.listOpen = null; app.ui.itemEdit = null; ctx.render(); window.scrollTo(0, 0); },
   'clist:add': (el, app, ctx) => {
     const text = val('cl-item');
     if (!text.trim()) return;
     ctx.commit(addItems(app.data, el.dataset.l, text)); ctx.render({ keepFocus: 'cl-item' });
+  },
+  'clist:itemedit': (el, app, ctx) => { app.ui.itemEdit = el.dataset.i; ctx.render({ keepFocus: 'cl-iedit' }); },
+  'clist:itemsave': (el, app, ctx) => {
+    const box = document.getElementById('cl-iedit');
+    if (!box || app.ui.itemEdit !== el.dataset.i) return; // Enter and leaving the box both save; once is enough
+    app.ui.itemEdit = null;
+    ctx.commit(editItem(app.data, el.dataset.l, el.dataset.i, box.value));
   },
   'clist:tick': (el, app, ctx) => ctx.commit(toggleItem(app.data, el.dataset.l, el.dataset.i)),
   'clist:rm': (el, app, ctx) => ctx.commit(removeItem(app.data, el.dataset.l, el.dataset.i)),
