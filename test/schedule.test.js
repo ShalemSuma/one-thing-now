@@ -73,7 +73,7 @@ test('fixes: the extra daily time that fits everything, and new dates for what d
   const tight = data([...d.tasks, task({ title: 'Extra', due: '2026-12-04', steps: steps(60) })]);
   const s = schedule(tight, TODAY);
   assert.equal(s.overload[0].by, '2026-12-04');
-  assert.deepEqual(suggestedMoves(s, tight), [{ id: 'Extra', title: 'Extra', from: '2026-12-04', to: '2026-12-05' }]);
+  assert.deepEqual(suggestedMoves(s, tight, TODAY), [{ id: 'Extra', title: 'Extra', from: '2026-12-04', to: '2026-12-05' }]);
   assert.equal(extraThatFits(tight, 'life', TODAY), 20); // 5.5 h over 3 days: 110 a day, 20 more than now
   assert.equal(extraThatFits(d, 'life', TODAY), 0);
   assert.equal(extraThatFits(data([task({ title: 'Impossible', due: '2026-12-02', steps: steps(60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60) })]), 'life', TODAY), null);
@@ -163,4 +163,36 @@ test('a jumped 0-minute task is still first when today has no room left', () => 
 test('an undated 0-minute Inbox task is planned, not left waiting in the Inbox', () => {
   const d = data([task({ title: 'Remind Ana', list: 'Inbox', est: 0 })]);
   assert.deepEqual(schedule(d, TODAY).order, ['Remind Ana']);
+});
+
+test('make it fit: moving the suggested deadlines one by one never brings a task back with a new date', async () => {
+  const { setDeadline } = await import('../www/js/deadlines.js');
+  // A is late; moving it onto B's day used to make A late again behind B (higher stakes), so A came back.
+  let d = data([
+    task({ title: 'A', due: '2026-12-03', steps: steps(90, 90, 90) }),
+    task({ title: 'B', due: '2026-12-04', stakes: 3, steps: steps(90) }),
+    task({ title: 'C', due: '2026-12-05', steps: steps(60) }),
+  ]);
+  const seen = [];
+  for (let i = 0; i < 10; i++) {
+    const moves = suggestedMoves(schedule(d, TODAY), d, TODAY);
+    if (!moves.length) break;
+    const m = moves[0];
+    assert.ok(!seen.includes(m.id), `${m.id} was suggested again after it was moved`);
+    seen.push(m.id);
+    d = { ...d, tasks: d.tasks.map(t => (t.id === m.id ? setDeadline(t, m.to) : t)) };
+  }
+  assert.equal(schedule(d, TODAY).overload.length, 0, 'after taking every suggestion, everything fits');
+});
+
+test('make it fit: moving all the suggestions at once leaves nothing late', async () => {
+  const { setDeadline } = await import('../www/js/deadlines.js');
+  const d = data([
+    task({ title: 'A', due: '2026-12-03', steps: steps(90, 90, 90) }),
+    task({ title: 'B', due: '2026-12-04', stakes: 3, steps: steps(90) }),
+    task({ title: 'C', due: '2026-12-05', steps: steps(60) }),
+  ]);
+  const to = new Map(suggestedMoves(schedule(d, TODAY), d, TODAY).map(m => [m.id, m.to]));
+  const after = { ...d, tasks: d.tasks.map(t => (to.has(t.id) ? setDeadline(t, to.get(t.id)) : t)) };
+  assert.equal(schedule(after, TODAY).overload.length, 0);
 });

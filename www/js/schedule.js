@@ -132,11 +132,31 @@ export function upNext(data, now = new Date()) {
   return s.order.map(id => byTask.get(id));
 }
 
-/** New dates for the tasks that will not fit: the day the plan expects to finish them. */
-export function suggestedMoves(s, data) {
+const MOVE_ROUNDS = 12;
+const isLate = (s, id) => s.byId[id] && s.byId[id].status === 'late' && s.byId[id].finish;
+
+/** The date that works for this one task with everything else left as it is. */
+function dateThatHolds(data, t, first, now) {
+  let to = first;
+  for (let i = 0; i < MOVE_ROUNDS; i++) {
+    const p = schedule({ ...data, tasks: data.tasks.map(x => (x.id === t.id ? { ...x, due: to } : x)) }, now);
+    if (!isLate(p, t.id)) return to;
+    to = p.byId[t.id].finish;
+  }
+  return to;
+}
+
+/**
+ * New dates for the tasks that will not fit. Each one is the date that works for that task with nothing else
+ * moved: the day it would finish, pushed on until it really fits. (A moved deadline can land on another
+ * task's day and lose its time to it; the plain finish date then sent the task back here with yet another
+ * date.) Moving a deadline later only lowers that task's own priority, so taking these in any order, or all
+ * at once, never makes a moved task late again.
+ */
+export function suggestedMoves(s, data, now = new Date()) {
   return data.tasks
-    .filter(t => s.byId[t.id] && s.byId[t.id].status === 'late' && s.byId[t.id].finish)
-    .map(t => ({ id: t.id, title: t.title, from: t.due, to: s.byId[t.id].finish }))
+    .filter(t => isLate(s, t.id))
+    .map(t => ({ id: t.id, title: t.title, from: t.due, to: dateThatHolds(data, t, s.byId[t.id].finish, now) }))
     .sort((a, b) => a.from.localeCompare(b.from));
 }
 
