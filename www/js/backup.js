@@ -3,6 +3,7 @@ import { plugin } from './native.js';
 import { iso } from './dates.js';
 import { normalize } from './store.js';
 import { newTask, upsertTask, uid } from './tasks.js';
+import { parseExtras } from './inboxextras.js';
 
 /** The format Claude (or anything else) produces to add tasks without touching the rest. */
 export const TASKS_FORMAT = 'one-thing-now-tasks';
@@ -57,8 +58,9 @@ export function parseImport(text) {
   const isBackup = !Array.isArray(raw) && raw.format !== TASKS_FORMAT && (raw.settings || raw.version) && list.every(t => t && t.id);
   if (isBackup) { const data = normalize(raw); return { kind: 'backup', data, tasks: data.tasks }; }
   const tasks = normalize({ tasks: list.slice(0, MAX_IMPORT).map(fromGenerated) }).tasks.filter(t => t.title && t.title !== 'Untitled');
-  if (!tasks.length) throw new Error('That file has no tasks in it.');
-  return { kind: 'tasks', tasks };
+  const { lists, plans } = parseExtras(Array.isArray(raw) ? {} : raw);
+  if (!tasks.length && !lists.length && !plans.length) throw new Error('That file has no tasks in it.');
+  return { kind: 'tasks', tasks, lists, plans };
 }
 
 /** Kept for full-backup callers. */

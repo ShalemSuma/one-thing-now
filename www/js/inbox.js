@@ -52,16 +52,20 @@ const isEdits = text => { try { return JSON.parse(text).format === EDITS_FORMAT;
 /**
  * Decrypt and parse the new items: new tasks, or edits to existing ones.
  * Bad items (wrong key, broken JSON) are reported and skipped, never retried.
- * Returns { tasks, edits, ids, errors }.
+ * Returns { tasks, edits, extras: { lists, plans }, ids, errors }.
  */
 export async function unpack(items, key) {
-  const out = { tasks: [], edits: [], ids: [], errors: 0 };
+  const out = { tasks: [], edits: [], extras: { lists: [], plans: [] }, ids: [], errors: 0 };
   for (const item of items) {
     out.ids.push(item.id);
     try {
       const text = await open(item, key);
       if (isEdits(text)) out.edits.push(...parseEdits(text));
-      else out.tasks.push(...parseImport(text).tasks);
+      else {
+        const r = parseImport(text);
+        out.tasks.push(...r.tasks);
+        out.extras = { lists: [...out.extras.lists, ...(r.lists || [])], plans: [...out.extras.plans, ...(r.plans || [])] };
+      }
     } catch (e) { console.error('inbox item skipped', item.id, e); out.errors += 1; }
   }
   return out;
@@ -86,8 +90,8 @@ export async function fetchGistFile(gist, get, name) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** The snack after a check. Empty when there is nothing to say (unless `loud`, from the Settings button). */
-export function summary({ added, applied, skipped, errors, loud = false }) {
-  const did = [added && `added ${plural(added, 'task', 'tasks')}`, applied && `made ${plural(applied, 'change', 'changes')}`].filter(Boolean);
+export function summary({ added, applied, skipped, errors, lists = 0, plans = 0, loud = false }) {
+  const did = [added && `added ${plural(added, 'task', 'tasks')}`, lists && `${added ? '' : 'added '}${plural(lists, 'list', 'lists')}`, applied && `made ${plural(applied, 'change', 'changes')}`, plans && `set up ${plural(plans, 'habit', 'habits')}`].filter(Boolean);
   const main = did.length ? `${did.join(' and ').replace(/^./, c => c.toUpperCase())} from Claude Code.` : '';
   const notes = [skipped && `${skipped} skipped: you changed those tasks here first.`, errors && `${errors} could not be read; check the setup code.`].filter(Boolean);
   const text = [main, ...notes].filter(Boolean).join(' ');

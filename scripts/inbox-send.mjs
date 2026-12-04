@@ -76,8 +76,12 @@ async function send(path) {
   try { parsed = parseImport(text); } catch (e) { fail(`Not sent: ${e.message}`); }
   if (parsed.kind !== 'tasks') fail('Not sent: that is a full backup. Send a one-thing-now-tasks list.');
   await push(loadConfig(), text);
-  const lines = parsed.tasks.map(t => `  • ${t.title} (${t.steps.length} step${t.steps.length === 1 ? '' : 's'})`);
-  process.stdout.write(`Sent ${parsed.tasks.length} task${parsed.tasks.length === 1 ? '' : 's'}. They appear next time the app opens.\n${lines.join('\n')}\n`);
+  const lines = [
+    ...parsed.tasks.map(t => `  • ${t.title} (${t.steps.length} step${t.steps.length === 1 ? '' : 's'})`),
+    ...(parsed.lists || []).map(l => `  • list: ${l.name} (${l.items.length} item${l.items.length === 1 ? '' : 's'})`),
+    ...(parsed.plans || []).map(p => `  • habit "${p.habit}" follows: ${p.days.map((d, i) => (d ? `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i]} ${d}` : '')).filter(Boolean).join(', ')}`),
+  ];
+  process.stdout.write(`Sent ${parsed.tasks.length} task${parsed.tasks.length === 1 ? '' : 's'}${parsed.lists?.length ? `, ${parsed.lists.length} lists` : ''}${parsed.plans?.length ? `, ${parsed.plans.length} habit plan(s)` : ''}. They appear next time the app opens.\n${lines.join('\n')}\n`);
 }
 
 function status() {
