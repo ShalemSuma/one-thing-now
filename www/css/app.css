@@ -537,3 +537,30 @@ body.typing-park .parkbar{bottom:0;padding-bottom:calc(10px + var(--bottom))}
 .drawer.still:not(.closing),.drawer-scrim.still:not(.closing){animation:none}
 .frow{overflow:hidden}.frow.hid{display:none}
 .ffold .ic{transition:transform .2s var(--ease-out)}
+
+/* Folders: a quiet + beside the heading, Notion style */
+.dhead{display:flex;align-items:center;justify-content:space-between;margin:16px 4px 4px 12px}
+.drawer .dhead h4{margin:0}
+.dplus{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--mut)}
+.dplus:active{background:var(--surface)}
+
+/* Folder shades: subfolders take one of three shades of their colour (the side menu stays plain) */
+.k-work.t1{--kind:light-dark(#1f6f9e,#7cc0ea)}.k-work.t2{--kind:light-dark(#4d8a2a,#a6d67c)}.k-work.t3{--kind:light-dark(#0d9488,#6ee0d3)}
+.k-life.t1{--kind:light-dark(#a8429e,#eca6e4)}.k-life.t2{--kind:light-dark(#4f5fd0,#a9b5ff)}.k-life.t3{--kind:light-dark(#9a63e0,#d8c4ff)}
+.swrow .dot,.swrow.k-life .dot{background:var(--kind)}
+
+/* Habits: sections fold */
+.hfold{display:flex;align-items:center;gap:8px;width:calc(100% - 36px);min-height:40px;padding:0;text-align:left}
+.hfold .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0}
+.hfold .ic{transition:transform 160ms var(--ease-out)}
+.hfold.shut .ic{transform:rotate(-90deg)}
+
+/* Now: the card sits in the middle of the screen with room around it; today's numbers live behind Today */
+.focus{min-height:calc(100dvh - 230px - var(--top) - var(--bottom));justify-content:flex-start}
+.focus::before{content:"";flex:1 1 0;max-height:12vh}
+.page:has(.todaypanel) .focus{min-height:0}.page:has(.todaypanel) .focus::before{display:none}
+.focus .ffoot{margin-top:auto;border-top:none;padding-top:20px}
+.todaypanel{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 18px 12px;animation:rise 200ms var(--ease-out) both}
+.todaypanel .tbar{margin:2px auto 4px}
+.todaypanel .modes{padding:2px 0 0;animation:none}
+.modesq{margin:8px 0 0}

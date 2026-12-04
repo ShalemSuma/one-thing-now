@@ -32,7 +32,7 @@ export function switchGroups(data, plan, currentId, today = iso(new Date())) {
     if (id === currentId || !openTask(t)) continue;
     const start = (plan.byId[id] && plan.byId[id].start) || '';
     const g = start && start <= today ? 'today' : start && start <= weekEnd ? 'week' : 'later';
-    groups[g].push({ id, title: t.title, step: openSteps(t)[0].text, kind: t.kind === 'life' ? 'life' : 'work', due: t.due || '' });
+    groups[g].push({ id, title: t.title, step: openSteps(t)[0].text, kind: t.kind === 'life' ? 'life' : 'work', list: t.list, due: t.due || '' });
   }
   return groups;
 }

@@ -47,8 +47,8 @@ export function drawer(app) {
   <aside class="drawer${still}" aria-label="Lists">
     <h2>Tasks</h2>
     ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
-    <h4>Folders</h4>${folders.map(f => folderRow(app, f, shut)).join('')}
-    <button class="ditem dnew" data-act="drawer:newfolder">${icon('plus')}<span>New folder</span></button>
+    <div class="dhead"><h4>Folders</h4><button class="dplus" data-act="drawer:newfolder" aria-label="New folder">${icon('plus', 18)}</button></div>
+    ${folders.map(f => folderRow(app, f, shut)).join('')}
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
       ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}
     <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, SUGGESTED } from '../www/js/habits.js';
+import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
 
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // Dec 2026; the 2nd is a Wednesday
 const H = cleanHabits([
@@ -64,4 +64,38 @@ test('notifications for time habits on their days, with a Done action', () => {
   assert.equal(list.find(n => n.title === 'Vitamins').body, 'Tap Done when it is done');
   const done = logHabit(data(), 'str', true, at(2, 21));
   assert.ok(!habitNotifications(done, at(2, 22)).some(n => n.schedule.at.getDate() === 2));
+});
+
+const W = cleanHabits([{ id: 'wat', name: 'Water', type: 'every', time: '09:00', until: '21:00', every: 90, days: [1, 2, 3, 4, 5] }]);
+const water = (log = []) => ({ habits: W, habitLog: log, days: {} });
+
+test('interval habits: cleaned with sane limits; slots from the start time to the end time', () => {
+  const [w] = W;
+  assert.deepEqual([w.type, w.time, w.until, w.every], ['every', '09:00', '21:00', 90]);
+  const c = cleanHabits([{ type: 'every', every: 2, until: 'x' }])[0];
+  assert.deepEqual([c.every, c.until], [15, '21:00']);
+  assert.deepEqual(slotsOf(w).map(m => `${Math.floor(m / 60)}:${m % 60}`), ['9:0', '10:30', '12:0', '13:30', '15:0', '16:30', '18:0', '19:30', '21:0']);
+  assert.ok(HABIT_TYPES.includes('every'));
+});
+
+test('interval habits come back each interval until answered, without piling up', () => {
+  assert.deepEqual(dueNow(water(), at(2, 8, 59)), []);
+  assert.deepEqual(dueNow(water(), at(2, 9)).map(h => h.id), ['wat']);
+  assert.deepEqual(dueNow(water(), at(2, 12, 40)).map(h => h.id), ['wat'], 'missed slots show once, not three times');
+  const d = logHabit(water(), 'wat', true, at(2, 9, 10));
+  assert.deepEqual(dueNow(d, at(2, 10)), [], 'done for this slot');
+  assert.deepEqual(dueNow(d, at(2, 10, 30)).map(h => h.id), ['wat'], 'the next slot');
+  const skipped = logHabit(d, 'wat', false, at(2, 10, 31));
+  assert.deepEqual(dueNow(skipped, at(2, 11)), []);
+  assert.deepEqual(dueNow(water(), at(2, 23)), [], 'gone once the window and one interval are over');
+  assert.deepEqual(dueNow(water(), at(5, 12)), [], 'not on Saturday');
+});
+
+test('interval habits remind at each slot over the next two days', () => {
+  const list = habitNotifications(water(), at(2, 20));
+  assert.deepEqual(list.filter(n => n.schedule.at.getDate() === 2).map(n => n.schedule.at.getHours()), [21]);
+  assert.equal(list.filter(n => n.schedule.at.getDate() === 3).length, 9);
+  assert.ok(!list.some(n => n.schedule.at.getDate() > 3));
+  assert.equal(new Set(list.map(n => n.id)).size, list.length);
+  assert.equal(list[0].extra.habitId, 'wat');
 });

@@ -9,7 +9,7 @@ import { splitStep } from '../ai.js';
 import { parseD, fmtDay, fmtTime, iso } from '../dates.js';
 import { icon } from './icons.js';
 import { nowItems } from './lists.js';
-import { esc, status, topbar, MENU } from './util.js';
+import { esc, status, topbar, MENU, kindClass } from './util.js';
 import { wait, haptic } from './motion.js';
 import { modeOf, setMode, LOW_STEP_MAX } from '../daymode.js';
 import { PACE, recordPace } from '../pace.js';
@@ -23,7 +23,9 @@ import { shortLabel } from '../folders.js';
 
 const CELEBRATE_MS = 650;
 
-const LABEL = { go: 'Due', soon: 'Tight · due', late: "Won't fit · due", over: 'Still open · was due' };
+// "Won't fit" is not repeated here: the Make it fit line at the bottom already says it, once.
+const LABEL = { go: 'Due', soon: 'Tight · due', late: 'Due', over: 'Still open · was due' };
+const SHOWN = { late: 'go' };
 const MODE_LABEL = { normal: 'Normal day', low: 'Low energy', pause: 'Pause day' };
 const MODE_ICON = { normal: 'sunrise', low: 'heart', pause: 'moon' };
 const CHEERS = ['Nice.', 'One less.', 'Done. Breathe.', 'Good work.', 'That counts.'];
@@ -41,13 +43,12 @@ export function current(data) {
   return t ? { t, p: plan.byId[id] || { status: 'none' }, s: openSteps(t)[0], plan, pinned: !!pinned } : null;
 }
 
-const kindCls = t => (t.kind === 'life' ? 'k-life' : 'k-work');
 
 /** One quiet line: a kind-coloured dot and the deadline, coloured only when it needs attention. */
 function stateLine(t, p) {
   if (p.status === 'none') return `<span class="due">No deadline · ${esc(shortLabel(t.list))}</span>`;
   const due = `${fmtDay(parseD(t.due))}${t.time ? ' ' + fmtTime(t.time) : ''}`;
-  return `<span class="due s-${p.status}">${LABEL[p.status]} ${esc(due)}</span>`;
+  return `<span class="due s-${SHOWN[p.status] || p.status}">${LABEL[p.status]} ${esc(due)}</span>`;
 }
 
 /** Which block you are in and what is left of it: "After lunch · 1 h 40 left". */
@@ -93,14 +94,21 @@ function trailNav(tr, look) {
     <button class="ib sm" data-act="now:look" data-d="1"${look >= tr.next.length ? ' disabled' : ''} aria-label="Next steps">${icon('right', 18)}</button></div>`;
 }
 
-/** Today's time and block, in one quiet line under everything else. */
-function dayLine(data, plan, p) {
-  if (p.start && p.start > iso(new Date())) return `<p class="dayline">Today's time is used. This is next, if you want to keep going.</p>`;
+/** Today's planned time and the block you are in: shown when you tap Today, not on the main screen. */
+function todayPanel(data, mode) {
+  const plan = schedule(data);
   const w = plan.today.work.planned, l = plan.today.life.planned;
   const parts = [w && `<b class="w">${fmtMin(w)}</b> work`, l && `<b class="l">${fmtMin(l)}</b> personal`].filter(Boolean);
   const blk = blockLine(data);
-  return parts.length || blk ? `<p class="dayline">${parts.length ? `Today ${parts.join(' · ')}` : ''}${parts.length && blk ? ' · ' : ''}${blk}</p>` : '';
+  const bar = w + l ? `<div class="tbar"><div class="bar">${w ? `<i class="w" style="flex:${w}"></i>` : ''}${l ? `<i class="l" style="flex:${l}"></i>` : ''}</div></div>` : '';
+  return `<div class="todaypanel">
+    <p class="dayline">${parts.length ? `Planned today: ${parts.join(' · ')}` : 'Nothing planned for today.'}</p>
+    ${bar}${blk ? `<p class="dayline">${blk}</p>` : ''}
+    ${modePicker(mode)}</div>`;
 }
+
+/** Only when the task shown is for a later day: say so, quietly. */
+const laterLine = p => (p.start && p.start > iso(new Date()) ? '<p class="dayline">Today\'s time is used. This is next, if you want to keep going.</p>' : '');
 
 export function view(app) {
   const { data } = app;
@@ -108,7 +116,7 @@ export function view(app) {
   const undated = needsDeadline(data.tasks).length;
   const nudge = undated ? `<button class="link" data-act="ask:open">${icon('calendar', 16)}Add deadlines (${undated} without)</button>` : '';
   const mode = modeOf(data);
-  const head = topbar('Now', { left: MENU, right: modeButton(mode) }) + (app.ui.modeOpen ? modePicker(mode) : '') + habitStrip(app);
+  const head = topbar('Now', { left: MENU, right: modeButton(mode, app.ui.modeOpen) }) + (app.ui.modeOpen ? todayPanel(data, mode) : '') + habitStrip(app);
   if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
   if (!c) return `${head}${paceRow(app)}${breakCard(app)}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
@@ -124,7 +132,7 @@ export function view(app) {
     <p class="ftitle">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
     ${progress(t, est)}`;
-  return `${head}<section class="focus ${kindCls(t)}${fresh && look === 0 ? ' fresh' : ''}">
+  return `${head}<section class="focus ${kindClass(t, data.lists)}${fresh && look === 0 ? ' fresh' : ''}">
     ${mode === 'low' ? '<p class="lowline">Low-energy day: short steps first, half the time.</p>' : ''}
     <div class="fcard${look !== 0 ? ' looking' : ''}">${card}</div>
     ${trailNav(tr, look)}
@@ -139,14 +147,14 @@ export function view(app) {
     ${breakCard(app)}
     ${staleCard(app, t.id)}
     ${status(app.msg)}
-    <div class="ffoot">${dayLine(data, plan, p)}${overloadLine(plan)}${nudge}</div>
+    ${laterLine(p) || overloadLine(plan) || nudge ? `<div class="ffoot">${laterLine(p)}${overloadLine(plan)}${nudge}</div>` : ''}
   </section>`;
 }
 
 const stepCount = t => (t.steps.length > 1 ? ` · ${t.steps.filter(x => x.done).length}/${t.steps.length}` : '');
 
-const modeButton = mode => `<button class="modechip m-${mode}" data-act="now:modes" aria-expanded="false" aria-label="How is today? ${MODE_LABEL[mode]}">${icon(MODE_ICON[mode], 16)}${mode === 'normal' ? 'Today' : MODE_LABEL[mode]}</button>`;
-const modePicker = mode => `<div class="modes" role="group" aria-label="How is today?">${Object.keys(MODE_LABEL).map(m =>
+const modeButton = (mode, open) => `<button class="modechip m-${mode}" data-act="now:modes" aria-expanded="${!!open}" aria-label="How is today? ${MODE_LABEL[mode]}">${icon(MODE_ICON[mode], 16)}${mode === 'normal' ? 'Today' : MODE_LABEL[mode]}</button>`;
+const modePicker = mode => `<p class="small mut modesq">How is today?</p><div class="modes" role="group" aria-label="How is today?">${Object.keys(MODE_LABEL).map(m =>
   `<button class="chip" aria-pressed="${m === mode}" data-act="now:setmode" data-m="${m}">${icon(MODE_ICON[m], 15)}${MODE_LABEL[m]}</button>`).join('')}</div>`;
 
 /** After Done: one optional tap for how long the step really took. Ignored means "as planned". */

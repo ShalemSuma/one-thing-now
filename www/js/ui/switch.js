@@ -3,7 +3,7 @@ import { schedule } from '../schedule.js';
 import { switchGroups, switchTo, backToPlan } from '../focus.js';
 import { parseD, fmtDay } from '../dates.js';
 import { icon } from './icons.js';
-import { esc } from './util.js';
+import { esc, kindClass } from './util.js';
 import { closeSheet } from './motion.js';
 
 const LATER_MAX = 30;
@@ -11,8 +11,8 @@ const GROUPS = [['today', 'Today'], ['week', 'This week'], ['later', 'Later']];
 
 const matches = (x, q) => !q || `${x.title} ${x.step}`.toLowerCase().includes(q);
 
-function row(x) {
-  return `<li><button class="swrow k-${x.kind}" data-act="switch:pick" data-id="${x.id}">
+function row(x, lists) {
+  return `<li><button class="swrow ${kindClass(x, lists)}" data-act="switch:pick" data-id="${x.id}">
     <span class="dot" aria-hidden="true"></span>
     <span class="tx"><b>${esc(x.title)}</b><span class="small mut">${esc(x.step)}${x.due ? ` · due ${esc(fmtDay(parseD(x.due)))}` : ''}</span></span>
     ${icon('right', 16)}</button></li>`;
@@ -24,7 +24,7 @@ export function switchSheet(app, currentId) {
   const groups = switchGroups(app.data, schedule(app.data), currentId);
   const body = GROUPS.map(([k, name]) => {
     const items = groups[k].filter(x => matches(x, q)).slice(0, k === 'later' ? LATER_MAX : undefined);
-    return items.length ? `<p class="ghead">${name}</p><ul class="list swlist">${items.map(row).join('')}</ul>` : '';
+    return items.length ? `<p class="ghead">${name}</p><ul class="list swlist">${items.map(x => row(x, app.data.lists)).join('')}</ul>` : '';
   }).join('');
   return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
   <section class="sheet swsheet" role="dialog" aria-label="Switch to another task"><div class="grab" aria-hidden="true"></div>

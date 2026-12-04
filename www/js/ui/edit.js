@@ -5,7 +5,7 @@ import { minsOf } from '../plan.js';
 import { addList } from '../checklists.js';
 import { REMINDERS } from '../notify.js';
 import { icon } from './icons.js';
-import { esc, val, $, options, status } from './util.js';
+import { esc, val, $, options, status, kindClass } from './util.js';
 import { startAsk } from './ask.js';
 import { folderTree } from '../folders.js';
 
@@ -41,12 +41,12 @@ export function view(app) {
   const back = isNew ? 'sheet' : 'tasks';
   const minutes = d.steps.filter(s => !s.done).reduce((a, s) => a + (Number(s.est) || 0), 0);
   return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>
-      <span class="dchip ${d.kind === 'life' ? 'k-life' : 'k-work'}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
+      <span class="dchip ${kindClass(d, app.data.lists)}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
       <span class="sp"></span>
       ${isNew ? '' : `<button class="ib" data-act="edit:del" aria-label="Delete task">${icon('trash')}</button>`}</header>
     ${app.ui.confirmDel ? `<div class="confirm"><p style="margin:0 0 10px">Delete "${esc(d.title)}" for good?</p><div class="row"><button class="btn danger" data-act="edit:delyes">Delete</button><button class="btn" data-act="edit:delno">Keep</button></div></div>` : ''}
     <div class="dhead">
-      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb ${d.kind === 'life' ? 'k-life' : 'k-work'}" data-act="edit:complete" aria-label="Mark task done"></button>`}
+      ${isNew || d.done ? '<span style="width:12px"></span>' : `<button class="cb ${kindClass(d, app.data.lists)}" data-act="edit:complete" aria-label="Mark task done"></button>`}
       <div class="dates">
         <label class="dchip${d.due ? '' : ' none'}">${icon('calendar', 16)}<input id="e-due" type="date" value="${esc(d.due)}" aria-label="Hard deadline"></label>
         <label class="dchip${d.time ? '' : ' none'}">${icon('clock', 16)}<input id="e-time" type="time" value="${esc(d.time)}" aria-label="Time"></label>

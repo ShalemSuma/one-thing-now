@@ -94,3 +94,17 @@ export function findFolder(lists, typed) {
 
 /** A short name for chips and rows: the folder and the one it is in ("Verite › Pensions"). */
 export const shortLabel = path => parts(path).slice(-2).join(' › ');
+
+export const TONES = 3;
+
+/**
+ * Which shade of its colour a folder gets: 0 for top folders (and the Inbox), 1..TONES for the folders
+ * inside a top folder, in the order they were made. Folders deeper down take their parent's shade.
+ */
+export function toneOf(lists, path) {
+  const p = parts(path);
+  if (p.length < 2) return 0;
+  const sub = p.slice(0, 2).join(SEP), top = p[0];
+  const siblings = withAncestors([...lists, sub]).filter(l => parentOf(l) === top);
+  return (siblings.indexOf(sub) % TONES) + 1;
+}

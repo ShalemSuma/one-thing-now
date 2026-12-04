@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, MAX_DEPTH } from '../www/js/folders.js';
+import { cleanPath, leaf, parentOf, inFolder, withAncestors, folderTree, addFolder, renameFolder, deleteFolder, findFolder, pathLabel, toneOf, MAX_DEPTH } from '../www/js/folders.js';
 import { blank, normalize } from '../www/js/store.js';
 import { newTask, listKind, filterTasks } from '../www/js/tasks.js';
 
@@ -91,4 +91,14 @@ test('findFolder: typed ~verite finds Work/Verite; full paths and new names pass
   assert.equal(findFolder(lists, 'Gifts'), 'Gifts');
   assert.equal(findFolder([...lists, 'Personal/Verite'], 'verite'), 'Work/Verite', 'two matches: the first one');
   assert.equal(findFolder(lists, ''), '');
+});
+
+test('toneOf: top folders keep the base colour; subfolders take one of three shades, folders inside follow theirs', () => {
+  const lists = ['Inbox', 'Work', 'Personal', 'Work/Verite', 'Personal/Philosophy', 'Personal/Coursera', 'Personal/Job hunting', 'Personal/Philosophy/Kant', 'Personal/Extra'];
+  const t = p => toneOf(lists, p);
+  assert.deepEqual([t('Inbox'), t('Work'), t('Personal'), t('')], [0, 0, 0, 0]);
+  assert.deepEqual([t('Work/Verite'), t('Personal/Philosophy'), t('Personal/Coursera'), t('Personal/Job hunting')], [1, 1, 2, 3]);
+  assert.equal(t('Personal/Philosophy/Kant'), 1);
+  assert.equal(t('Personal/Extra'), 1, 'a fourth subfolder starts the shades again');
+  assert.equal(t('Personal/New'), 2, 'a folder not in the list yet goes after the others');
 });
