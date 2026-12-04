@@ -199,8 +199,15 @@ export function habitNotifications(data, now = new Date(), hashId = s => s) {
 const BREAK_DELAY_MS = 1500, BREAK_ID_BASE = 2000000000;
 
 /** A between-tasks break as a notification to show now (for when a step is ticked off outside the app, e.g. the widget). */
+/** A between-tasks reminder's id: one per habit a day, so a later one replaces it and it can be cleared once done. */
+export function breakId(h, date) {
+  let x = 7;
+  for (const c of `break:${h.id}:${date}`) x = (x * 31 + c.charCodeAt(0)) | 0;
+  return BREAK_ID_BASE + (Math.abs(x) % 100000000);
+}
+
 export function breakNotification(data, h, now = new Date()) {
   const date = habitDay(now), s = hasPlan(h) && currentSet(data, h, date);
-  return { id: BREAK_ID_BASE + (now.getTime() % 100000000), title: s ? s.name : h.name, body: s ? setLabel(s) : h.min ? `Between tasks · ${h.min} min` : 'Between tasks',
+  return { id: breakId(h, date), title: s ? s.name : h.name, body: s ? setLabel(s) : h.min ? `Between tasks · ${h.min} min` : 'Between tasks',
     actionTypeId: 'HABIT', extra: { habitId: h.id, date }, schedule: { at: new Date(now.getTime() + BREAK_DELAY_MS), allowWhileIdle: true } };
 }

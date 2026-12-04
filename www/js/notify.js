@@ -5,8 +5,8 @@ import { schedule } from './schedule.js';
 import { openSteps, minsOf } from './plan.js';
 import { modeOf } from './daymode.js';
 import { agenda } from './agenda.js';
-import { habitNotifications } from './habits.js';
-import { deferred } from './pause.js';
+import { habitNotifications, cleanHabits, dueNow, slotsOf, habitDay, breakId } from './habits.js';
+import { deferred, activePause } from './pause.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30)' };
@@ -91,6 +91,31 @@ export function wanted(data, now = new Date()) {
   return later.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);
 }
 
+/** Which habit each reminder id (today's and yesterday's, at full or half pace) was for. */
+function habitIds(data, now) {
+  const today = startOfDay(now), dates = [...new Set([iso(today), iso(addDays(today, -1)), habitDay(now)])];
+  const out = new Map();
+  for (const h of cleanHabits(data.habits)) {
+    for (const date of dates) {
+      out.set(hashId(`habit:${h.id}:${date}`), h.id);
+      out.set(breakId(h, date), h.id);
+      if (h.type !== 'every') continue;
+      for (const every of [h.every, h.every * 2]) slotsOf({ ...h, every }).forEach(m => out.set(hashId(`habit:${h.id}:${date}:${m}`), h.id));
+    }
+  }
+  return out;
+}
+
+/**
+ * Habit reminders still on screen for habits that are no longer due (done or skipped in the app, or their time
+ * has gone): these are taken off. Task reminders and anything not ours stay. While paused, nothing is touched.
+ */
+export function staleHabitAlerts(data, delivered, now = new Date()) {
+  if (activePause(data, now)) return [];
+  const owner = habitIds(data, now), due = new Set(dueNow(data, now).map(h => h.id));
+  return (delivered || []).filter(n => owner.has(n.id) && !due.has(owner.get(n.id)));
+}
+
 /** The Done button on habit reminders. */
 export async function registerActions() {
   const ln = plugin('LocalNotifications');
@@ -127,4 +152,15 @@ export async function reconcile(data) {
     const list = wanted(data).map(({ kind, ...n }) => n); // `kind` is ours, not the plugin's
     if (list.length) await ln.schedule({ notifications: list });
   } catch (e) { console.error('reminder scheduling failed', e); }
+  await clearAnswered(ln, data);
+}
+
+/** Take done habits' reminders off the notification screen. Never throws. */
+async function clearAnswered(ln, data) {
+  if (!ln.getDeliveredNotifications || !ln.removeDeliveredNotifications) return;
+  try {
+    const shown = await ln.getDeliveredNotifications();
+    const stale = staleHabitAlerts(data, shown.notifications);
+    if (stale.length) await ln.removeDeliveredNotifications({ notifications: stale });
+  } catch (e) { console.error('clearing done habit reminders failed', e); }
 }

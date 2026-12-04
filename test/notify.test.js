@@ -74,3 +74,20 @@ test('a reminder that would ring while paused rings when the pause ends', async 
   assert.equal(n.schedule.at.getTime(), new Date(2026, 11, 1, 11).getTime());
   assert.ok(!wanted(d, new Date(2026, 11, 1, 10, 5)).some(x => x.schedule.at < new Date(2026, 11, 1, 11) && x.schedule.at.getDate() === 1), 'nothing at all rings while away');
 });
+
+test('a habit reminder already on screen goes once the habit is done (or no longer due); others stay', async () => {
+  const { cleanHabits, logHabit, breakNotification, offerBreak } = await import('../www/js/habits.js');
+  const { staleHabitAlerts } = await import('../www/js/notify.js');
+  const habits = cleanHabits([{ id: 'vit', name: 'Vitamins', type: 'time', time: '08:30' }, { id: 'wat', name: 'Water', type: 'every', time: '09:00', until: '21:00', every: 90 },
+    { id: 'brk', name: 'Stretch', type: 'break', after: 15, perDay: 3 }]);
+  const d = { ...blank(), habits };
+  const sent = wanted(d, new Date(2026, 11, 2, 7)).filter(n => n.actionTypeId === 'HABIT');
+  const vit = sent.find(n => n.title === 'Vitamins'), wat = sent.find(n => n.title === 'Water');
+  const at10 = new Date(2026, 11, 2, 10), brkN = breakNotification(d, habits[2], at10);
+  const shown = [vit, wat, brkN, { id: 42, title: 'Call bank' }].map(n => ({ id: n.id, title: n.title }));
+  const offered = offerBreak(d, 'brk', at10);
+  assert.deepEqual(staleHabitAlerts(offered, shown, at10).map(n => n.title), [], 'all still due');
+  const done = logHabit(logHabit(logHabit(offered, 'vit', true, at10), 'wat', true, at10), 'brk', true, at10);
+  assert.deepEqual(staleHabitAlerts(done, shown, at10).map(n => n.title).sort(), ['Stretch', 'Vitamins', 'Water'], 'the task reminder stays');
+  assert.equal(breakNotification(d, habits[2], new Date(2026, 11, 2, 15)).id, brkN.id, 'a break reminder has one id a day, so it can be found again');
+});
