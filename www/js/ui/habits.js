@@ -29,7 +29,7 @@ export function metaOf(h) {
 function baseMeta(h) {
   const len = h.min ? `${h.min} min` : 'no time';
   if (h.type === 'every') return `Every ${fmtMin(h.every)} · ${fmtTime(h.time)} to ${fmtTime(h.until)} · ${daysText(h.days)}`;
-  return h.type === 'time' ? `${fmtTime(h.time)} · ${len} · ${daysText(h.days)}` : `After steps of ${h.after}+ min · ${len} · up to ${h.perDay} a day`;
+  return h.type === 'time' ? `${fmtTime(h.time)} · ${len} · ${daysText(h.days)}` : `After every ${h.after} min of steps · ${len} · up to ${h.perDay} a day`;
 }
 
 const dots = (data, h) => `<span class="hdots" aria-label="This week">${weekOf(data, h.id).map(n => `<i class="${n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -46,7 +46,7 @@ const TYPE_CHIPS = [['time', 'clock', 'At a set time'], ['every', 'repeat', 'Reg
 const HINT = {
   time: 'Shows on Now from this time until the night is over, with a reminder. 0 minutes is fine for things like vitamins.',
   every: 'Comes back on Now and as a reminder at each interval, from the start time to the end time. A missed one is simply replaced by the next.',
-  break: 'Offered as a short break after you finish a step at least this long. Skipping is fine.',
+  break: 'Offered as a short break each time the steps you finish add up to this many minutes (one long step or a few short ones). Skipping is fine.',
 };
 const numField = (id, label, v, lo, hi) => `<div><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="numeric" min="${lo}" max="${hi}" value="${v}"></div>`;
 
@@ -55,7 +55,7 @@ function fieldsFor(d) {
   if (d.type === 'every') return `<div class="grid2"><div><label for="h-time">From</label><input id="h-time" type="time" value="${d.time}"></div>
       <div><label for="h-until">Until</label><input id="h-until" type="time" value="${d.until}"></div></div>
     <div class="grid2">${numField('h-every', 'Every (min)', d.every, 15, 480)}${numField('h-min', 'Takes (min)', d.min, 0, 180)}</div>`;
-  return `<div class="grid2">${numField('h-after', 'After steps of (min)', d.after, 5, 240)}${numField('h-per', 'Up to, a day', d.perDay, 1, 20)}</div>
+  return `<div class="grid2">${numField('h-after', 'After this much work (min)', d.after, 5, 240)}${numField('h-per', 'Up to, a day', d.perDay, 1, 20)}</div>
     <label for="h-min">Takes (min)</label><input id="h-min" type="number" inputmode="numeric" min="0" max="180" value="${d.min}">`;
 }
 

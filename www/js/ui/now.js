@@ -189,7 +189,7 @@ export const actions = {
     await wait(CELEBRATE_MS);
     app.msg = null;
     const shown = minsOf(c.s), at = Date.now(); // logged as the estimate: there is no timer and no question
-    const brk = breakFor(app.data, shown); // a between-tasks habit, if this step was long enough: it waits at the top
+    const brk = breakFor(app.data, shown); // a between-tasks habit, once the steps since the last one add up: it waits at the top
     const done = completeStep(app.data, c.t.id, c.s.id, shown, at);
     ctx.undoable(brk ? offerBreak(done, brk.id, new Date(at)) : done, word);
   },

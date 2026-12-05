@@ -171,3 +171,16 @@ test('set-time habits that fall while away all ring when the pause ends, not hou
   assert.equal(n[0].schedule.at.getTime(), at(2, 22).getTime());
   assert.equal(wanted(away, at(2, 17, 5)).find(x => x.title === 'Stretch').schedule.at.getTime(), at(2, 23).getTime(), 'one after the pause keeps its time');
 });
+
+test('between-task habits add up short steps: several small ones in a row count once they reach the minutes', () => {
+  const step = (d, mins, h, m) => ({ ...d, log: [...(d.log || []), { taskId: 't', text: 's', est: mins, actual: mins, date: '2026-12-02', at: at(2, h, m).getTime() }] });
+  const two = step(step(data(), 5, 10, 0), 5, 10, 6); // 10 min done so far
+  assert.equal(breakFor(two, 5, at(2, 10, 12)).id, 'set', '5 + 5 + this 5 = 15');
+  assert.equal(breakFor(two, 4, at(2, 10, 12)), null, '14 is not yet 15');
+  const offered = offerBreak(step(two, 5, 10, 12), 'set', at(2, 10, 12));
+  const answered = logHabit(offered, 'set', true, at(2, 10, 15));
+  assert.equal(breakFor(answered, 10, at(2, 10, 30)), null, 'counting starts again after a break');
+  assert.equal(breakFor(step(answered, 5, 10, 20), 10, at(2, 10, 30)).id, 'set');
+  const yesterday = { ...data(), log: [{ taskId: 't', text: 's', est: 10, actual: 10, date: '2026-12-01', at: at(1, 22).getTime() }] };
+  assert.equal(breakFor(yesterday, 5, at(2, 10)), null, 'only today counts');
+});

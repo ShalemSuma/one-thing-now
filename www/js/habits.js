@@ -130,10 +130,22 @@ export const cleanOffers = raw => Object.fromEntries(Object.entries(raw && typeo
   .filter(([k, v]) => typeof k === 'string' && k.length <= 30 && Number.isFinite(v) && v > 0).slice(0, MAX_HABITS));
 
 /** The between-task habit to offer after a step of `stepMin` minutes, or null. The least-done one today goes first. */
+/**
+ * Minutes of steps done today since this habit last came up (offered, done or skipped), so a run of short steps
+ * adds up to a break just like one long step.
+ */
+function workedSince(data, h, date) {
+  const offered = (data.habitOffers || {})[h.id] || 0;
+  const answered = Math.max(0, ...logOf(data).filter(l => l.habitId === h.id && l.date === date).map(l => l.at || 0));
+  const since = Math.max(offered, answered, slotAt(date, DAY_TURN).getTime());
+  return (Array.isArray(data.log) ? data.log : []).filter(l => l && l.at > since && habitDay(new Date(l.at)) === date)
+    .reduce((sum, l) => sum + (Number(l.actual) || Number(l.est) || 0), 0);
+}
+
 export function breakFor(data, stepMin, now = new Date()) {
   const date = habitDay(now);
   if (modeOf(data, parseD(date)) === 'pause' || activePause(data, now)) return null;
-  const fits = cleanHabits(data.habits).map(h => effective(h, halfOnDate(data, date))).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin >= h.after && doneOn(data, h.id, date) < h.perDay);
+  const fits = cleanHabits(data.habits).map(h => effective(h, halfOnDate(data, date))).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin + workedSince(data, h, date) >= h.after && doneOn(data, h.id, date) < h.perDay);
   return fits.sort((a, b) => doneOn(data, a.id, date) - doneOn(data, b.id, date))[0] || null;
 }
 
