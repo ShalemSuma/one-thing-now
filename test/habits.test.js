@@ -144,23 +144,22 @@ test('half intensity, for today only: regular habits come half as often, between
 
 test('paused: nothing is due, no break is offered, and no reminder comes while away', async () => {
   const { startPause } = await import('../www/js/pause.js');
+  const { wanted } = await import('../www/js/notify.js');
   const d = startPause(water(), 60, at(2, 10, 20)); // out 10:20-11:20; the 10:30 slot falls inside
   assert.deepEqual(dueNow(d, at(2, 10, 40)), []);
   assert.equal(breakFor(startPause(data(), 60, at(2, 10)), 30, at(2, 10, 5)), null);
-  const times = habitNotifications(d, at(2, 10, 21)).filter(n => n.schedule.at.getDate() === 2).map(n => `${n.schedule.at.getHours()}:${n.schedule.at.getMinutes()}`);
-  assert.equal(times[0], '11:30', 'the clock stopped while away: 10 min were left to 10:30, so it comes 10 min after 11:20');
-  assert.ok(!times.some(t => t.startsWith('10:')));
+  const rings = wanted({ ...d, tasks: [], holidays: '', settings: {} }, at(2, 10, 21)).filter(n => n.extra && n.extra.habitId === 'wat' && n.schedule.at.getDate() === 2)
+    .map(n => `${n.schedule.at.getHours()}:${n.schedule.at.getMinutes()}`);
+  assert.deepEqual(rings.slice(0, 2), ['11:20', '12:0'], 'the 10:30 one waits for 11:20; the rest keep their times');
 });
 
-test('back from a pause, interval habits carry on as if the clock had stopped; set-time ones are waiting', async () => {
+test('back from a pause, everything that fell while away is waiting; nothing is pushed later', async () => {
   const { startPause, endPause } = await import('../www/js/pause.js');
   const back = endPause(startPause(logHabit(water(), 'wat', true, at(2, 9, 5)), 60, at(2, 10, 20)), at(2, 10, 50)); // out 30 min
-  assert.deepEqual(dueNow(back, at(2, 10, 55)), [], 'the 10:30 slot now falls at 11:00');
-  assert.deepEqual(dueNow(back, at(2, 11, 1)).map(h => h.id), ['wat']);
-  const first = habitNotifications(back, at(2, 10, 51)).filter(n => n.schedule.at.getDate() === 2)[0];
-  assert.equal(first.schedule.at.getTime(), at(2, 11).getTime());
+  assert.deepEqual(dueNow(back, at(2, 10, 50)).map(h => h.id), ['wat'], 'the 10:30 slot is due the moment you are back');
+  assert.deepEqual(dueNow(logHabit(back, 'wat', true, at(2, 10, 51)), at(2, 11, 30)), [], 'answered: the next is the usual 12:00');
   const vit = endPause(startPause(data(), 60, at(2, 8)), at(2, 9)); // vitamins at 8:30 fell inside
-  assert.deepEqual(dueNow(vit, at(2, 9)).map(h => h.id), ['vit'], 'set-time habits keep their time: due the moment you are back');
+  assert.deepEqual(dueNow(vit, at(2, 9)).map(h => h.id), ['vit'], 'set-time habits keep their time too');
 });
 
 test('set-time habits that fall while away all ring when the pause ends, not hours later', async () => {

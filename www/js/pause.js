@@ -1,7 +1,7 @@
 // Pause everything: out for a while, so no tasks, no habits and no reminders until you are back.
 // Stored as spans of time in data.pauses ([{ from, to }] in ms, oldest first); the last one is open while `to`
-// is still ahead. Time away is kept (a few days of it) so habits can carry on where they stopped and the
-// day's blocks can give up the time that was spent away. Pure.
+// is still ahead. Anything due while away (habits, reminders) waits for the end of the pause. Time away is kept
+// (a few days of it) so the day's blocks can give up the time that was spent away. Pure.
 
 export const PAUSE_DEFAULT = 60;
 export const PAUSE_CHOICES = [30, 60, 120, 180];
