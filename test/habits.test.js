@@ -92,10 +92,10 @@ test('interval habits come back each interval until answered, without piling up'
   assert.deepEqual(dueNow(water(), at(5, 12)), [], 'not on Saturday');
 });
 
-test('interval habits remind at each slot over the next two days', () => {
-  const list = habitNotifications(water(), at(2, 20));
+test('interval habits remind at the next slot, today and tomorrow', () => {
+  const list = habitNotifications(logHabit(water(), 'wat', true, at(2, 19, 35)), at(2, 20));
   assert.deepEqual(list.filter(n => n.schedule.at.getDate() === 2).map(n => n.schedule.at.getHours()), [21]);
-  assert.equal(list.filter(n => n.schedule.at.getDate() === 3).length, 9);
+  assert.deepEqual(list.filter(n => n.schedule.at.getDate() === 3).map(n => n.schedule.at.getHours()), [9], 'the first; the rest follow as each is answered');
   assert.ok(!list.some(n => n.schedule.at.getDate() > 3));
   assert.equal(new Set(list.map(n => n.id)).size, list.length);
   assert.equal(list[0].extra.habitId, 'wat');
@@ -131,8 +131,8 @@ test('half intensity, for today only: regular habits come half as often, between
   const nine = logHabit(d, 'wat', true, at(2, 9, 5));
   assert.deepEqual(dueNow(nine, at(2, 10, 31)), [], 'no 10:30 slot today');
   assert.deepEqual(dueNow(nine, at(2, 12, 1)).map(h => h.id), ['wat'], '12:00 is still one');
-  assert.equal(habitNotifications(d, at(2, 8)).filter(n => n.schedule.at.getDate() === 2).length, 5);
-  assert.equal(habitNotifications(d, at(2, 8)).filter(n => n.schedule.at.getDate() === 3).length, 9, 'tomorrow full again');
+  assert.equal(habitNotifications(logHabit(d, 'wat', true, at(2, 9, 5)), at(2, 9, 5)).find(n => n.schedule.at.getDate() === 2).schedule.at.getHours(), 12, 'half: the next is 12:00, not 10:30');
+  assert.equal(slotsOf(effective(W[0], halfOn(d, at(3, 10)))).length, 9, 'tomorrow full again');
   const b = effective(H[3], ['break']);
   assert.deepEqual([b.after, b.perDay], [30, 1]);
   const hb = setHalf(data(), 'break', true, at(2, 10));
@@ -145,12 +145,12 @@ test('half intensity, for today only: regular habits come half as often, between
 test('paused: nothing is due, no break is offered, and no reminder comes while away', async () => {
   const { startPause } = await import('../www/js/pause.js');
   const { wanted } = await import('../www/js/notify.js');
-  const d = startPause(water(), 60, at(2, 10, 20)); // out 10:20-11:20; the 10:30 slot falls inside
+  const d = startPause(logHabit(water(), 'wat', true, at(2, 9, 5)), 60, at(2, 10, 20)); // out 10:20-11:20; the 10:30 slot falls inside
   assert.deepEqual(dueNow(d, at(2, 10, 40)), []);
   assert.equal(breakFor(startPause(data(), 60, at(2, 10)), 30, at(2, 10, 5)), null);
   const rings = wanted({ ...d, tasks: [], holidays: '', settings: {} }, at(2, 10, 21)).filter(n => n.extra && n.extra.habitId === 'wat' && n.schedule.at.getDate() === 2)
     .map(n => `${n.schedule.at.getHours()}:${n.schedule.at.getMinutes()}`);
-  assert.deepEqual(rings.slice(0, 2), ['11:20', '12:0'], 'the 10:30 one waits for 11:20; the rest keep their times');
+  assert.deepEqual(rings, ['11:20'], 'the 10:30 one waits for 11:20 (the next is set once it is answered)');
 });
 
 test('back from a pause, everything that fell while away is waiting; nothing is pushed later', async () => {

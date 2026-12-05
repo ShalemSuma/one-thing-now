@@ -156,6 +156,23 @@ export function weekOf(data, id, now = new Date()) {
 }
 
 /** Reminders for time habits over the coming week and interval habits over the next two days, with a Done button. */
+/**
+ * An interval habit's one reminder to have waiting on a day: the next slot, but only once the last one that rang
+ * has been answered (done or skipped). Unanswered, the next would just repeat the same set, so it waits: answering
+ * (in the app or from the notification) schedules the one after. A slot that fell inside a pause still going on
+ * stays as the reminder, to ring when the pause ends.
+ */
+function nextReminder(data, h, date, now) {
+  const slots = slotsOf(h).map(m => ({ slot: m, at: slotAt(date, m) }));
+  const rang = slots.filter(x => x.at <= now), last = rang[rang.length - 1];
+  const windowOver = last && now.getTime() >= slotAt(date, toMin(h.until)).getTime() + h.every * MIN_MS;
+  if (last && !windowOver && !answeredSince(data, h.id, date, last.at.getTime())) {
+    const p = activePause(data, now);
+    return p && last.at.getTime() >= p.from ? last : null;
+  }
+  return slots.find(x => x.at > now) || null;
+}
+
 export function habitNotifications(data, now = new Date(), hashId = s => s) {
   const out = [];
   const plain = h => (h.min ? `${h.min} min` : 'Tap Done when it is done');
@@ -177,8 +194,8 @@ export function habitNotifications(data, now = new Date(), hashId = s => s) {
         const when = slotAt(date, toMin(h.time)); // one that falls while away rings when the pause ends (notify.js)
         if (when > now && !answeredOn(data, h.id, date)) note(h, date, when, `habit:${h.id}:${date}`);
       } else {
-        const coming = slotsOf(h).map(m => [m, slotAt(date, m)]).filter(([, w]) => w > now);
-        coming.forEach(([m, w], k) => note(h, date, w, `habit:${h.id}:${date}:${m}`, k));
+        const next = nextReminder(data, h, date, now);
+        if (next) note(h, date, next.at, `habit:${h.id}:${date}:${next.slot}`);
       }
     }
   }

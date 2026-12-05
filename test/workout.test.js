@@ -59,13 +59,20 @@ test('each Done moves to the next set; Skip keeps it; the habit rests when the s
   assert.equal(breakFor(data([], brk), 30, at(6, 12)), null, 'between-task habits follow the plan too');
 });
 
-test("reminders name the set they will be: today's go on from what is done, and stop when the sets run out", () => {
+test("the reminder names the set it will be, going on from what is done, and stops when the sets run out", () => {
   const d = logHabit(data(), 'set', true, at(7, 9, 5));
   const today = habitNotifications(d, at(7, 9, 30)).filter(n => n.schedule.at.getDate() === 7);
-  assert.deepEqual(today.map(n => [n.schedule.at.getHours(), n.title, n.body]), [
-    [10, 'Bulgarian split squat (per leg)', 'Set 2 of 2'], [11, 'Feet-elevated push-up', 'Set 1 of 1'],
-    [12, 'Suitcase hold', 'Set 1 of 2'], [13, 'Suitcase hold', 'Set 2 of 2 · optional'],
-  ]);
+  assert.deepEqual(today.map(n => [n.schedule.at.getHours(), n.title, n.body]), [[10, 'Bulgarian split squat (per leg)', 'Set 2 of 2']],
+    'only the next one: the one after it is set once this is answered');
   const sunday = habitNotifications(data(), at(6, 8)).filter(n => n.schedule.at.getDate() === 6);
   assert.deepEqual(sunday, []);
+});
+
+test('an unanswered reminder is not followed by another for the same set; answering it sets up the next', () => {
+  const d = logHabit(data(), 'set', true, at(7, 9, 5)); // 10:00 rang, nothing tapped
+  const later = habitNotifications(d, at(7, 10, 30)).filter(n => n.schedule.at.getDate() === 7);
+  assert.deepEqual(later, [], 'the 11:00 one would only repeat Set 2 of 2');
+  const answered = logHabit(d, 'set', true, at(7, 10, 40));
+  assert.deepEqual(habitNotifications(answered, at(7, 10, 40)).filter(n => n.schedule.at.getDate() === 7).map(n => [n.schedule.at.getHours(), n.title]),
+    [[11, 'Feet-elevated push-up']]);
 });
