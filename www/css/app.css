@@ -608,3 +608,13 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .dhead .dfh{margin:0;padding-left:0;flex:1}
 .dfold.dsub{margin:4px 0 0;padding-left:18px;font-size:12px}
 .ditem.fdone{color:var(--mut)}.ditem.fdone .ic{color:var(--done)}
+.mlist>li{padding:4px 10px 12px;border-bottom:1px solid var(--line)}
+.mline{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:10px 6px;border-radius:12px}
+.mline:active{background:var(--surface)}
+.mline .ldot{margin:7px 0 0;background:var(--fcol,var(--mut))}
+.mtext{display:flex;flex-direction:column;gap:2px;min-width:0}.mtext b{font-weight:600}
+.mlate .chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 6px 0 26px}
+.chip.mpick{position:relative;cursor:pointer}.chip.mpick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.chip.mdel{color:var(--mut)}
+.mstart{margin-top:20px}
+.mlate .chips{flex-wrap:nowrap;gap:6px}.mlate .chip{padding:7px 11px}.chip.mdel{margin-left:auto;padding:7px 10px}

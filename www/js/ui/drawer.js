@@ -70,7 +70,7 @@ export function drawer(app) {
     ${folderSection(app)}
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
       ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}
-    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
+    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:morning" aria-current="${app.view === 'morning'}">${icon('sunrise')}<span>Morning</span></button><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
   </aside>`;
 }
 
@@ -117,6 +117,7 @@ export const actions = {
     foldInPlace(el, next);
   },
   'drawer:newfolder': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; app.ui.sheet = { kind: 'folder', mode: 'new', path: '' }; app.msg = null; ctx.render(); setTimeout(() => { const i = document.getElementById('fd-name'); if (i) i.focus(); }, 60); },
+  'drawer:morning': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('morning'); },
   'drawer:review': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('day'); },
   'drawer:settings': async (el, app, ctx) => { await closeDrawer(); app.ui.drawer = false; ctx.go('settings'); },
 };

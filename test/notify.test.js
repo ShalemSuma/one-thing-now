@@ -13,7 +13,7 @@ test('reminder times', () => {
   assert.equal(reminderAt(newTask({ remind: 'at' })), null);
 });
 
-test('wanted: reminders, an 8:30 card with the day\'s blocks, and a reminder as each block starts', () => {
+test('wanted: reminders, an 8:30 card that opens the Morning screen, and a reminder as each block starts', () => {
   const big = { id: 's', text: 'Write intro', est: 90, done: false };
   const data = { ...blank(), holidays: '', tasks: [
     newTask({ id: 'a', title: 'Rent', due: '2026-12-20', remind: 'at', est: 10 }),
@@ -26,8 +26,9 @@ test('wanted: reminders, an 8:30 card with the day\'s blocks, and a reminder as 
   const today = list.filter(n => n.schedule.at.getDate() === 1);
   const card = today.find(n => n.kind === 'morning');
   assert.equal(card.schedule.at.getHours() * 60 + card.schedule.at.getMinutes(), 8 * 60 + 30);
-  assert.equal(card.title, 'Today: Rent');
-  assert.equal(card.body, 'After breakfast: Rent, Essay · After lunch: Essay');
+  assert.equal(card.title, 'Nothing due today');
+  assert.equal(card.body, 'Next: Rent (Sun 20 Dec). Tap to plan your day.');
+  assert.deepEqual(card.extra, { open: 'morning' });
   const blocks = today.filter(n => n.kind === 'block');
   assert.deepEqual(blocks.map(n => [n.title, n.schedule.at.getHours()]), [['After breakfast → Rent', 9], ['After lunch → Essay', 13]]);
   assert.equal(blocks[0].body, 'Open: Rent · about 10 min');
@@ -44,7 +45,7 @@ test('no day notifications on a pause day', () => {
   assert.ok(!days.some(n => n.schedule.at.getDate() === 1));
 });
 
-test('morning-of reminders go into the one 8:30 card instead of separate 8:00 notifications', () => {
+test('the 8:30 card names what is due today, and morning-of reminders go into it instead of separate notifications', () => {
   const data = { ...blank(), holidays: '', tasks: [
     newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
     newTask({ id: 'b', title: 'Send form', due: '2026-12-01', remind: 'morning', est: 10 }),
@@ -54,7 +55,7 @@ test('morning-of reminders go into the one 8:30 card instead of separate 8:00 no
   assert.ok(!list.some(n => n.schedule.at.getHours() === 8 && n.schedule.at.getMinutes() === 0), 'no 8:00 notifications');
   const cards = list.filter(n => n.kind === 'morning' && n.schedule.at.getDate() === 1);
   assert.equal(cards.length, 1);
-  assert.match(cards[0].body, /^Due today: Pay rent, Send form/);
+  assert.deepEqual([cards[0].title, cards[0].body], ['3 for today', 'Call bank, Pay rent +1. Tap to plan your day.']);
   assert.ok(list.some(n => n.title === 'Call bank' && n.schedule.at.getHours() === 15), 'timed reminders stay');
 });
 
@@ -63,7 +64,7 @@ test('a pause day still gets a card when something is due that day', () => {
     newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
   ] };
   const today = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.schedule.at.getDate() === 1);
-  assert.deepEqual(today.map(n => [n.kind, n.title, n.body]), [['morning', 'Due today: Pay rent', 'Due today: Pay rent']]);
+  assert.deepEqual(today.map(n => [n.kind, n.title, n.body]), [['morning', '1 for today', 'Pay rent. Tap to plan your day.']]);
 });
 
 test('a reminder that would ring while paused rings when the pause ends', async () => {

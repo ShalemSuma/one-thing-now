@@ -22,6 +22,7 @@ import * as drawer from './ui/drawer.js';
 import * as ask from './ui/ask.js';
 import * as fit from './ui/fit.js';
 import * as stale from './ui/stale.js';
+import * as morning from './ui/morning.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
@@ -30,10 +31,10 @@ import { minsOf } from './plan.js';
 import { activePause, startPause, endPause, PAUSE_DEFAULT } from './pause.js';
 import { withPause, clock } from './ui/pauseview.js';
 
-const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit };
+const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit, morning };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
 const TABS = [['habits', 'Habits', 'leaf'], ['lists', 'Lists', 'list'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
-const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now' };
+const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now', morning: 'now' };
 // The + button: the same place on every tab, adding what that tab holds.
 const FAB = { now: ['sheet:open', 'Add task'], tasks: ['sheet:open', 'Add task'], habits: ['habit:new', 'Add a habit'], lists: ['clist:sheet', 'New list'] };
 const RECONCILE_DELAY = 1500, UPDATE_EVERY_MS = 3 * 3600 * 1000, LAST_CHECK = 'otn.lastCheck';
@@ -73,7 +74,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...switcher.actions, ...folders.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions,
+  ...now.actions, ...switcher.actions, ...folders.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions, ...morning.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }
@@ -250,7 +251,7 @@ async function boot() {
     ln.addListener('localNotificationActionPerformed', a => {
       const ex = (a && a.notification && a.notification.extra) || {};
       if (a && a.actionId === 'done' && ex.habitId) { ctx.commit(logHabit(app.data, ex.habitId, true, new Date(), ex.date)); snack('Habit done.'); return; }
-      ctx.go('now');
+      ctx.go(ex.open === 'morning' ? 'morning' : 'now'); // the 8:30 card opens the Morning screen
     });
   }
   reconcile(app.data);
