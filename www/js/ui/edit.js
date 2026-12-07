@@ -9,6 +9,7 @@ import { esc, val, $, options, status, folderClass } from './util.js';
 import { startAsk } from './ask.js';
 import { folderTree } from '../folders.js';
 import { fileSection } from './files.js';
+import { switchTo } from '../focus.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const EST = { min: 0, max: 60, def: 15 };
@@ -43,6 +44,7 @@ export function view(app) {
   return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>
       <span class="dchip ${folderClass(d, app.data.lists)}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
       <span class="sp"></span>
+      ${isNew || d.done ? '' : `<button class="btn sm donow" data-act="edit:now">${icon('target', 16)}Do it now</button>`}
       ${isNew ? '' : `<button class="ib" data-act="edit:del" aria-label="Delete task">${icon('trash')}</button>`}</header>
     ${app.ui.confirmDel ? `<div class="confirm"><p style="margin:0 0 10px">Delete "${esc(d.title)}" for good?</p><div class="row"><button class="btn danger" data-act="edit:delyes">Delete</button><button class="btn" data-act="edit:delno">Keep</button></div></div>` : ''}
     <div class="dhead">
@@ -103,6 +105,18 @@ export const actions = {
   'edit:delno': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = false; ctx.render(); },
   'edit:delyes': (el, app, ctx) => { const d = app.ui.draft; ctx.go('tasks'); ctx.undoable(deleteTask(app.data, d.id), `Deleted "${d.title}".`); },
   'edit:complete': (el, app, ctx) => { const d = app.ui.draft; ctx.go('tasks'); ctx.undoable(completeTask(app.data, d.id), `"${d.title}" done.`); },
+  /** Make this the task on Now (keeping any edits made here), then go there. */
+  'edit:now': (el, app, ctx) => {
+    const d = read(app.ui.draft);
+    app.ui.draft = d;
+    if (!d.title) return ctx.say('Give the task a name.', true);
+    if (d.remind !== 'none' && !d.due) return ctx.say('A reminder needs a deadline. Set a date or turn the reminder off.', true);
+    if (d.repeat !== 'none' && !d.due) return ctx.say('A repeating task needs a first date.', true);
+    const saved = upsertTask(app.data, withTinyStart({ ...d, checklist: d.checklist === NEW_LIST ? '' : d.checklist, steps: d.steps.filter(s => s.text) }));
+    app.ui.look = 0;
+    ctx.commit(switchTo(saved, d.id));
+    ctx.go('now');
+  },
   'edit:save': (el, app, ctx) => {
     const d = read(app.ui.draft);
     app.ui.draft = d;
