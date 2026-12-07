@@ -7,7 +7,13 @@ import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
 import { esc, val, status, topbar, MENU, folderClass } from './util.js';
 import { staleCard } from './stale.js';
-import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH } from '../folders.js';
+import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH, byTopFolder } from '../folders.js';
+
+// By date (the sections below) or by folder, remembered on this phone. Folder view only where it means something:
+// the smart lists (All, Today, …), not inside a folder or a tag.
+const BY_KEY = 'otn.tasksBy';
+const byFolder = () => { try { return localStorage.getItem(BY_KEY) === 'folder'; } catch (e) { return false; } };
+const canGroup = f => f.kind === 'smart';
 
 const GROUP_ORDER = ['Still open', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
 const isFolderView = f => f.kind === 'list' && f.value !== 'Inbox';
@@ -40,6 +46,7 @@ export function row(t, { folder = null, enter = null, lists = [], folders = [] }
   const meta = [
     t.steps.length ? `<span>${icon('check', 13)}${doneSteps}/${t.steps.length}</span>` : '',
     listMark(t, lists),
+    t.files && t.files.length ? `<span>${icon('clip', 13)}${t.files.length}</span>` : '',
     t.repeat !== 'none' ? `<span>${icon('repeat', 13)}</span>` : '',
     t.remind !== 'none' && t.due ? `<span>${icon('bell', 13)}</span>` : '',
     t.stakes === 3 && !t.done ? `<span class="hi" aria-label="High stakes">${icon('flag', 13)}</span>` : '',
@@ -55,6 +62,21 @@ export function row(t, { folder = null, enter = null, lists = [], folders = [] }
     <span class="tx"><span class="ttitle">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</span>
     ${w.text ? `<span class="when ${w.cls}">${esc(w.text)}</span>` : ''}</button></div></li>`;
 }
+
+/** One top folder's open tasks, folding like a date section; the arrow on the right opens the folder itself. */
+function folderGroup(app, path, items, counter) {
+  const key = `folder:${path}`, shut = (app.ui.shut || []).includes(key);
+  const seen = app.ui.seen, enterOf = t => (seen && seen.has(t.id) ? null : counter.n++);
+  const dot = path === 'Inbox' ? icon('inbox', 16) : `<i class="ldot ${folderClass({ list: path }, app.data.lists)}"></i>`;
+  return `<div class="sechead fgroup"><button class="sec hfold${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(key)}" aria-expanded="${!shut}">${icon('chevron', 16)}${dot}${esc(leaf(path))}<span class="n">${items.length}</span></button>
+    <button class="ib" data-act="drawer:pick" data-k="list" data-val="${esc(path)}" aria-label="Open ${esc(leaf(path))}">${icon('right', 18)}</button></div>
+    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { folder: path, enter: enterOf(t), lists: app.data.checklists || [], folders: app.data.lists })).join('')}</ul>`}`;
+}
+
+/** Date or folder: two chips at the top of the smart lists. */
+const groupSwitch = on => `<div class="chiprow bytoggle" role="group" aria-label="Group tasks">
+  <button class="chip" aria-pressed="${!on}" data-act="tasks:by" data-by="date">${icon('calendar', 15)}By date</button>
+  <button class="chip" aria-pressed="${on}" data-act="tasks:by" data-by="folder">${icon('folder', 15)}By folder</button></div>`;
 
 function section(app, name, items, extraCls = '', counter = { n: 0 }) {
   const shut = shutOf(app).includes(name);
@@ -77,6 +99,7 @@ function folderBar(app, path) {
 export function view(app) {
   const f = app.ui.filter || DEFAULT_FILTER;
   const list = filterTasks(app.data.tasks, f, app.ui.query || '');
+  const grouping = canGroup(f) && !app.ui.query, folderMode = grouping && byFolder();
   const groups = GROUP_ORDER.map(g => [g, list.filter(t => groupLabel(t) === g)]).filter(([, ts]) => ts.length);
   const done = app.data.tasks.filter(t => t.done && (f.kind !== 'list' || inFolder(t.list, f.value))).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, DONE_SHOWN);
   const searching = app.ui.searching || app.ui.query;
@@ -96,7 +119,8 @@ export function view(app) {
     ${isFolder ? folderBar(app, f.value) : ''}
     ${status(app.msg)}
     ${app.ui.query ? '' : staleCard(app)}
-    ${groups.map(([g, ts]) => section(app, g, ts, '', counter)).join('') || empty}
+    ${grouping && list.length ? groupSwitch(folderMode) : ''}
+    ${(folderMode ? byTopFolder(list, app.data.lists).map(g => folderGroup(app, g.path, g.tasks, counter)) : groups.map(([g, ts]) => section(app, g, ts, '', counter))).join('') || empty}
     ${done.length ? section({ ...app, ui: { ...app.ui, shut: showDone ? [] : ['Completed'] } }, 'Completed', done, '', counter).replace('tasks:fold', 'tasks:done-toggle') : ''}`;
 }
 
@@ -104,6 +128,10 @@ export const actions = {
   'tasks:fold': (el, app, ctx) => {
     const g = el.dataset.g, shut = shutOf(app);
     app.ui.shut = shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g];
+    ctx.render();
+  },
+  'tasks:by': (el, app, ctx) => {
+    try { localStorage.setItem(BY_KEY, el.dataset.by === 'folder' ? 'folder' : 'date'); } catch (e) { console.error('could not remember the grouping', e); }
     ctx.render();
   },
   'tasks:done-toggle': (el, app, ctx) => { app.ui.showDone = el.getAttribute('aria-expanded') !== 'true'; ctx.render(); },

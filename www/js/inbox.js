@@ -20,7 +20,7 @@ const b64 = {
 };
 export const toB64 = b64.enc, fromB64 = b64.dec;
 
-const importKey = key => crypto.subtle.importKey('raw', fromB64(key), 'AES-GCM', false, ['encrypt', 'decrypt']);
+export const importKey = key => crypto.subtle.importKey('raw', fromB64(key), 'AES-GCM', false, ['encrypt', 'decrypt']);
 
 /** Encrypt one batch of tasks JSON. Used by the computer-side script and by tests. */
 export async function seal(text, key, id, at = Date.now()) {

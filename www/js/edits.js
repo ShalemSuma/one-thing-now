@@ -5,10 +5,13 @@ import { completeTask, deleteTask, reopenTask, uid } from './tasks.js';
 import { openSteps } from './plan.js';
 import { isIsoDate } from './dates.js';
 import { cleanPath, withAncestors } from './folders.js';
+import { cleanFile, cleanFiles, MAX_FILES } from './files.js';
 
 export const EDITS_FORMAT = 'one-thing-now-edits';
 const MAX_EDITS = 100, MAX_STEPS = 60;
-const OPS = ['update', 'steps', 'done', 'reopen', 'delete'];
+const OPS = ['update', 'steps', 'done', 'reopen', 'delete', 'attach', 'detach'];
+// Adding or removing a file overwrites nothing you did on the phone, so these skip the conflict check.
+const FILE_OPS = ['attach', 'detach'];
 const FIELDS = {
   title: v => typeof v === 'string' && v.trim() && v.trim().length <= 200,
   notes: v => typeof v === 'string' && v.length <= 5000,
@@ -35,7 +38,10 @@ function checkOp(e, n) {
   if (!e || typeof e !== 'object') bad('not an object');
   if (!OPS.includes(e.op)) bad(`unknown op "${e.op}" (use ${OPS.join(', ')})`);
   if (typeof e.id !== 'string' || !e.id || e.id.length > 40) bad('missing task id');
-  if (typeof e.seen !== 'string' || !/^[0-9a-f]{8}$/.test(e.seen)) bad('missing seen (the task fingerprint from the snapshot)');
+  if (!FILE_OPS.includes(e.op) && (typeof e.seen !== 'string' || !/^[0-9a-f]{8}$/.test(e.seen))) bad('missing seen (the task fingerprint from the snapshot)');
+  if (FILE_OPS.includes(e.op) && (!Array.isArray(e.files) || !e.files.length || e.files.length > MAX_FILES)) bad(`files must be a list of 1-${MAX_FILES}`);
+  if (e.op === 'attach') e.files.forEach((f, i) => { if (!cleanFile(f)) bad(`file ${i + 1} is not valid`); });
+  if (e.op === 'detach') e.files.forEach((f, i) => { if (typeof f !== 'string') bad(`file ${i + 1} must be a file id`); });
   if (e.op === 'update') {
     const set = e.set && typeof e.set === 'object' ? e.set : bad('update needs set');
     const keys = Object.keys(set);
@@ -89,6 +95,8 @@ function applyOne(data, t, e, now) {
       const next = withSteps(t, e.steps);
       return !t.done && !openSteps(next).length ? 'no open step left (use done)' : replace(data, next);
     }
+    case 'attach': return replace(data, { ...t, files: cleanFiles([...(t.files || []).filter(f => !e.files.some(n => n.id === f.id)), ...e.files], t.steps.map(s => s.id)) });
+    case 'detach': return replace(data, { ...t, files: (t.files || []).filter(f => !e.files.includes(f.id)) });
     case 'done': return t.done ? 'already done' : completeTask(data, t.id, now);
     case 'reopen': return t.done ? reopenTask(data, t.id) : 'already open';
     default: return deleteTask(data, t.id);
@@ -108,7 +116,7 @@ export function applyEdits(data, edits, now = Date.now()) {
     const skip = reason => skipped.push({ id: e.id, op: e.op, reason });
     if (!t) { skip('not found'); continue; }
     const cur = fingerprint(t), mine = ours.get(e.id);
-    const fresh = e.seen === cur || (mine && mine.last === cur && mine.seen.has(e.seen));
+    const fresh = FILE_OPS.includes(e.op) || e.seen === cur || (mine && mine.last === cur && mine.seen.has(e.seen));
     if (!fresh) { skip('changed on the phone'); continue; }
     const next = applyOne(out, t, e, now);
     if (typeof next === 'string') { skip(next); continue; }

@@ -7,6 +7,7 @@ import { cleanHabits, cleanOffers } from './habits.js';
 import { cleanChecklists } from './checklists.js';
 import { cleanPauses } from './pause.js';
 import { cleanPath, withAncestors, liftKindFolders } from './folders.js';
+import { cleanFiles } from './files.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 2; // 2: no more Work/Personal top folders or work/personal tasks
@@ -24,7 +25,7 @@ const cleanEst = (v, max) => { const n = v === '' || v == null ? NaN : Math.roun
 
 function cleanTask(t) {
   if (!t || typeof t !== 'object' || !t.id) return null;
-  return {
+  const task = {
     id: str(t.id, 40), title: str(t.title, 200) || 'Untitled', list: cleanPath(t.list) || 'Inbox',
     tags: arr(t.tags).map(x => str(x, 40)).filter(Boolean), due: isIsoDate(t.due) ? t.due : '',
     time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', remind: str(t.remind, 10) || 'none',
@@ -33,6 +34,7 @@ function cleanTask(t) {
     est: cleanEst(t.est, 240),
     steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: cleanEst(s.est, 240), done: !!s.done, actual: s.actual || null })),
   };
+  return { ...task, files: cleanFiles(t.files, task.steps.map(s => s.id)) };
 }
 
 /** The old Parking lot became the Inbox: each parked thought turns into an Inbox task with no date. */

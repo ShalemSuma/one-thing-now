@@ -23,6 +23,7 @@ import * as ask from './ui/ask.js';
 import * as fit from './ui/fit.js';
 import * as stale from './ui/stale.js';
 import * as morning from './ui/morning.js';
+import * as files from './ui/files.js';
 import { stopAll as stopMic } from './ui/mic.js';
 import { syncWidget, quickMode, closeQuickAdd } from './widget.js';
 import { completeStep } from './tasks.js';
@@ -74,7 +75,7 @@ const ctx = {
 };
 
 const ACTIONS = {
-  ...now.actions, ...switcher.actions, ...folders.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions, ...morning.actions,
+  ...now.actions, ...switcher.actions, ...folders.actions, ...tasks.actions, ...add.actions, ...edit.actions, ...habits.actions, ...day.actions, ...lists.actions, ...settings.actions, ...drawer.actions, ...ask.actions, ...fit.actions, ...stale.actions, ...morning.actions, ...files.actions,
   go: el => {
     // The Tasks tab always opens All (lists and tags stay in the menu).
     if (el.dataset.tab && el.dataset.v === 'tasks') { app.ui.filter = { kind: 'smart', value: 'all' }; app.ui.query = ''; }

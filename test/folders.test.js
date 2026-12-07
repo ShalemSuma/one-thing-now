@@ -140,3 +140,17 @@ test('splitFolders: folders whose tasks are all done move to Finished; new empty
   const again = splitFolders({ ...d, tasks: [...d.tasks, newTask({ id: 'g', title: 'g', list: 'Coursera' })] });
   assert.ok(again.active.some(f => f.path === 'Coursera'), 'a new task brings it back');
 });
+
+test('byTopFolder groups open tasks under their top folder, Inbox first, soonest deadline first', async () => {
+  const { byTopFolder } = await import('../www/js/folders.js');
+  const d = { ...data(), tasks: [
+    ...data().tasks,
+    newTask({ id: 'e', title: 'Later', list: 'Work/Acme', due: '2026-12-20' }),
+    newTask({ id: 'f', title: 'Soon', list: 'Work', due: '2026-12-08', time: '09:00' }),
+    newTask({ id: 'g', title: 'Loose', list: 'Inbox' }),
+  ] };
+  const g = byTopFolder(d.tasks, d.lists);
+  assert.deepEqual(g.map(x => x.path), ['Inbox', 'Work', 'Personal']);
+  assert.deepEqual(g[1].tasks.map(t => t.id), ['f', 'e', 'a', 'b', 'c']);
+  assert.deepEqual(byTopFolder([newTask({ id: 'z', title: 'Orphan', list: 'New/Sub' })], ['Inbox']).map(x => x.path), ['New']);
+});

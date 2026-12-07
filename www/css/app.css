@@ -618,3 +618,13 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .chip.mdel{color:var(--mut)}
 .mstart{margin-top:20px}
 .mlate .chips{flex-wrap:nowrap;gap:6px}.mlate .chip{padding:7px 11px}.chip.mdel{margin-left:auto;padding:7px 10px}
+/* Tasks: by date / by folder */
+.bytoggle{padding:8px 16px 0}
+.fgroup{margin:16px 8px 2px 0}.fgroup .sec{padding:8px 0 6px 18px}.fgroup .ldot{margin:0 2px 0 2px}.fgroup .sec .ic:not(:first-child){color:var(--mut)}
+/* Attached files */
+.files{list-style:none;margin:0 12px 8px;padding:0}
+.frow2{display:flex;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid var(--line,color-mix(in srgb,var(--ink) 8%,transparent))}
+.frow2 .fico{color:var(--mut);display:grid;place-items:center;width:32px;flex:none}
+.frow2 .fname{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 0}
+.frow2 .fname b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.fchips{margin-top:12px;padding-bottom:0}.fchips .chip{max-width:85%;overflow:hidden;text-overflow:ellipsis}

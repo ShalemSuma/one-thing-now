@@ -1,5 +1,6 @@
 // The screen that matters: one task, one step, Done. Readable in five seconds.
 // Swipe the card to look back at what you just did, or ahead at the next steps; Switch jumps to another task.
+import { fileChips } from './files.js';
 import { openSteps, minsOf } from '../plan.js';
 import { schedule } from '../schedule.js';
 import { overloadLine, fmtMin } from './fit.js';
@@ -135,7 +136,8 @@ export function view(app) {
     <p class="fmeta">${stateLine(t, p)}${c.pinned ? '<span class="pin">Switched</span>' : ''}</p>
     <p class="ftitle">${s.text === t.title ? 'One step' : esc(t.title)}${stepCount(t)}${t.anxious ? ' <span class="pill warm">go small</span>' : ''}</p>
     <p class="fstep">${esc(s.text)}</p>
-    ${progress(t, est)}`;
+    ${progress(t, est)}
+    ${fileChips(t, s.id)}`;
   return `${head}<section class="focus ${folderClass(t, data.lists)}${fresh && look === 0 ? ' fresh' : ''}">
     ${mode === 'low' ? '<p class="lowline">Low-energy day: short steps first, half the time.</p>' : ''}
     <div class="fcard${look !== 0 ? ' looking' : ''}">${card}</div>

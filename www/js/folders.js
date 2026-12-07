@@ -152,3 +152,12 @@ export function splitFolders(data) {
       .map(f => ({ ...f, done: inside(f.path).length })).sort((a, b) => lastDone(b.path) - lastDone(a.path)),
   };
 }
+
+const byWhen = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || (b.stakes || 2) - (a.stakes || 2);
+
+/** The tasks grouped by top folder: [{ path, tasks }], the Inbox first, then folders in the order they were made. */
+export function byTopFolder(tasks, lists) {
+  const top = t => parts(t.list)[0] || INBOX;
+  const order = [...new Set([INBOX, ...lists.map(l => parts(l)[0]).filter(Boolean), ...tasks.map(top)])];
+  return order.map(path => ({ path, tasks: tasks.filter(t => top(t) === path).sort(byWhen) })).filter(g => g.tasks.length);
+}

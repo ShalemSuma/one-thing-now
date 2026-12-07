@@ -1,6 +1,11 @@
 package lk.shalem.onethingnow;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import androidx.core.content.FileProvider;
+import java.io.File;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -29,6 +34,28 @@ public class WidgetBridgePlugin extends Plugin {
         result.put("doneStep", doneStep == null ? "" : doneStep);
         result.put("pause", popup && activity.getIntent() != null && activity.getIntent().getBooleanExtra(OneThingWidget.EXTRA_PAUSE, false));
         call.resolve(result);
+    }
+
+    /** Open a file from the app's cache (an attachment) in whichever app the phone uses for that type. */
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        String path = call.getString("path");
+        String mime = call.getString("mime", "*/*");
+        if (path == null) { call.reject("No file given."); return; }
+        try {
+            File file = new File(Uri.parse(path).getPath());
+            String cache = getContext().getCacheDir().getCanonicalPath() + File.separator;
+            if (!file.getCanonicalPath().startsWith(cache) || !file.isFile()) { call.reject("That file is not here."); return; }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(view);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No app on this phone opens this kind of file. Try Save.");
+        } catch (Exception e) {
+            call.reject("Could not open the file.", e);
+        }
     }
 
     /** Close the pop-up (only the pop-up; the main app is never closed this way). */

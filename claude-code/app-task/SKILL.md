@@ -77,7 +77,8 @@ Pull first, then write an edits file and send it. `seen` can be left out: the sc
     { "op": "steps", "id": "TASK_ID", "steps": [ { "id": "EXISTING_STEP_ID", "text": "Kept step", "est": 10, "done": true }, { "text": "New step", "est": 15 } ] },
     { "op": "done", "id": "TASK_ID" },
     { "op": "reopen", "id": "TASK_ID" },
-    { "op": "delete", "id": "TASK_ID" }
+    { "op": "delete", "id": "TASK_ID" },
+    { "op": "attach", "id": "TASK_ID", "files": [ { "path": "/absolute/path/file.pdf" } ] }
   ]
 }
 ```
@@ -92,6 +93,16 @@ Rules:
 - Edits apply the next time the app opens. Any edit to a task the user changed on the phone after the snapshot is skipped (they see a note), and the next pull lists skipped edits at the bottom. Pull again and redo the edit if it still makes sense.
 - For `delete`, and for edits to many tasks at once, say what will change and get the user's OK first.
 - New tasks still go through `send`, not `edit`.
+
+## Attaching files
+
+A task, or one of its steps, can carry files (a tailored resume, a cover letter, a brief), up to 10 per task and 5 MB each. The script encrypts each file with the same key and puts it in a second secret gist; the app opens it in the phone's viewer and can save a copy to Documents › One Thing Now.
+
+- New task: add `"files": [{ "path": "/absolute/path/Resume.pdf", "step": 2 }]` to the task in the tasks file. `step` is the step's number (1 = first step); leave it out to attach to the whole task. `name` is optional (defaults to the file name).
+- Existing task (pull first): `{ "op": "attach", "id": "TASK_ID", "files": [{ "path": "/absolute/path/Resume.pdf", "step": "STEP_ID" }] }` in an edits file. Here `step` is the step id from the pull.
+- Remove: `{ "op": "detach", "id": "TASK_ID", "files": ["FILE_ID"] }` (file ids are listed under each task in `pull`).
+- attach and detach never conflict with changes made on the phone. `pull` removes uploaded files that no task uses any more.
+- Attach only files the user wants on the phone. Never attach keys, passwords or setup codes.
 
 ## Other commands
 

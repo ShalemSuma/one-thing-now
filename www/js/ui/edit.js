@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { esc, val, $, options, status, folderClass } from './util.js';
 import { startAsk } from './ask.js';
 import { folderTree } from '../folders.js';
+import { fileSection } from './files.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const EST = { min: 0, max: 60, def: 15 };
@@ -61,6 +62,7 @@ export function view(app) {
     <p class="ghead" style="display:flex;justify-content:space-between"><span>Steps</span><span>${minutes ? `about ${minutes} min` : ''}</span></p>
     <ul class="steps">${d.steps.map(stepRow).join('')}</ul>
     <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>
+    ${fileSection(d, { remove: true })}
     <div class="group">
       ${prop('list', 'Items list', `<select id="e-clist">${options(listChoices(app.data, d), d.checklist || '')}</select>`, 'e-clist')}
       ${prop('flag', 'If it is late', `<div class="seg" role="group" aria-label="Stakes">${STAKES.map(([n, l]) => `<button class="s${n}" aria-pressed="${d.stakes === n}" data-act="edit:stakes" data-n="${n}">${l}</button>`).join('')}</div>`)}
@@ -95,6 +97,7 @@ export const actions = {
     app.ui.draft = { ...d, steps: [...d.steps, { id: uid(), text: '', est: EST.def, done: false, actual: null }] };
     ctx.render(); const i = app.ui.draft.steps.length - 1; if ($(`st-${i}`)) $(`st-${i}`).focus();
   },
+  'edit:rmfile': (el, app, ctx) => { const d = read(app.ui.draft); app.ui.draft = { ...d, files: (d.files || []).filter(f => f.id !== el.dataset.file) }; ctx.say('Removed from the task. Save to keep the change.'); ctx.render(); },
   'edit:rm': (el, app, ctx) => { const d = read(app.ui.draft); app.ui.draft = { ...d, steps: d.steps.filter((_, i) => i !== Number(el.dataset.i)) }; ctx.render(); },
   'edit:del': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = true; ctx.render(); },
   'edit:delno': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = false; ctx.render(); },

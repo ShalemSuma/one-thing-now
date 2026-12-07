@@ -7,6 +7,10 @@
 //   node scripts/inbox-send.mjs pull [--json]  read the phone's latest task snapshot (saved to snapshot.json, mode 600)
 //   node scripts/inbox-send.mjs edit FILE      send edits ("one-thing-now-edits"); a missing "seen" is filled from the last pull
 //
+// Files: a task in a tasks file, or an "attach" edit, can list { "path": "/abs/file.pdf", "step": 2 } (step: a number
+// in a tasks file, a step id in an edit; leave out for the whole task). Each file is encrypted with the same key and
+// put in a second secret gist, so the inbox stays small. pull removes files no task uses any more.
+//
 // The key lives only in ~/.config/one-thing-now/inbox.json (mode 600) and in the phone's settings.
 // Needs the GitHub CLI (gh), signed in.
 import { execFileSync } from 'node:child_process';
@@ -14,6 +18,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { statSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { sealBytes, newFileId, blobName, staleBlobs, safeName, MAX_BYTES, MAX_FILES } from '../www/js/files.js';
 import { seal, toB64, GIST_FILE } from '../www/js/inbox.js';
 import { parseImport } from '../www/js/backup.js';
 import { parseEdits } from '../www/js/edits.js';
@@ -60,6 +67,44 @@ function readItems(c) {
   try { const items = JSON.parse(readFile(c, GIST_FILE)).items; return Array.isArray(items) ? items : []; } catch (e) { return []; }
 }
 
+/** The files gist: made on first use, its id kept in the config. */
+function filesGist(c) {
+  if (c.filesGist) return c.filesGist;
+  const body = JSON.stringify({ description: 'files', public: false, files: { 'README.md': { content: 'Encrypted files for a task app.' } } });
+  const id = JSON.parse(gh(['api', '-X', 'POST', '/gists', '--input', '-'], body, c.user)).id;
+  writeFileSync(CONFIG, JSON.stringify({ ...c, filesGist: id }, null, 1), { mode: 0o600 });
+  return id;
+}
+
+const expand = p => resolve(String(p).replace(/^~(?=\/|$)/, homedir()));
+
+/** Check every { path } before anything is uploaded. */
+function checkFiles(list, where) {
+  if (!Array.isArray(list)) fail(`Not sent: ${where}: files must be a list.`);
+  if (list.length > MAX_FILES) fail(`Not sent: ${where}: at most ${MAX_FILES} files.`);
+  list.forEach((f, i) => {
+    if (!f || typeof f.path !== 'string') fail(`Not sent: ${where}: file ${i + 1} needs a path.`);
+    let st;
+    try { st = statSync(expand(f.path)); } catch (e) { fail(`Not sent: ${where}: no file at ${f.path}`); }
+    if (!st.isFile()) fail(`Not sent: ${where}: ${f.path} is not a file.`);
+    if (st.size > MAX_BYTES) fail(`Not sent: ${where}: ${f.path} is over ${MAX_BYTES / 1048576} MB.`);
+  });
+}
+
+/** Encrypt and upload { path, step } files; returns the descriptions the phone keeps. */
+async function upload(c, list) {
+  if (!list.length) return [];
+  const gist = filesGist(c);
+  const out = [], files = {};
+  for (const f of list) {
+    const path = expand(f.path), id = newFileId();
+    files[blobName(id)] = { content: await sealBytes(new Uint8Array(readFileSync(path)), c.key) };
+    out.push({ id, name: safeName(f.name || basename(path)), size: statSync(path).size, step: f.step ?? '', user: c.user, gist });
+  }
+  gh(['api', '-X', 'PATCH', `/gists/${gist}`, '--input', '-'], JSON.stringify({ files }), c.user);
+  return out;
+}
+
 const readInput = path => (path && path !== '-' ? readFileSync(path, 'utf8') : readFileSync(0, 'utf8'));
 
 /** Encrypt one batch and add it to the inbox (keeping the newest KEEP). */
@@ -70,14 +115,29 @@ async function push(c, text) {
   gh(['api', '-X', 'PATCH', `/gists/${c.gist}`, '--input', '-'], body, c.user);
 }
 
+/** Upload the files a tasks file lists and put their descriptions in place of the paths. */
+async function withUploads(c, text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { return text; }
+  const tasks = raw && Array.isArray(raw.tasks) ? raw.tasks : [];
+  if (!tasks.some(t => t && t.files)) return text;
+  tasks.forEach((t, i) => { if (t && t.files) checkFiles(t.files, `task ${i + 1}`); });
+  const bare = { ...raw, tasks: tasks.map(t => ({ ...t, files: undefined })) };
+  try { parseImport(JSON.stringify(bare)); } catch (e) { fail(`Not sent: ${e.message}`); }
+  const done = [];
+  for (const t of tasks) done.push(t && t.files ? { ...t, files: await upload(c, t.files) } : t);
+  return JSON.stringify({ ...raw, tasks: done });
+}
+
 async function send(path) {
-  const text = readInput(path);
+  const c = loadConfig();
+  const text = await withUploads(c, readInput(path));
   let parsed;
   try { parsed = parseImport(text); } catch (e) { fail(`Not sent: ${e.message}`); }
   if (parsed.kind !== 'tasks') fail('Not sent: that is a full backup. Send a one-thing-now-tasks list.');
-  await push(loadConfig(), text);
+  await push(c, text);
   const lines = [
-    ...parsed.tasks.map(t => `  • ${t.title} (${t.steps.length} step${t.steps.length === 1 ? '' : 's'})`),
+    ...parsed.tasks.map(t => `  • ${t.title} (${t.steps.length} step${t.steps.length === 1 ? '' : 's'}${t.files.length ? `, files: ${t.files.map(f => f.name).join(', ')}` : ''})`),
     ...(parsed.lists || []).map(l => `  • list: ${l.name} (${l.items.length} item${l.items.length === 1 ? '' : 's'}${l.replace ? ', replaces the items of a list with this name' : ''})`),
     ...(parsed.plans || []).map(p => `  • habit "${p.habit}" follows: ${p.days.map((d, i) => (d ? `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i]} ${d}` : '')).filter(Boolean).join(', ')}`),
   ];
@@ -105,6 +165,7 @@ function describe(snap) {
   for (const t of openTasks) {
     out.push(line(t));
     open(t).forEach(st => out.push(`    - [${st.id}] ${st.text} (${st.est} min)`));
+    (t.files || []).forEach(f => out.push(`    file [${f.id}] ${f.name}${f.step ? ` (step ${f.step})` : ''}`));
   }
   out.push('', `DONE IN THE LAST 30 DAYS (${done.length})`, ...done.map(line));
   const notes = (snap.checklists || []).map(l => `[${l.id}] ${l.name} (${l.type === 'note' ? 'note' : `${l.items.length} items`})`);
@@ -114,6 +175,18 @@ function describe(snap) {
   return out.join('\n');
 }
 
+/** Remove files from the files gist that no task in the snapshot uses (a quiet tidy-up; failures only warn). */
+function prune(c, snap) {
+  if (!c.filesGist) return;
+  try {
+    const names = Object.keys(JSON.parse(gh(['api', `/gists/${c.filesGist}`], undefined, c.user)).files || {});
+    const old = staleBlobs(names, snap);
+    if (!old.length) return;
+    gh(['api', '-X', 'PATCH', `/gists/${c.filesGist}`, '--input', '-'], JSON.stringify({ files: Object.fromEntries(old.map(n => [n, null])) }), c.user);
+    console.error(`Removed ${old.length} file(s) no task uses any more.`);
+  } catch (e) { console.error('Could not tidy the files gist:', e.message); }
+}
+
 async function pull(flag) {
   const c = loadConfig();
   let snap;
@@ -121,6 +194,7 @@ async function pull(flag) {
     fail(`${e.message} On the phone: Settings → Claude Code → paste a GitHub token, then tap Save and send now.`);
   }
   writeFileSync(SNAP, JSON.stringify(snap, null, 1), { mode: 0o600 });
+  prune(c, snap);
   process.stdout.write(flag === '--json' ? `${JSON.stringify(snap, null, 1)}\n` : `${describe(snap)}\n\nFull snapshot: ${SNAP}\n`);
 }
 
@@ -133,7 +207,7 @@ function withSeen(text) {
   const snap = JSON.parse(readFileSync(SNAP, 'utf8'));
   const fps = new Map(snap.tasks.map(t => [t.id, t.fp]));
   const edits = raw.edits.map((e, i) => {
-    if (!e || e.seen) return e;
+    if (!e || e.seen || ((e.op === 'attach' || e.op === 'detach') && !fps.has(e.id))) return e;
     if (!fps.has(e.id)) fail(`Not sent: edit ${i + 1} names task ${e.id}, which is not in the last pull.`);
     return { ...e, seen: fps.get(e.id) };
   });
@@ -141,8 +215,20 @@ function withSeen(text) {
   return { text: JSON.stringify(filled), raw: filled, snapAt: snap.at };
 }
 
+/** Upload the files of "attach" edits and put their descriptions in place of the paths. */
+async function attachUploads(c, text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { return text; }
+  const edits = raw && Array.isArray(raw.edits) ? raw.edits : [];
+  if (!edits.some(e => e && e.op === 'attach')) return text;
+  edits.forEach((e, i) => { if (e && e.op === 'attach') checkFiles(e.files, `edit ${i + 1}`); });
+  const done = [];
+  for (const e of edits) done.push(e && e.op === 'attach' ? { ...e, files: await upload(c, e.files) } : e);
+  return JSON.stringify({ ...raw, edits: done });
+}
+
 async function edit(path) {
-  const { text, snapAt } = withSeen(readInput(path));
+  const { text, snapAt } = withSeen(await attachUploads(loadConfig(), readInput(path)));
   let edits;
   try { edits = parseEdits(text); } catch (e) { fail(`Not sent: ${e.message}`); }
   await push(loadConfig(), text);

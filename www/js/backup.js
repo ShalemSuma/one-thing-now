@@ -4,6 +4,7 @@ import { iso } from './dates.js';
 import { normalize } from './store.js';
 import { newTask, upsertTask, uid } from './tasks.js';
 import { parseExtras } from './inboxextras.js';
+import { fromImport } from './files.js';
 
 /** The format Claude (or anything else) produces to add tasks without touching the rest. */
 export const TASKS_FORMAT = 'one-thing-now-tasks';
@@ -43,6 +44,7 @@ function fromGenerated(raw) {
     tags: (Array.isArray(t.tags) ? t.tags : []).map(x => String(x).toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean).slice(0, 5),
     due, time: typeof t.time === 'string' ? t.time : '', stakes: [1, 2, 3].includes(t.stakes) ? t.stakes : 2, anxious: t.anxious === true,
     notes: typeof t.notes === 'string' ? t.notes : '', remind: due ? (t.time ? 'at' : 'morning') : 'none', steps,
+    files: fromImport(t.files, steps),
   });
 }
 
