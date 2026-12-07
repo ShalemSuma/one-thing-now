@@ -63,14 +63,18 @@ export function row(t, { folder = null, enter = null, lists = [], folders = [] }
     ${w.text ? `<span class="when ${w.cls}">${esc(w.text)}</span>` : ''}</button></div></li>`;
 }
 
-/** One top folder's open tasks, folding like a date section; the arrow on the right opens the folder itself. */
+/**
+ * One top folder in the By folder view. Folders start folded, so all of them fit on the screen; tapping one opens it
+ * and folds the one that was open. Folded, it shows when its next task is due. The arrow opens the folder itself.
+ */
 function folderGroup(app, path, items, counter) {
-  const key = `folder:${path}`, shut = (app.ui.shut || []).includes(key);
+  const open = app.ui.openFolder === path;
   const seen = app.ui.seen, enterOf = t => (seen && seen.has(t.id) ? null : counter.n++);
   const dot = path === 'Inbox' ? icon('inbox', 16) : `<i class="ldot ${folderClass({ list: path }, app.data.lists)}"></i>`;
-  return `<div class="sechead fgroup"><button class="sec hfold${shut ? ' shut' : ''}" data-act="tasks:fold" data-g="${esc(key)}" aria-expanded="${!shut}">${icon('chevron', 16)}${dot}${esc(leaf(path))}<span class="n">${items.length}</span></button>
+  const next = open ? null : whenLabel(items[0]);
+  return `<div class="sechead fgroup"><button class="sec hfold${open ? '' : ' shut'}" data-act="tasks:folder" data-path="${esc(path)}" aria-expanded="${open}">${icon('chevron', 16)}${dot}${esc(leaf(path))}${next && next.text ? `<span class="fnext ${next.cls}">${esc(next.text)}</span>` : ''}<span class="n">${items.length}</span></button>
     <button class="ib" data-act="drawer:pick" data-k="list" data-val="${esc(path)}" aria-label="Open ${esc(leaf(path))}">${icon('right', 18)}</button></div>
-    ${shut ? '' : `<ul class="list">${items.map(t => row(t, { folder: path, enter: enterOf(t), lists: app.data.checklists || [], folders: app.data.lists })).join('')}</ul>`}`;
+    ${open ? `<ul class="list">${items.map(t => row(t, { folder: path, enter: enterOf(t), lists: app.data.checklists || [], folders: app.data.lists })).join('')}</ul>` : ''}`;
 }
 
 /** Date or folder: two chips at the top of the smart lists. */
@@ -129,6 +133,13 @@ export const actions = {
     const g = el.dataset.g, shut = shutOf(app);
     app.ui.shut = shut.includes(g) ? shut.filter(x => x !== g) : [...shut, g];
     ctx.render();
+  },
+  'tasks:folder': (el, app, ctx) => {
+    const path = el.dataset.path;
+    app.ui.openFolder = app.ui.openFolder === path ? null : path;
+    ctx.render();
+    const head = [...document.querySelectorAll('[data-act="tasks:folder"]')].find(b => b.dataset.path === path);
+    if (head && app.ui.openFolder) head.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   },
   'tasks:by': (el, app, ctx) => {
     try { localStorage.setItem(BY_KEY, el.dataset.by === 'folder' ? 'folder' : 'date'); } catch (e) { console.error('could not remember the grouping', e); }
