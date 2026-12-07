@@ -54,7 +54,7 @@ export function view(app) {
     </div>
     ${status(app.msg)}
     <input class="titlein" id="e-title" value="${esc(d.title)}" placeholder="What needs doing?" aria-label="Task name">
-    <textarea class="descin" id="e-notes" rows="2" placeholder="Description" aria-label="Description">${esc(d.notes)}</textarea>
+    <textarea class="descin" id="e-notes" rows="3" placeholder="Description" aria-label="Description">${esc(d.notes)}</textarea>
     ${d.steps.length ? '' : `<p class="ghead">Time it takes</p>
     <div class="estrow pad"><div class="chiprow">${TASK_EST.choices.map(m => `<button class="chip" aria-pressed="${minsOf(d) === m}" data-act="edit:est" data-m="${m}">${chipLabel(m)}</button>`).join('')}</div>
       <label class="small mut" for="e-est">Or minutes</label><input id="e-est" class="mins" type="number" inputmode="numeric" min="${TASK_EST.min}" max="${TASK_EST.max}" value="${minsOf(d)}"></div>`}

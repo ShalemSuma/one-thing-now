@@ -143,7 +143,9 @@ nav button[aria-current=true]{color:var(--act)}
 .dchip input{background:none;border:none;padding:8px 0;color:inherit;font-weight:600;font-size:14px;width:auto}
 .dchip.none{color:var(--mut)}
 .titlein{font-size:22px;font-weight:700;background:none;padding:8px 18px;border:none;letter-spacing:-.01em}
-.descin{background:none;padding:4px 18px;border:none;color:var(--ink);min-height:44px}
+/* Description: as tall as its text, up to about 8 lines while reading; tapped into, it grows to show nearly all of it. */
+.descin{background:none;padding:4px 18px;border:none;color:var(--ink);min-height:44px;line-height:1.5;field-sizing:content;max-height:calc(8 * 1.5em + 8px);overflow-y:auto;resize:none;transition:max-height 200ms var(--ease-out)}
+.descin:focus{max-height:65vh}
 .steps{list-style:none;margin:6px 0 0;padding:0}
 .srow{display:flex;align-items:center;gap:6px;padding:0 10px 0 18px}
 .srow .dot{width:16px;height:16px;border:2px solid var(--p0);border-radius:50%;flex:none}
