@@ -632,3 +632,12 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .fchips{margin-top:12px;padding-bottom:0}.fchips .chip{max-width:85%;overflow:hidden;text-overflow:ellipsis}
 .fgroup .fnext+.n{margin-left:10px}.fgroup .fnext{margin-left:auto;font-size:13px;font-weight:500;color:var(--mut)}.fgroup .fnext.today{color:var(--ink);font-weight:600}.fgroup .fnext.over{color:var(--late)}
 .top .donow{gap:6px;margin-right:4px;white-space:nowrap}
+
+/* Totals (from Review): plain tables, numbers right-aligned */
+.ttab{padding:8px 10px;overflow-x:auto}
+.ttab table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ttab th,.ttab td{padding:8px 6px;text-align:right;white-space:nowrap}
+.ttab thead th{font-size:12px;font-weight:600;color:var(--mut)}
+.ttab th[scope=row],.ttab thead th:first-child{text-align:left;font-weight:500;white-space:normal}
+.ttab tbody tr+tr th,.ttab tbody tr+tr td{border-top:1px solid var(--raise)}
+.ttlink{margin-top:14px}

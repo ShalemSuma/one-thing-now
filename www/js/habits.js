@@ -151,7 +151,7 @@ export function breakFor(data, stepMin, now = new Date()) {
 
 /** Record a habit as done (or skipped, done=false) for the habit day of `now` (or the given date). */
 export function logHabit(data, id, done, now = new Date(), date = habitDay(now)) {
-  return { ...data, habitLog: [...logOf(data), { habitId: id, date, at: now.getTime(), done: !!done }].slice(-5000) };
+  return { ...data, habitLog: [...logOf(data), { habitId: id, date, at: now.getTime(), done: !!done }] }; // trimmed (and counted into the totals) when loaded: stats.js
 }
 
 /** Take back the last answer for a habit on a date. */

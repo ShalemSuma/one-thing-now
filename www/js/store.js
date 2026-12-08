@@ -8,13 +8,14 @@ import { cleanChecklists } from './checklists.js';
 import { cleanPauses } from './pause.js';
 import { cleanPath, withAncestors, liftKindFolders } from './folders.js';
 import { cleanFiles } from './files.js';
+import { foldOld, cleanTotals } from './stats.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 2; // 2: no more Work/Personal top folders or work/personal tasks
 export const DEFAULT_LISTS = ['Inbox'];
 
 export const blank = () => ({
-  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {}, pauses: [],
+  version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {}, pauses: [], totals: { upTo: 0, since: '', months: {} },
   holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], syncToken: '', widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
 });
 
@@ -53,14 +54,16 @@ export function normalize(raw) {
   const lists = withAncestors([...new Set([...DEFAULT_LISTS, ...moved.lists, ...tasks.map(t => t.list)])]);
   const s = raw.settings || {};
   const checklists = cleanChecklists(raw.checklists), listIds = new Set(checklists.map(l => l.id));
+  const logs = foldOld({ tasks, totals: cleanTotals(raw.totals),
+    log: arr(raw.log).filter(l => l && l.text), habitLog: arr(raw.habitLog).filter(l => l && l.habitId && typeof l.date === 'string') });
   return {
     ...b, lists, checklists,
     tasks: tasks.map(t => (t.checklist && !listIds.has(t.checklist) ? { ...t, checklist: '' } : t)),
     habits: cleanHabits(raw.habits),
-    habitLog: arr(raw.habitLog).filter(l => l && l.habitId && typeof l.date === 'string').slice(-5000),
+    habitLog: logs.habitLog, totals: logs.totals,
     habitOffers: cleanOffers(raw.habitOffers),
     pauses: cleanPauses(raw.pauses),
-    log: arr(raw.log).filter(l => l && l.text).slice(-2000),
+    log: logs.log,
     days: raw.days && typeof raw.days === 'object' ? raw.days : {},
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
     settings: { blocks: cleanBlocks(s.blocks), aiKey: str(s.aiKey, 300).trim(),

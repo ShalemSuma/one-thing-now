@@ -14,6 +14,7 @@ import * as add from './ui/add.js';
 import * as edit from './ui/edit.js';
 import * as habits from './ui/habits.js';
 import * as day from './ui/day.js';
+import * as totals from './ui/totals.js';
 import * as lists from './ui/lists.js';
 import * as switcher from './ui/switch.js';
 import * as folders from './ui/folders.js';
@@ -32,7 +33,7 @@ import { minsOf } from './plan.js';
 import { activePause, startPause, endPause, PAUSE_DEFAULT } from './pause.js';
 import { withPause, clock } from './ui/pauseview.js';
 
-const VIEWS = { now, tasks, edit, habits, lists, day, settings, ask, fit, morning };
+const VIEWS = { now, tasks, edit, habits, lists, day, totals, settings, ask, fit, morning };
 // Now sits rightmost (closest to the thumb), Tasks next to it.
 const TABS = [['habits', 'Habits', 'leaf'], ['lists', 'Lists', 'list'], ['tasks', 'Tasks', 'tasks'], ['now', 'Now', 'target']];
 const NAV_OF = { edit: 'tasks', settings: 'tasks', ask: 'now', fit: 'now', morning: 'now' };
@@ -160,6 +161,7 @@ async function onBack(App) {
   if (app.view === 'now') return App.minimizeApp();
   if (app.view === 'lists' && app.ui.listOpen) { lists.flushBody(app, ctx); app.ui.listOpen = null; return render(); }
   if (settings.backFromPage(app, ctx)) return;
+  if (app.view === 'totals') return ctx.go('day');
   ctx.go(app.view === 'edit' || app.view === 'settings' ? (app.ui.prevView === 'edit' ? 'tasks' : app.ui.prevView || 'tasks') : 'now');
 }
 

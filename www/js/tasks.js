@@ -41,10 +41,10 @@ export function completeStep(data, taskId, stepId, actualMin, now = Date.now()) 
   if (!t) return data;
   const step = openSteps(t).find(s => s.id === stepId);
   if (!step) return data;
-  const entry = { taskId, text: step.text, est: minsOf(step), actual: actualMin || null, date: iso(new Date(now)), at: now };
   let updated = t.steps.length ? { ...t, steps: t.steps.map(s => (s.id === stepId ? { ...s, done: true, actual: actualMin || null } : s)) } : t;
   const ended = !openSteps(updated).length || !t.steps.length;
   if (ended) updated = finishTask(data, updated, now);
+  const entry = { taskId, text: step.text, est: minsOf(step), actual: actualMin || null, date: iso(new Date(now)), at: now, ...(ended ? { end: true } : {}) };
   return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: pinAfter(data, taskId, ended) };
 }
 
@@ -52,7 +52,7 @@ export function completeStep(data, taskId, stepId, actualMin, now = Date.now()) 
 export function completeTask(data, taskId, now = Date.now()) {
   const t = data.tasks.find(x => x.id === taskId);
   if (!t) return data;
-  const entry = { taskId, text: t.title, est: 0, actual: null, date: iso(new Date(now)), at: now };
+  const entry = { taskId, text: t.title, est: 0, actual: null, date: iso(new Date(now)), at: now, end: true };
   const updated = finishTask(data, { ...t, steps: t.steps.map(s => ({ ...s, done: true })) }, now);
   return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: pinAfter(data, taskId, true) };
 }

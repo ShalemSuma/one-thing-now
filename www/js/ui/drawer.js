@@ -70,7 +70,7 @@ export function drawer(app) {
     ${folderSection(app)}
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
       ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}
-    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:morning" aria-current="${app.view === 'morning'}">${icon('sunrise')}<span>Morning</span></button><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
+    <div style="margin-top:auto;padding-top:16px"><button class="ditem" data-act="drawer:morning" aria-current="${app.view === 'morning'}">${icon('sunrise')}<span>Morning</span></button><button class="ditem" data-act="drawer:review" aria-current="${app.view === 'day' || app.view === 'totals'}">${icon('moon')}<span>Review</span></button><button class="ditem" data-act="drawer:settings">${icon('settings')}<span>Settings</span></button></div>
   </aside>`;
 }
 

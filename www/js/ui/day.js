@@ -58,6 +58,7 @@ export function view(app) {
     ${done.length ? `<ul class="list rdone">${done.map(l => `<li class="prow"><span class="ok">${icon('check', 16)}</span><span>${esc(l.text)}</span><span class="mut small">${l.actual || l.est ? (l.actual || l.est) + 'm' : ''}</span></li>`).join('')}</ul>` : ''}
     ${weekView(app.data)}
     ${habitsWeek(app.data)}
+    <div class="pad ttlink"><button class="btn sm" data-act="go" data-v="totals">${icon('week', 16)}Totals: month, year, all time</button></div>
     <p class="ghead">What got in the way?</p>
     <div class="chips pad">${REASONS.map(([v, label]) => `<button class="chip" aria-pressed="${sel.includes(v)}" data-act="day:reason" data-r="${esc(v)}">${esc(label)}</button>`).join('')}</div>
     <div class="card rnote"><textarea id="note" rows="2" placeholder="Note for tomorrow" aria-label="Note for tomorrow">${esc(rec.note || '')}</textarea></div>
