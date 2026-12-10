@@ -185,3 +185,13 @@ test('make it fit: moving all the suggestions at once leaves nothing late', asyn
   const after = { ...d, tasks: d.tasks.map(t => (to.has(t.id) ? setDeadline(t, to.get(t.id)) : t)) };
   assert.equal(schedule(after, TODAY).overload.length, 0);
 });
+
+test('tasks due today come first, then overdue ones, then the rest by deadline', () => {
+  const d = data([
+    task({ title: 'Later', due: '2026-12-05', steps: steps(10) }),
+    task({ title: 'Old', due: '2026-11-30', steps: steps(10) }),
+    task({ title: 'Today', due: '2026-12-02', steps: steps(10) }),
+    task({ title: 'Older', due: '2026-11-20', steps: steps(10) }),
+  ]);
+  assert.deepEqual(schedule(d, TODAY).order, ['Today', 'Older', 'Old', 'Later']);
+});

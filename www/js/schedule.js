@@ -13,6 +13,9 @@ const MAX_EXTRA = 600, EXTRA_STEP = 5; // "Make it fit" looks for up to 10 more 
 const EPS = 0.01;
 
 const byDeadline = (a, b) => a.due.localeCompare(b.due) || b.stakes - a.stakes || (a.created || 0) - (b.created || 0);
+/** Which comes first on Now: due today, then overdue, then later deadlines, then no deadline. */
+const rankOf = (t, todayIso) => (!t.due ? 3 : t.due === todayIso ? 0 : t.due < todayIso ? 1 : 2);
+const todayFirst = todayIso => (a, b) => rankOf(a, todayIso) - rankOf(b, todayIso) || byDeadline(a, b);
 const startedFirst = (a, b) => {
   const started = t => (t.steps || []).some(x => x.done);
   return started(b) - started(a) || b.stakes - a.stakes || (a.created || 0) - (b.created || 0);
@@ -75,7 +78,7 @@ function findOverload(dated, need, dayCap, firstDayRoom, today0) {
 
 /**
  * Plan every open task. Returns:
- *  order    task ids in the order to work on them (today's first)
+ *  order    task ids in the order to work on them (due today first, then overdue, then by deadline)
  *  byId     { start, finish, left, status, days: { date: minutes } for the coming week }; status: go | soon | late | over (overdue) | none (no deadline)
  *  overload [{ by, need, room, ids }] where there is more to do than time (at most one: the first)
  *  today    { planned, room } minutes
@@ -91,8 +94,8 @@ export function schedule(data, now = new Date(), more = 0) {
   const dayCap = d => { const c = capacity(blocks, d, hs); return c ? c + more : 0; };
   const roomNow = roomLeftToday(blocks, now, hs, data.log, mode, data.pauses);
   const firstDayRoom = roomNow ? roomNow + more : 0;
-  const dated = open.filter(t => t.due).sort(byDeadline);
-  const ordered = [...dated, ...open.filter(t => !t.due).sort(startedFirst)];
+  const dated = open.filter(t => t.due).sort(byDeadline); // by date, for finding where time runs short
+  const ordered = [...[...dated].sort(todayFirst(todayIso)), ...open.filter(t => !t.due).sort(startedFirst)];
   const { out, plannedToday } = fill(ordered, { ...need }, dayCap, firstDayRoom, today0);
   ordered.forEach((t, seq) => {
     const r = quickToday(t, out[t.id] || { start: '', finish: '', days: {} }, need[t.id], todayIso, now);
@@ -106,7 +109,7 @@ export function schedule(data, now = new Date(), more = 0) {
   const quickRank = t => (quickNow(t, now) ? 1 : 0); // a quick task whose time has come goes first
   const order = open.map(t => t.id).sort((a, b) => {
     const x = byId[a], y = byId[b], ta = taskOf.get(a), tb = taskOf.get(b);
-    return quickRank(tb) - quickRank(ta) || (x.start || '9999').localeCompare(y.start || '9999') || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
+    return quickRank(tb) - quickRank(ta) || (x.start || '9999').localeCompare(y.start || '9999') || rankOf(ta, todayIso) - rankOf(tb, todayIso) || (ta.due || '9999').localeCompare(tb.due || '9999') || tb.stakes - ta.stakes || x.seq - y.seq;
   });
   return { order, byId, overload: o ? [o] : [], today };
 }

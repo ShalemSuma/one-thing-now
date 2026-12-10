@@ -39,7 +39,7 @@ export function view(app) {
   const isNew = !app.data.tasks.some(t => t.id === d.id);
   const tree = folderTree({ ...app.data, lists: [...app.data.lists, d.list] });
   const lists = Object.fromEntries([['Inbox', 'Inbox'], ...tree.map(f => [f.path, `${'\u2002\u2002'.repeat(f.depth)}${f.name}`])]);
-  const back = isNew ? 'sheet' : 'tasks';
+  const back = isNew ? 'sheet' : fromNow(app) ? 'now' : 'tasks';
   const minutes = d.steps.filter(s => !s.done).reduce((a, s) => a + (Number(s.est) || 0), 0);
   return `<header class="top"><button class="ib" data-act="edit:back" data-v="${back}" aria-label="Back">${icon('back')}</button>
       <span class="dchip ${folderClass(d, app.data.lists)}" style="color:var(--ink)"><i class="ldot"></i><select id="e-list" aria-label="List" style="background:none;border:none;padding:8px 0;width:auto;font-weight:600;font-size:14px">${options(lists, d.list)}</select></span>
@@ -87,11 +87,15 @@ function read(d) {
     tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
 }
 
+/** Opened from the Now card: going back (or saving, finishing, deleting) returns to Now. */
+const fromNow = app => app.ui.prevView === 'now';
+const home = app => (fromNow(app) ? 'now' : 'tasks');
+
 export const actions = {
   'edit:est': (el, app, ctx) => { app.ui.draft = { ...read(app.ui.draft), est: Number(el.dataset.m) }; ctx.render(); },
   'edit:open': (el, app, ctx) => { const t = app.data.tasks.find(x => x.id === el.dataset.id); if (t) { app.ui.draft = t; app.msg = null; ctx.go('edit', { keepDraft: true }); } },
   'edit:back': (el, app, ctx) => {
-    ctx.go(el.dataset.v === 'sheet' ? (app.ui.prevView || 'tasks') : 'tasks');
+    ctx.go(el.dataset.v === 'sheet' ? (app.ui.prevView || 'tasks') : home(app));
   },
   'edit:stakes': (el, app, ctx) => { app.ui.draft = { ...read(app.ui.draft), stakes: Number(el.dataset.n) }; ctx.render(); },
   'edit:addstep': (el, app, ctx) => {
@@ -103,8 +107,8 @@ export const actions = {
   'edit:rm': (el, app, ctx) => { const d = read(app.ui.draft); app.ui.draft = { ...d, steps: d.steps.filter((_, i) => i !== Number(el.dataset.i)) }; ctx.render(); },
   'edit:del': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = true; ctx.render(); },
   'edit:delno': (el, app, ctx) => { app.ui.draft = read(app.ui.draft); app.ui.confirmDel = false; ctx.render(); },
-  'edit:delyes': (el, app, ctx) => { const d = app.ui.draft; ctx.go('tasks'); ctx.undoable(deleteTask(app.data, d.id), `Deleted "${d.title}".`); },
-  'edit:complete': (el, app, ctx) => { const d = app.ui.draft; ctx.go('tasks'); ctx.undoable(completeTask(app.data, d.id), `"${d.title}" done.`); },
+  'edit:delyes': (el, app, ctx) => { const d = app.ui.draft; ctx.go(home(app)); ctx.undoable(deleteTask(app.data, d.id), `Deleted "${d.title}".`); },
+  'edit:complete': (el, app, ctx) => { const d = app.ui.draft; ctx.go(home(app)); ctx.undoable(completeTask(app.data, d.id), `"${d.title}" done.`); },
   /** Make this the task on Now (keeping any edits made here), then go there. */
   'edit:now': (el, app, ctx) => {
     const d = read(app.ui.draft);
@@ -129,6 +133,6 @@ export const actions = {
     ctx.say(d.checklist === NEW_LIST && made.id ? 'Saved, with a new list. Add its items in Lists.' : 'Saved.');
     ctx.commit(upsertTask(made.data, t));
     if (isNew && !t.due && startAsk(app, ctx, [t.id], { keepMsg: true })) return;
-    ctx.go(t.due ? 'now' : 'tasks', { keepMsg: true });
+    ctx.go(t.due || fromNow(app) ? 'now' : 'tasks', { keepMsg: true });
   },
 };

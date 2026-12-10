@@ -146,6 +146,7 @@ export function view(app) {
     ${look === 0 ? `<div class="fbtns">
       <button class="btn pri big" data-act="now:done">${icon('check', 20)}<span>Done</span></button>
       <button class="btn sq" data-act="switch:open" aria-label="Switch to another task">${icon('swap', 20)}</button>
+      <button class="btn sq" data-act="edit:open" data-id="${esc(t.id)}" aria-label="Edit this task">${icon('pencil', 20)}</button>
       <button class="btn sq" data-act="now:split" aria-label="Too big? Split it"${app.ui.splitting ? ' disabled' : ''}>${icon('scissors', 20)}</button></div>
     ${c.pinned ? '<button class="link sm backplan" data-act="switch:back">Back to my plan</button>' : ''}` : ''}
     <p class="cheer" id="cheer" aria-live="polite">${app.ui.splitting ? 'Splitting…' : ''}</p>
