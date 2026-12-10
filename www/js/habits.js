@@ -63,13 +63,37 @@ export function setHalf(data, type, on, now = new Date()) {
   return { ...data, days: { ...(data.days || {}), [date]: on ? { ...rest, habitHalf: [...cur, type] } : cur.length ? { ...rest, habitHalf: cur } : rest } };
 }
 
-/** A habit as it runs at the given intensity: twice the interval, or twice the step and half as many breaks. */
-export function effective(h, half = []) {
-  if (!half.includes(h.type)) return h;
+/** A habit at half: twice the interval, twice the step and half as many breaks, or half the time it takes. */
+function halved(h) {
   if (h.type === 'every') return { ...h, every: Math.min(EVERY_MAX, h.every * 2) };
   if (h.type === 'break') return { ...h, after: Math.min(240, h.after * 2), perDay: Math.max(1, Math.ceil(h.perDay / 2)) };
-  return h;
+  return h.min ? { ...h, min: Math.max(1, Math.round(h.min / 2)) } : h;
 }
+
+/** A habit as it runs when its section is at half (the older, per-section setting). */
+export const effective = (h, half = []) => (half.includes(h.type) ? halved(h) : h);
+
+// Each habit's own setting for one day: full, half or off. Without one, a section at half means half.
+export const LEVELS = ['full', 'half', 'off'];
+const levelsOnDate = (data, date) => { const v = data.days && data.days[date] && data.days[date].habitLevel; return v && typeof v === 'object' ? v : {}; };
+const levelOn = (data, h, date) => { const v = levelsOnDate(data, date)[h.id]; return LEVELS.includes(v) ? v : halfOnDate(data, date).includes(h.type) ? 'half' : 'full'; };
+/** How a habit runs today: full, half or off. */
+export const levelOf = (data, h, now = new Date()) => levelOn(data, h, habitDay(now));
+/** The settings a habit can cycle through: a once-a-day habit with no time has nothing to halve. */
+export const levelsFor = h => (h.type === 'time' && !h.min ? ['full', 'off'] : LEVELS);
+export const nextLevel = (h, cur) => { const ls = levelsFor(h); return ls[(ls.indexOf(cur) + 1) % ls.length]; };
+
+/** Set one habit to full, half or off for today's habit day. */
+export function setLevel(data, id, level, now = new Date()) {
+  if (!LEVELS.includes(level) || !cleanHabits(data.habits).some(h => h.id === id)) return data;
+  const date = habitDay(now), rec = (data.days && data.days[date]) || {};
+  return { ...data, days: { ...(data.days || {}), [date]: { ...rec, habitLevel: { ...levelsOnDate(data, date), [id]: level } } } };
+}
+
+/** The habit as it runs at a level, or null when it is off. */
+const atLevel = (h, level) => (level === 'off' ? null : level === 'half' ? halved(h) : h);
+/** Today's habits as they run (off ones left out). */
+const runningOn = (data, date) => cleanHabits(data.habits).map(h => atLevel(h, levelOn(data, h, date))).filter(Boolean);
 
 const logOf = data => data.habitLog || [];
 export const doneOn = (data, id, date) => logOf(data).filter(l => l.habitId === id && l.date === date && l.done).length;
@@ -107,8 +131,7 @@ const answeredSince = (data, id, date, at) => logOf(data).some(l => l.habitId ==
 export function dueNow(data, now = new Date()) {
   if (activePause(data, now)) return [];
   const date = habitDay(now), weekday = parseD(date).getDay(), nowM = sinceTurn(now.getHours() * 60 + now.getMinutes());
-  const half = halfOnDate(data, date);
-  const today = cleanHabits(data.habits).map(h => effective(h, half)).filter(h => h.days.includes(weekday) && !resting(data, h, date));
+  const today = runningOn(data, date).filter(h => h.days.includes(weekday) && !resting(data, h, date));
   const timed = today.filter(h => h.type === 'time' && sinceTurn(toMin(h.time)) <= nowM && !answeredOn(data, h.id, date))
     .map(h => ({ h, key: sinceTurn(toMin(h.time)) }));
   const every = today.filter(h => h.type === 'every').map(h => ({ h, key: openSlot(h, nowM) }))
@@ -145,7 +168,7 @@ function workedSince(data, h, date) {
 export function breakFor(data, stepMin, now = new Date()) {
   const date = habitDay(now);
   if (modeOf(data, parseD(date)) === 'pause' || activePause(data, now)) return null;
-  const fits = cleanHabits(data.habits).map(h => effective(h, halfOnDate(data, date))).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin + workedSince(data, h, date) >= h.after && doneOn(data, h.id, date) < h.perDay);
+  const fits = runningOn(data, date).filter(h => h.type === 'break' && h.days.includes(parseD(date).getDay()) && !resting(data, h, date) && stepMin + workedSince(data, h, date) >= h.after && doneOn(data, h.id, date) < h.perDay);
   return fits.sort((a, b) => doneOn(data, a.id, date) - doneOn(data, b.id, date))[0] || null;
 }
 
@@ -200,8 +223,8 @@ export function habitNotifications(data, now = new Date(), hashId = s => s) {
     if (full.type === 'break') continue;
     const days = full.type === 'every' ? EVERY_NOTIFY_DAYS : NOTIFY_DAYS;
     for (let i = 0; i < days; i++) {
-      const date = iso(addDays(startOfDay(now), i)), h = effective(full, halfOnDate(data, date));
-      if (!h.days.includes(parseD(date).getDay())) continue;
+      const date = iso(addDays(startOfDay(now), i)), h = atLevel(full, levelOn(data, full, date));
+      if (!h || !h.days.includes(parseD(date).getDay())) continue;
       if (h.type === 'time') {
         const when = slotAt(date, toMin(h.time)); // one that falls while away rings when the pause ends (notify.js)
         if (when > now && !answeredOn(data, h.id, date)) note(h, date, when, `habit:${h.id}:${date}`);

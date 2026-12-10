@@ -641,3 +641,9 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .ttab th[scope=row],.ttab thead th:first-child{text-align:left;font-weight:500;white-space:normal}
 .ttab tbody tr+tr th,.ttab tbody tr+tr td{border-top:1px solid var(--raise)}
 .ttlink{margin-top:14px}
+
+/* Each habit's setting for today: Full, Half, Off */
+.lvlchip{flex:none;min-height:30px;padding:4px 0;width:48px;justify-content:center;font-size:12.5px}
+.lvl-half .lvlchip{color:var(--act);background:color-mix(in srgb,var(--act) 14%,transparent)}
+.lvl-off .lvlchip{color:var(--mut)}
+.lvl-off .hmain,.lvl-off .cb,.lvl-off .hcount{opacity:.45}

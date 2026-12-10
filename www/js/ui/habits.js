@@ -1,5 +1,5 @@
 // Habits tab: the habits you are building, today's state, this week as dots, and the editor.
-import { cleanHabit, cleanHabits, habitDay, doneOn, logHabit, unlog, weekOf, dueNow, slotsOf, currentSet, halfOn, setHalf, effective, HALF_TYPES, SUGGESTED, ALL_DAYS } from '../habits.js';
+import { cleanHabit, cleanHabits, habitDay, doneOn, logHabit, unlog, weekOf, dueNow, slotsOf, currentSet, effective, levelOf, setLevel, nextLevel, SUGGESTED, ALL_DAYS } from '../habits.js';
 import { hasPlan, setLabel } from '../workout.js';
 import { fmtMin } from './fit.js';
 import { fmtTime } from '../dates.js';
@@ -34,12 +34,16 @@ function baseMeta(h) {
 
 const dots = (data, h) => `<span class="hdots" aria-label="This week">${weekOf(data, h.id).map(n => `<i class="${n ? 'on' : ''}"></i>`).join('')}</span>`;
 
-function row(data, full, today, half) {
-  const h = effective(full, half), n = doneOn(data, h.id, today);
+const LEVEL_LABEL = { full: 'Full', half: 'Half', off: 'Off' };
+/** Today only: tap to cycle this habit through full, half and off. */
+const levelChip = (h, level) => `<button class="chip sm lvlchip" data-act="habit:level" data-id="${h.id}" data-l="${level}" aria-label="${esc(h.name)} today: ${LEVEL_LABEL[level]}. Tap to change." title="For today only">${LEVEL_LABEL[level]}</button>`;
+
+function row(data, full, today) {
+  const level = levelOf(data, full), h = level === 'half' ? effective(full, [full.type]) : full, n = doneOn(data, h.id, today);
   const check = h.type === 'time'
     ? `<button class="cb${n ? ' on' : ''}" data-act="habit:toggle" data-id="${h.id}" aria-label="${n ? 'Undo' : 'Done'}: ${esc(h.name)}"></button>`
     : `<button class="hcount" data-act="habit:plus" data-id="${h.id}" aria-label="One more: ${esc(h.name)}">${n}/${h.type === 'every' ? slotsOf(h).length : h.perDay}</button>`;
-  return `<li class="hrow">${check}<button class="hmain" data-act="habit:edit" data-id="${h.id}"><b>${esc(h.name)}</b><span class="mut small">${esc(metaOf(h))}${half.includes(h.type) ? ' · half today' : ''}</span></button>${dots(data, h)}</li>`;
+  return `<li class="hrow lvl-${level}">${check}<button class="hmain" data-act="habit:edit" data-id="${h.id}"><b>${esc(h.name)}</b><span class="mut small">${esc(metaOf(h))}${level === 'off' ? ' · off today' : level === 'half' ? ' · half today' : ''}</span></button>${levelChip(h, level)}${dots(data, h)}</li>`;
 }
 
 const TYPE_CHIPS = [['time', 'clock', 'At a set time'], ['every', 'repeat', 'Regularly'], ['break', 'leaf', 'Between tasks']];
@@ -85,28 +89,23 @@ function editor(d, checklists = []) {
 
 const ideaWhen = s => (s.type === 'time' ? fmtTime(s.time) : s.type === 'every' ? `every ${fmtMin(s.every)}` : 'between tasks');
 
-/** Today only: this section at half (twice the gap between them). Not for set-time habits, which come once a day. */
-const halfChip = (type, on) => (HALF_TYPES.includes(type)
-  ? `<button class="chip sm halfchip" data-act="habit:half" data-t="${type}" aria-pressed="${on}" title="For today only">${on ? 'Half today' : 'Full'}</button>`
-  : '<span class="chip sm halfchip" style="visibility:hidden" aria-hidden="true">Half today</span>');
-
 /** A section of habits under a heading that folds, like folders in the side menu. */
-function section(data, type, title, list, today, shut, half) {
+function section(data, type, title, list, today, shut) {
   if (!list.length) return '';
   const closed = shut.includes(type);
-  return `<div class="sechead"><button class="ghead hfold${closed ? ' shut' : ''}" data-act="habit:fold" data-t="${type}" aria-expanded="${!closed}">${icon('chevron', 16)}<span>${title}</span><span class="n">${list.length}</span></button>${halfChip(type, half.includes(type))}</div>
-    ${closed ? '' : `<ul class="list hlist">${list.map(h => row(data, h, today, half)).join('')}</ul>`}`;
+  return `<div class="sechead"><button class="ghead hfold${closed ? ' shut' : ''}" data-act="habit:fold" data-t="${type}" aria-expanded="${!closed}">${icon('chevron', 16)}<span>${title}</span><span class="n">${list.length}</span></button></div>
+    ${closed ? '' : `<ul class="list hlist">${list.map(h => row(data, h, today)).join('')}</ul>`}`;
 }
 
 export function view(app) {
-  const { data } = app, habits = cleanHabits(data.habits), today = habitDay(new Date()), shut = shutSections(), half = halfOn(data);
+  const { data } = app, habits = cleanHabits(data.habits), today = habitDay(new Date()), shut = shutSections();
   const names = new Set(habits.map(h => h.name.toLowerCase()));
   const ideas = SUGGESTED.filter(s => !names.has(s.name.toLowerCase()));
   const ofType = t => habits.filter(h => h.type === t).sort((a, b) => (t === 'break' ? 0 : a.time.localeCompare(b.time)));
   return `${topbar('Habits', { left: MENU })}
     ${status(app.msg)}
     ${app.ui.hedit ? editor(app.ui.hedit, data.checklists || []) : ''}
-    ${SECTIONS.map(([t, title]) => section(data, t, title, ofType(t), today, shut, half)).join('')}
+    ${SECTIONS.map(([t, title]) => section(data, t, title, ofType(t), today, shut)).join('')}
     ${habits.length || app.ui.hedit ? '' : `<div class="empty">${icon('leaf', 56)}<b>No habits yet</b>Small things that come back each day. No streaks: a missed day is just a missed day.</div>`}
     ${ideas.length && !app.ui.hedit ? `<p class="ghead">Ideas</p><div class="chips pad">${ideas.map(s => `<button class="chip" data-act="habit:idea" data-i="${SUGGESTED.indexOf(s)}">${icon('plus', 15)}${esc(s.name)} · ${esc(ideaWhen(s))}</button>`).join('')}</div>` : ''}`;
 }
@@ -147,10 +146,13 @@ export const actions = {
   'habit:new': (el, app, ctx) => { app.ui.hedit = { ...NEW }; ctx.render({ keepFocus: 'h-name' }); window.scrollTo(0, 0); },
   'habit:edit': (el, app, ctx) => { const h = cleanHabits(app.data.habits).find(x => x.id === el.dataset.id); if (h) { app.ui.hedit = { ...h }; ctx.render(); window.scrollTo(0, 0); } },
   'habit:cancel': (el, app, ctx) => { app.ui.hedit = null; ctx.render(); },
-  'habit:half': (el, app, ctx) => {
-    const t = el.dataset.t, on = !halfOn(app.data).includes(t), name = t === 'every' ? 'Regular habits' : 'Between-task habits';
-    ctx.say(on ? `${name} at half for today: twice the gap between them. Back to full tomorrow.` : `${name} back to full for today.`);
-    ctx.commit(setHalf(app.data, t, on));
+  'habit:level': (el, app, ctx) => {
+    const h = cleanHabits(app.data.habits).find(x => x.id === el.dataset.id);
+    if (!h) return;
+    const level = nextLevel(h, el.dataset.l);
+    const what = { full: 'back to full', half: h.type === 'time' ? 'at half: half the time' : 'at half: half as often', off: 'off' }[level];
+    ctx.say(`${h.name} ${what} for today.${level === 'full' ? '' : ' Back to full tomorrow.'}`);
+    ctx.commit(setLevel(app.data, h.id, level));
   },
   'habit:fold': (el, app, ctx) => {
     const t = el.dataset.t, shut = shutSections();

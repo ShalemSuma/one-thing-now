@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, offerBreak, setHalf, halfOn, effective, slotsOf, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
+import { cleanHabits, habitDay, dueNow, breakFor, logHabit, unlog, doneOn, weekOf, habitNotifications, breakNotification, offerBreak, setHalf, halfOn, effective, slotsOf, levelOf, setLevel, nextLevel, levelsFor, HABIT_TYPES, SUGGESTED } from '../www/js/habits.js';
 import { normalize } from '../www/js/store.js';
 
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // Dec 2026; the 2nd is a Wednesday
@@ -183,4 +183,33 @@ test('between-task habits add up short steps: several small ones in a row count 
   assert.equal(breakFor(step(answered, 5, 10, 20), 10, at(2, 10, 30)).id, 'set');
   const yesterday = { ...data(), log: [{ taskId: 't', text: 's', est: 10, actual: 10, date: '2026-12-01', at: at(1, 22).getTime() }] };
   assert.equal(breakFor(yesterday, 5, at(2, 10)), null, 'only today counts');
+});
+
+test('each habit can be set to full, half or off, for today only', () => {
+  const d = setLevel(data(), 'str', 'half', at(2, 10));
+  assert.equal(levelOf(d, H[2], at(2, 23)), 'half');
+  assert.equal(levelOf(d, H[2], at(3, 10)), 'full', 'tomorrow is back to full');
+  const off = setLevel(data(), 'vit', 'off', at(2, 7));
+  assert.deepEqual(dueNow(off, at(2, 9)).map(h => h.id), [], 'an off habit is not due');
+  assert.ok(!habitNotifications(off, at(2, 7)).some(n => n.extra.habitId === 'vit' && n.extra.date === '2026-12-02'), 'and does not ring today');
+  assert.ok(habitNotifications(off, at(2, 7)).some(n => n.extra.habitId === 'vit' && n.extra.date === '2026-12-03'), 'but does tomorrow');
+  assert.equal(breakFor(setLevel(data(), 'set', 'off', at(2, 10)), 60, at(2, 11)), null, 'an off break habit is never offered');
+  const halfStretch = dueNow(setLevel(data(), 'str', 'half', at(2, 10)), at(2, 23, 5)).find(h => h.id === 'str');
+  assert.equal(halfStretch.min, 15, 'a set-time habit at half takes half the time');
+  assert.equal(levelOf(setLevel(d, 'str', 'full', at(2, 11)), H[2], at(2, 12)), 'full');
+  assert.equal(setLevel(data(), 'nope', 'off', at(2, 10)).days['2026-12-02'], undefined, 'only real habits');
+});
+
+test('the old per-section half still counts as half for each habit in it', () => {
+  const d = setHalf(water(), 'every', true, at(2, 10));
+  assert.equal(levelOf(d, W[0], at(2, 11)), 'half');
+  assert.equal(levelOf(setLevel(d, 'wat', 'off', at(2, 11)), W[0], at(2, 11)), 'off', 'a habit\'s own setting wins');
+});
+
+test('tapping cycles full → half → off; a habit with nothing to halve goes full → off', () => {
+  assert.deepEqual(levelsFor(H[0]), ['full', 'off'], 'vitamins: no time, once a day');
+  assert.deepEqual(levelsFor(H[2]), ['full', 'half', 'off']);
+  assert.equal(nextLevel(H[2], 'full'), 'half');
+  assert.equal(nextLevel(H[2], 'off'), 'full');
+  assert.equal(nextLevel(H[0], 'full'), 'off');
 });
