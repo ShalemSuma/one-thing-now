@@ -13,7 +13,7 @@ test('reminder times', () => {
   assert.equal(reminderAt(newTask({ remind: 'at' })), null);
 });
 
-test('wanted: reminders, an 8:30 card that opens the Morning screen, and a reminder as each block starts', () => {
+test('wanted: reminders, and an 8:30 card that opens the Morning screen; nothing as each block starts', () => {
   const big = { id: 's', text: 'Write intro', est: 90, done: false };
   const data = { ...blank(), holidays: '', tasks: [
     newTask({ id: 'a', title: 'Rent', due: '2026-12-20', remind: 'at', est: 10 }),
@@ -29,12 +29,7 @@ test('wanted: reminders, an 8:30 card that opens the Morning screen, and a remin
   assert.equal(card.title, 'Nothing due today');
   assert.equal(card.body, 'Next: Rent (Sun 20 Dec). Tap to plan your day.');
   assert.deepEqual(card.extra, { open: 'morning' });
-  const blocks = today.filter(n => n.kind === 'block');
-  assert.deepEqual(blocks.map(n => [n.title, n.schedule.at.getHours()]), [['After breakfast → Rent', 9], ['After lunch → Essay', 13]]);
-  assert.equal(blocks[0].body, 'Open: Rent · about 10 min');
-  assert.equal(blocks[1].body, 'About 1.2 h planned in this block', 'Essay started in the breakfast block');
-  const later = wanted(data, new Date(2026, 11, 1, 10)).filter(n => n.schedule.at.getDate() === 1);
-  assert.deepEqual(later.map(n => n.title), ['After lunch → Essay']); // the card and 9:00 have passed
+  assert.ok(!list.some(n => n.kind === 'block'), 'no reminder as each block starts');
   assert.equal(new Set(list.map(n => n.id)).size, list.length);
 });
 

@@ -28,7 +28,7 @@ export function blocksCard(settings) {
   return `<div class="card blocks">${rows}
     ${blocks.length < MAX_BLOCKS ? `<button class="link" data-act="set:blockadd">${icon('plus', 16)}Add a block</button>` : ''}
     ${totals(blocks)}
-    <p class="small mut">A block is how much work fits after that moment, not one sitting. Unused time ends when the next block starts. You get a summary at 8:30 and a nudge as each block starts.</p></div>`;
+    <p class="small mut">A block is how much work fits after that moment, not one sitting. Unused time ends when the next block starts. You get a summary at 8:30.</p></div>`;
 }
 
 /** The blocks as currently typed on the Settings screen (falls back to the saved ones). */
