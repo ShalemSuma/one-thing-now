@@ -158,7 +158,8 @@ function describe(snap) {
     const when = [t.due, t.time].filter(Boolean).join(' ') || 'no date';
     const steps = t.steps.length ? ` · ${t.steps.length - open(t).length}/${t.steps.length} steps done` : '';
     const pin = snap.active && snap.active.taskId === t.id ? ' · SWITCHED TO' : '';
-    return `[${t.id}] ${t.title} · ${t.list} · ${when} · stakes ${t.stakes}${steps}${pin}  (seen ${t.fp})`;
+    const waiting = t.wait && !t.done ? ` · WAITING ON ${t.wait.on} since ${t.wait.since}, check in ${t.wait.back}${t.wait.nudges ? `, nudged ${t.wait.nudges}x` : ''}` : '';
+    return `[${t.id}] ${t.title} · ${t.list} · ${when} · stakes ${t.stakes}${steps}${pin}${waiting}  (seen ${t.fp})`;
   };
   const openTasks = tasks.filter(t => !t.done), done = tasks.filter(t => t.done);
   const out = [`Snapshot from the phone, taken ${ago(snap.at)} (${new Date(snap.at).toLocaleString()}).`, '', `OPEN (${openTasks.length})`];

@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { esc } from './util.js';
 import { closeDrawer } from './motion.js';
 
-export const SMART = { today: ['Today', 'today'], tomorrow: ['Tomorrow', 'sunrise'], week: ['Next 7 days', 'week'], inbox: ['Inbox', 'inbox'], all: ['All', 'all'] };
+export const SMART = { today: ['Today', 'today'], tomorrow: ['Tomorrow', 'sunrise'], week: ['Next 7 days', 'week'], inbox: ['Inbox', 'inbox'], waiting: ['Waiting on', 'hourglass'], all: ['All', 'all'] };
 export const DEFAULT_FILTER = { kind: 'smart', value: 'all' }; // the Tasks tab shows everything
 const TAGS_OPEN = 'otn.tagsOpen'; // remembered on this phone
 const flag = (key, dflt) => { try { const v = localStorage.getItem(key); return v === null ? dflt : v === '1'; } catch (e) { return dflt; } };
@@ -66,7 +66,8 @@ export function drawer(app) {
   return `<div class="scrim drawer-scrim${still}" data-act="drawer:close"></div>
   <aside class="drawer${still}" aria-label="Lists">
     <h2>Tasks</h2>
-    ${Object.entries(SMART).map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
+    ${Object.entries(SMART).filter(([k]) => k !== 'waiting' || count(app, { kind: 'smart', value: k }) || (app.ui.filter && app.ui.filter.value === k))
+      .map(([k, [l, ic]]) => item(app, { kind: 'smart', value: k }, l, ic)).join('')}
     ${folderSection(app)}
     ${tags.length ? `<button class="dfold${tagsOpen() ? '' : ' shut'}" data-act="drawer:tags" aria-expanded="${tagsOpen()}">${icon('chevron', 16)}Tags<span class="n">${tags.length}</span></button>
       ${tagsOpen() ? tags.map(t => item(app, { kind: 'tag', value: t }, t, 'tag')).join('') : ''}` : ''}

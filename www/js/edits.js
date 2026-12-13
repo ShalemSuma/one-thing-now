@@ -6,6 +6,7 @@ import { openSteps } from './plan.js';
 import { isIsoDate } from './dates.js';
 import { cleanPath, withAncestors } from './folders.js';
 import { cleanFile, cleanFiles, MAX_FILES } from './files.js';
+import { cleanWait, startWaiting } from './waiting.js';
 
 export const EDITS_FORMAT = 'one-thing-now-edits';
 const MAX_EDITS = 100, MAX_STEPS = 60;
@@ -20,6 +21,8 @@ const FIELDS = {
   due: v => v === '' || isIsoDate(v),
   time: v => v === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
   tags: v => Array.isArray(v) && v.length <= 5 && v.every(x => typeof x === 'string'),
+  // Waiting on someone: { on: "Priya", back: "YYYY-MM-DD" } (the check-in day), or null to stop waiting.
+  wait: v => v === null || (!!v && typeof v === 'object' && typeof v.on === 'string' && !!v.on.trim() && !!cleanWait(v)),
 };
 
 /** FNV-1a: a short, stable hash of a string (not for security). */
@@ -30,8 +33,9 @@ export function hashText(text) {
 }
 
 /** A short hash of what a person would see as the task's content. Same on phone and computer. */
+// A wait is added only when there is one, so tasks nobody is waiting on keep the fingerprint they always had.
 export const fingerprint = t => hashText(JSON.stringify([t.title, t.list, t.tags, t.due, t.time, t.stakes, t.notes, !!t.done, t.repeat, t.checklist,
-  (t.steps || []).map(s => [s.id, s.text, s.est, !!s.done])]));
+  (t.steps || []).map(s => [s.id, s.text, s.est, !!s.done]), ...(t.wait ? [[t.wait.on, t.wait.back, t.wait.nudges]] : [])]));
 
 function checkOp(e, n) {
   const bad = msg => { throw new Error(`Edit ${n}: ${msg}`); };
@@ -90,7 +94,13 @@ const replace = (data, t) => ({ ...data, tasks: data.tasks.map(x => (x.id === t.
 /** One edit on a task that passed the conflict check. Returns new data, or a reason string to skip. */
 function applyOne(data, t, e, now) {
   switch (e.op) {
-    case 'update': return replace(data, updated(t, e.set));
+    case 'update': {
+      const { wait, ...rest } = e.set;
+      const next = Object.keys(rest).length ? replace(data, updated(t, rest)) : data;
+      if (!('wait' in e.set)) return next;
+      if (!wait) return { ...next, tasks: next.tasks.map(x => (x.id === t.id ? { ...x, wait: null } : x)) };
+      return t.done ? 'task is done (reopen it first)' : startWaiting(next, t.id, wait.on, wait.back, new Date(now));
+    }
     case 'steps': {
       const next = withSteps(t, e.steps);
       return !t.done && !openSteps(next).length ? 'no open step left (use done)' : replace(data, next);

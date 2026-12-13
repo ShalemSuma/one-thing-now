@@ -10,6 +10,7 @@ import { startAsk } from './ask.js';
 import { folderTree } from '../folders.js';
 import { fileSection } from './files.js';
 import { switchTo } from '../focus.js';
+import { cleanWait, backIn, DEFAULT_WAIT_DAYS, NAME_MAX } from '../waiting.js';
 
 const STAKES = [[3, 'High'], [2, 'Medium'], [1, 'Low']];
 const EST = { min: 0, max: 60, def: 15 };
@@ -66,6 +67,7 @@ export function view(app) {
     <button class="link" style="margin-left:16px" data-act="edit:addstep">${icon('plus', 18)}Add step</button>
     ${fileSection(d, { remove: true })}
     <div class="group">
+      ${isNew || d.done ? '' : prop('hourglass', 'Waiting on', `<span class="waitin"><input id="e-waiton" value="${esc(d.wait ? d.wait.on : '')}" maxlength="${NAME_MAX}" placeholder="nobody"><input id="e-waitback" type="date" value="${esc(d.wait ? d.wait.back : '')}" aria-label="Check in on"></span>`, 'e-waiton')}
       ${prop('list', 'Items list', `<select id="e-clist">${options(listChoices(app.data, d), d.checklist || '')}</select>`, 'e-clist')}
       ${prop('flag', 'If it is late', `<div class="seg" role="group" aria-label="Stakes">${STAKES.map(([n, l]) => `<button class="s${n}" aria-pressed="${d.stakes === n}" data-act="edit:stakes" data-n="${n}">${l}</button>`).join('')}</div>`)}
       ${prop('bell', 'Reminder', `<select id="e-remind">${options(REMINDERS, d.remind)}</select>`, 'e-remind')}
@@ -77,6 +79,16 @@ export function view(app) {
     <div class="savebar"><button class="btn pri big wide" data-act="edit:save">${isNew ? 'Add task' : 'Save'}</button></div>`;
 }
 
+/** The Waiting on row: no name means not waiting; a name without a day checks in after the usual 3 days. */
+function readWait(d) {
+  if (!$('e-waiton')) return d.wait || null;
+  const on = val('e-waiton').trim();
+  if (!on) return null;
+  const back = val('e-waitback') || (d.wait && d.wait.back) || backIn(DEFAULT_WAIT_DAYS);
+  const same = d.wait && d.wait.on === on;
+  return cleanWait({ on, back, since: same ? d.wait.since : backIn(0), nudges: same ? d.wait.nudges : 0 });
+}
+
 function read(d) {
   if (!$('e-title')) return d;
   const steps = d.steps.map((s, i) => ({ ...s, text: ($(`st-${i}`) ? $(`st-${i}`).value : s.text).trim(), est: minsIn(val(`se-${i}`), EST, EST.def) }));
@@ -84,6 +96,7 @@ function read(d) {
   return { ...d, est, title: val('e-title').trim(), due: val('e-due'), time: val('e-time'), remind: val('e-remind'), repeat: val('e-repeat'),
     list: val('e-newlist').trim().slice(0, 60) || val('e-list'),
     checklist: $('e-clist') ? val('e-clist') : d.checklist || '',
+    wait: readWait(d),
     tags: val('e-tags').split(/[,\s]+/).map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean), anxious: $('e-anx').checked, notes: val('e-notes'), steps };
 }
 
@@ -116,7 +129,7 @@ export const actions = {
     if (!d.title) return ctx.say('Give the task a name.', true);
     if (d.remind !== 'none' && !d.due) return ctx.say('A reminder needs a deadline. Set a date or turn the reminder off.', true);
     if (d.repeat !== 'none' && !d.due) return ctx.say('A repeating task needs a first date.', true);
-    const saved = upsertTask(app.data, withTinyStart({ ...d, checklist: d.checklist === NEW_LIST ? '' : d.checklist, steps: d.steps.filter(s => s.text) }));
+    const saved = upsertTask(app.data, withTinyStart({ ...d, wait: null, checklist: d.checklist === NEW_LIST ? '' : d.checklist, steps: d.steps.filter(s => s.text) }));
     app.ui.look = 0;
     ctx.commit(switchTo(saved, d.id));
     ctx.go('now');

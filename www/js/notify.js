@@ -8,7 +8,7 @@ import { morningNote, dueToday } from './morning.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30)' };
-const DEFAULT_TIME = '09:00', CARD_TIME = '08:30', CARD_DAYS = 7, MAX_SCHEDULED = 200;
+const DEFAULT_TIME = '09:00', CARD_TIME = '08:30', CHECKIN_TIME = '10:00', CARD_DAYS = 7, MAX_SCHEDULED = 200;
 const OFFSET_MIN = { at: 0, '10m': -10, '1h': -60, '1d': -1440 };
 
 const at = (dateIso, hhmm) => { const d = parseD(dateIso); const [h, m] = hhmm.split(':').map(Number); d.setHours(h, m, 0, 0); return d; };
@@ -44,6 +44,10 @@ export function dayNotifications(data, now = new Date()) {
   return out;
 }
 
+/** One reminder on each check-in day: "Heard back from Priya?". Tapping it opens Now, where the question waits. */
+const checkinNotes = (data, now) => data.tasks.filter(t => !t.done && t.wait && at(t.wait.back, CHECKIN_TIME) > now)
+  .map(t => ({ id: hashId(`${t.id}:w`), title: `Heard back from ${t.wait.on}?`, body: t.title, schedule: { at: at(t.wait.back, CHECKIN_TIME), allowWhileIdle: true } }));
+
 /** Build the full list of notifications we want in the future. Pure. */
 export function wanted(data, now = new Date()) {
   const out = [];
@@ -51,7 +55,7 @@ export function wanted(data, now = new Date()) {
     const when = t.remind === 'morning' ? null : reminderAt(t); // folded into the 8:30 card
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
-  out.push(...dayNotifications(data, now), ...habitNotifications(data, now, hashId));
+  out.push(...dayNotifications(data, now), ...checkinNotes(data, now), ...habitNotifications(data, now, hashId));
   // Nothing rings while paused: what falls inside a pause waits for its end (habits have already moved on by then).
   const later = out.map(n => ({ ...n, schedule: { ...n.schedule, at: deferred(data.pauses, n.schedule.at) } }));
   return later.sort((a, b) => a.schedule.at - b.schedule.at).slice(0, MAX_SCHEDULED);

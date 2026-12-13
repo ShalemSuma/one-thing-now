@@ -647,3 +647,18 @@ button.itext{background:none;border:none;padding:10px 0;text-align:left;font:inh
 .lvl-half .lvlchip{color:var(--act);background:color-mix(in srgb,var(--act) 14%,transparent)}
 .lvl-off .lvlchip{color:var(--mut)}
 .lvl-off .hmain,.lvl-off .cb,.lvl-off .hcount{opacity:.45}
+/* Waiting on someone */
+.wbtn{margin:4px 0 10px;justify-content:center;gap:8px}
+.waitsheet label,.waitsheet p.small{display:block;margin:10px 0 6px}
+.waitsheet .chips{margin-bottom:14px}
+.waitsheet .chip .mut{font-size:12px;margin-left:4px}
+.checkin .fstep{font-size:22px}
+.checkin .wmore{justify-content:center;margin-top:12px}
+.checkin .link.sm{display:block;margin:12px auto 0;color:var(--mut)}
+.pill.wait{display:inline-flex;align-items:center;gap:3px}
+.waitin{display:flex;gap:6px;flex:1;justify-content:flex-end}
+.waitin input{width:auto;min-width:0;flex:1;max-width:140px}
+.waitsheet .wdone{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-size:14.5px;color:var(--ink)}
+.waitsheet .wdone input{width:20px;height:20px;flex:none}
+.waitin input#e-waiton{flex:0 0 96px;width:96px;max-width:none;text-align:right}
+.waitin input#e-waitback{flex:0 0 140px;width:140px;max-width:none}

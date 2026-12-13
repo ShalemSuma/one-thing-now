@@ -9,7 +9,7 @@ const TINY_EST = 2;
 
 export function firstStale(tasks, now = new Date()) {
   const cutoff = iso(addDays(startOfDay(now), -STALE_DAYS));
-  return tasks.filter(t => !t.done && !t.nudged && t.due && t.due < cutoff).sort((a, b) => a.due.localeCompare(b.due))[0] || null;
+  return tasks.filter(t => !t.done && !t.nudged && !t.wait && t.due && t.due < cutoff).sort((a, b) => a.due.localeCompare(b.due))[0] || null;
 }
 
 const update = (data, id, fn) => ({ ...data, tasks: data.tasks.map(t => (t.id === id ? fn(t) : t)) });

@@ -12,6 +12,7 @@ import { REPEATS } from '../recur.js';
 import { icon } from './icons.js';
 import { esc, $, status } from './util.js';
 import { closeSheet, haptic } from './motion.js';
+import { waitSheet } from './waiting.js';
 import { micButton, toggle as toggleMic, stopAll as stopMic } from './mic.js';
 import { startAsk } from './ask.js';
 import { parseImport } from '../backup.js';
@@ -106,6 +107,7 @@ export function sheet(app) {
   if (s.kind === 'list') return newListSheet(app);
   if (s.kind === 'switch') return switchSheet(app, currentTaskId(app.data));
   if (s.kind === 'folder') return folderSheet(app);
+  if (s.kind === 'wait') return waitSheet(app);
   return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
   <section class="sheet" role="dialog" aria-label="Add a task"><div class="grab" aria-hidden="true"></div>
     <textarea id="qa" rows="2" data-input="sheet:type" placeholder="What do you need to do?" aria-label="Task">${esc(s.text)}</textarea>

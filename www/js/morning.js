@@ -1,6 +1,7 @@
 // The morning: what was left over from before (to move or drop), then what is due today, or, with nothing due
 // today, the next tasks by deadline. Also the 8:30 notification that opens it. Pure.
 import { iso, parseD, startOfDay, isIsoDate } from './dates.js';
+import { isAway } from './waiting.js';
 
 export const NEXT_SHOWN = 5;
 const NAMES_IN_NOTE = 2;
@@ -16,7 +17,7 @@ const byStakes = (a, b) => (b.stakes || 2) - (a.stakes || 2);
 /** Open tasks whose date has passed, oldest first. */
 export const leftOver = (data, now = new Date()) => {
   const today = iso(startOfDay(now));
-  return open(data).filter(t => t.due < today).sort((a, b) => a.due.localeCompare(b.due) || byStakes(a, b));
+  return open(data).filter(t => t.due < today && !isAway(t, today)).sort((a, b) => a.due.localeCompare(b.due) || byStakes(a, b));
 };
 
 /** Open tasks due today: the ones with a time first (by time), then the rest by stakes. */

@@ -88,7 +88,7 @@ export function schedule(data, now = new Date(), more = 0) {
   const hs = holidaySet(data.holidays || '');
   const mode = modeOf(data, today0); // low-energy halves today's blocks, a pause day empties them
   const blocks = cleanBlocks(data.settings && data.settings.blocks);
-  const open = data.tasks.filter(t => isOpen(t) && !isUnplanned(t));
+  const open = data.tasks.filter(t => isOpen(t) && !isUnplanned(t) && !t.wait); // waiting on someone: off the plan until they get back
   const need = Object.fromEntries(open.map(t => [t.id, openSteps(t).reduce((a, s) => a + minsOf(s), 0)]));
   const byId = {};
   const dayCap = d => { const c = capacity(blocks, d, hs); return c ? c + more : 0; };

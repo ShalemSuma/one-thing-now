@@ -23,6 +23,8 @@ import { activeTask, trail, clampLook } from '../focus.js';
 import { shortLabel } from '../folders.js';
 import { activePause } from '../pause.js';
 import { pausedView, actions as pauseActions } from './pauseview.js';
+import { checkins, waitingTasks } from '../waiting.js';
+import { checkinView } from './waiting.js';
 
 const CELEBRATE_MS = 650;
 
@@ -122,7 +124,9 @@ export function view(app) {
     + (app.ui.modeOpen ? todayPanel(data, mode) : '') + habitStrip(app);
   if (mode === 'pause' && !app.ui.peek) return `${head}<div class="empty rest-day">${icon('moon', 56)}<b>Pause day</b>Nothing is planned for today. Your deadlines and reminders still stand.
     <p><button class="btn" data-act="now:setmode" data-m="normal">End the pause</button></p><p><button class="link" data-act="now:peek">Show the next thing anyway</button></p></div>${status(app.msg)}`;
-  if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing is waiting</b>Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
+  const ask = !(c && c.pinned) && checkins(data)[0]; // a check-in day has come: one question before the work
+  if (ask) return `${head}${checkinView(app, ask)}`;
+  if (!c) return `${head}<div class="empty">${icon('target', 56)}<b>Nothing to do next</b>${waitingTasks(data).length ? `The rest is with other people for now (${waitingTasks(data).length}). ` : ''}Add the next thing that has a deadline.<p><button class="btn pri" data-act="sheet:open">${icon('plus', 18)}Add a task</button></p>${nudge}</div>${status(app.msg)}`;
   const { t, p, s, plan } = c;
   const open = app.ui.nowList && t.checklist === app.ui.nowList && listOf(data, t.checklist);
   if (open) return `${head}${listHere(app, t, open)}`;

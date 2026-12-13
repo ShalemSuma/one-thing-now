@@ -52,6 +52,7 @@ const PATHS = {
   upload: 'M12 15V3M7 8l5-5 5 5M5 21h14',
   tag: `M3 12V4h8l10 10-8 8z${c(7.5, 7.5, 1)}`,
   wave: 'M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2',
+  hourglass: 'M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9',
 };
 
 /** SVG markup for an icon; decorative unless a label is given. */

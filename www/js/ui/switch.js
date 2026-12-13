@@ -29,6 +29,7 @@ export function switchSheet(app, currentId) {
   return `<div class="scrim sheet-scrim" data-act="sheet:close"></div>
   <section class="sheet swsheet" role="dialog" aria-label="Switch to another task"><div class="grab" aria-hidden="true"></div>
     <p class="sheettitle">Switch to</p>
+    ${currentId ? `<button class="btn wide wbtn" data-act="wait:open" data-id="${esc(currentId)}">${icon('hourglass', 18)}Waiting on someone for this one</button>` : ''}
     <input id="sw-q" data-input="switch:q" value="${esc(s.q || '')}" placeholder="Search tasks" aria-label="Search tasks" autocomplete="off">
     <div class="swbody">${body || `<p class="pad mut">${q ? 'No open task matches.' : 'Nothing else is open.'}</p>`}</div>
     <p class="small mut swhint">It stays on Now, step by step, until it is finished or you tap Back to my plan.</p>

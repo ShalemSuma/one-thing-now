@@ -10,7 +10,7 @@ const openTask = t => t && !t.done && openSteps(t).length > 0;
 export function activeTask(data) {
   const id = data.active && data.active.taskId;
   const t = id && data.tasks.find(x => x.id === id);
-  return openTask(t) ? t : null;
+  return openTask(t) && !t.wait ? t : null;
 }
 
 /** Show this task on Now until it is finished (completeStep clears it then) or you go back to the plan. */

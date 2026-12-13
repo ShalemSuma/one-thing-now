@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { DEFAULT_FILTER, filterTitle } from './drawer.js';
 import { esc, val, status, topbar, MENU, folderClass } from './util.js';
 import { staleCard } from './stale.js';
+import { shortDay } from '../morning.js';
 import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH, byTopFolder } from '../folders.js';
 
 // By date (the sections below) or by folder, remembered on this phone. Folder view only where it means something:
@@ -54,6 +55,7 @@ export function row(t, { folder = null, enter = null, lists = [], folders = [] }
     ...t.tags.map(x => `<span class="pill">${esc(x)}</span>`),
     t.anxious ? '<span class="pill warm">go small</span>' : '',
     t.dropped ? '<span class="pill">let go</span>' : '',
+    t.wait && !t.done ? `<span class="pill wait">${icon('hourglass', 13)}${esc(t.wait.on)} · ${esc(shortDay(t.wait.back))}</span>` : '',
   ].filter(Boolean).join('');
   const cb = t.done ? `<button class="cb on" aria-label="Reopen ${esc(t.title)}" data-act="tasks:reopen" data-id="${t.id}"></button>`
     : `<button class="cb ${kc}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;

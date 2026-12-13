@@ -9,6 +9,7 @@ import { cleanPauses } from './pause.js';
 import { cleanPath, withAncestors, liftKindFolders } from './folders.js';
 import { cleanFiles } from './files.js';
 import { foldOld, cleanTotals } from './stats.js';
+import { cleanWait } from './waiting.js';
 
 const KEY = 'onething.data.v1';
 export const SCHEMA_VERSION = 2; // 2: no more Work/Personal top folders or work/personal tasks
@@ -35,7 +36,7 @@ function cleanTask(t) {
     est: cleanEst(t.est, 240),
     steps: arr(t.steps).filter(s => s && s.text).map(s => ({ id: str(s.id, 40), text: str(s.text, 200), est: cleanEst(s.est, 240), done: !!s.done, actual: s.actual || null })),
   };
-  return { ...task, files: cleanFiles(t.files, task.steps.map(s => s.id)) };
+  return { ...task, wait: task.done ? null : cleanWait(t.wait), files: cleanFiles(t.files, task.steps.map(s => s.id)) };
 }
 
 /** The old Parking lot became the Inbox: each parked thought turns into an Inbox task with no date. */

@@ -32,7 +32,7 @@ export const deleteTask = (data, id) => ({ ...data, tasks: data.tasks.filter(t =
 
 function finishTask(data, t, now) {
   const next = t.repeat && t.repeat !== 'none' ? advance(t, data.holidays) : null;
-  return next || { ...t, done: true, doneAt: now };
+  return { ...(next || { ...t, done: true, doneAt: now }), wait: null }; // finished: nothing left to wait for
 }
 
 /** Complete one step (or a step-less task). Logs actual minutes for pace learning. */
@@ -57,7 +57,7 @@ export function completeTask(data, taskId, now = Date.now()) {
   return { ...data, tasks: data.tasks.map(x => (x.id === taskId ? updated : x)), log: [...data.log, entry], active: pinAfter(data, taskId, true) };
 }
 
-export const reopenTask = (data, id) => ({ ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, done: false, doneAt: null, dropped: false, steps: t.steps.map(s => ({ ...s, done: false })) } : t)) });
+export const reopenTask = (data, id) => ({ ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, done: false, doneAt: null, dropped: false, wait: null, steps: t.steps.map(s => ({ ...s, done: false })) } : t)) });
 
 export function replaceStep(data, taskId, stepId, parts) {
   return { ...data, tasks: data.tasks.map(t => (t.id !== taskId ? t : { ...t, steps: t.steps.length ? t.steps.flatMap(s => (s.id === stepId ? parts : [s])) : parts })) };
@@ -72,6 +72,7 @@ export function filterTasks(tasks, filter, query = '', now = startOfDay(new Date
     tomorrow: t => t.due === tomorrow,
     week: t => t.due && t.due <= week,
     inbox: t => t.list === 'Inbox',
+    waiting: t => !!t.wait,
     all: () => true,
   };
   const match = filter.kind === 'list' ? t => inFolder(t.list, filter.value) : filter.kind === 'tag' ? t => t.tags.includes(filter.value) : smart[filter.value] || smart.all;
