@@ -15,7 +15,8 @@ const base = () => ({ ...blank(), habits: cleanHabits([{ id: 'set', name: 'Do a 
 
 test('parseExtras keeps named lists with items and habit plans by weekday', () => {
   const x = parseExtras(FILE);
-  assert.deepEqual(x.lists, [{ name: 'Day A', replace: false, items: ['Squat ×3', 'Push-up / Press ×3'] }, { name: 'Day B', replace: false, items: ['Row ×3'] }]);
+  const it = text => ({ text, url: '' });
+  assert.deepEqual(x.lists, [{ name: 'Day A', replace: false, items: [it('Squat ×3'), it('Push-up / Press ×3')] }, { name: 'Day B', replace: false, items: [it('Row ×3')] }]);
   assert.deepEqual(x.plans, [{ habit: 'Do a set', days: ['Day B', 'Day A', 'Day B', '', 'Day A', '', ''] }]);
   assert.deepEqual(parseExtras({}), { lists: [], plans: [] });
 });

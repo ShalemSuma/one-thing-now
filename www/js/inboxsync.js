@@ -2,7 +2,7 @@
 import { isNative } from './native.js';
 import { parseSetup, fetchInbox, newItems, unpack, remember, summary } from './inbox.js';
 import { mergeTasks } from './backup.js';
-import { mergeExtras } from './inboxextras.js';
+import { mergeExtras, linkLists } from './inboxextras.js';
 import { applyEdits } from './edits.js';
 import { noteEdits } from './snapshotsync.js';
 
@@ -36,12 +36,13 @@ export async function checkInbox(app, ctx, { loud = false } = {}) {
     const { tasks, edits, extras, ids, errors } = await unpack(items, setup.key);
     const more = mergeExtras(app.data, extras);
     const merged = mergeTasks(more.data, tasks);
-    const edited = edits.length ? applyEdits(merged.data, edits) : { data: merged.data, applied: [], skipped: [] };
+    const linked = linkLists(merged.data, extras.links);
+    const edited = edits.length ? applyEdits(linked.data, edits) : { data: linked.data, applied: [], skipped: [] };
     if (edits.length) noteEdits(edited.applied, edited.skipped);
     const settings = { ...edited.data.settings, inboxSeen: remember(app.data.settings.inboxSeen, ids) };
     ctx.commit({ ...edited.data, settings });
     const counts = { added: merged.added.length, applied: edited.applied.length, skipped: edited.skipped.length, errors, lists: more.listsAdded, updated: more.listsReplaced, plans: more.plansSet };
-    return { msg: summary({ ...counts, loud }), changed: counts.added + counts.applied + counts.lists + counts.updated + counts.plans > 0 || edits.length > 0 };
+    return { msg: summary({ ...counts, loud }), changed: counts.added + counts.applied + counts.lists + counts.updated + counts.plans + linked.linked > 0 || edits.length > 0 };
   } catch (e) {
     console.error('inbox check failed', e);
     return { msg: loud ? e.message || 'Could not reach the inbox. Are you online?' : '', changed: false };

@@ -23,6 +23,7 @@ function itemText(listId, i, editable, editing) {
 export const itemRow = (listId, i, { remove = true, toTask = remove, editing = null } = {}) => `<li class="irow${i.done ? ' done' : ''}">
   <button class="cb${i.done ? ' on' : ''}" data-act="clist:tick" data-l="${listId}" data-i="${i.id}" aria-label="${i.done ? 'Untick' : 'Tick'} ${esc(i.text)}"></button>
   ${itemText(listId, i, remove, editing)}
+  ${i.url ? `<a class="ilink" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the link for ${esc(i.text)}">Open</a>` : ''}
   ${toTask && !i.done ? `<button data-act="clist:totask" data-l="${listId}" data-i="${i.id}" aria-label="Make a task of ${esc(i.text)}" class="itask">To task</button>` : ''}
   ${remove ? `<button class="ib sm" data-act="clist:rm" data-l="${listId}" data-i="${i.id}" aria-label="Remove ${esc(i.text)}">${icon('close', 16)}</button>` : ''}</li>`;
 

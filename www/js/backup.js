@@ -48,6 +48,11 @@ function fromGenerated(raw) {
   });
 }
 
+/** Which list each task asked for by name ("checklist": "Groceries"), attached once the lists are in. */
+const listLinks = raw => raw
+  .filter(t => t && typeof t.title === 'string' && t.title.trim() && typeof t.checklist === 'string' && t.checklist.trim())
+  .map(t => ({ title: t.title.trim().slice(0, 200), checklist: t.checklist.trim().slice(0, 60) }));
+
 /**
  * Read an import: a full backup ({ kind: 'backup', data, tasks }) or a tasks file / pasted list
  * ({ kind: 'tasks', tasks }). Throws a readable Error otherwise.
@@ -62,7 +67,7 @@ export function parseImport(text) {
   const tasks = normalize({ tasks: list.slice(0, MAX_IMPORT).map(fromGenerated) }).tasks.filter(t => t.title && t.title !== 'Untitled');
   const { lists, plans } = parseExtras(Array.isArray(raw) ? {} : raw);
   if (!tasks.length && !lists.length && !plans.length) throw new Error('That file has no tasks in it.');
-  return { kind: 'tasks', tasks, lists, plans };
+  return { kind: 'tasks', tasks, lists, plans, links: listLinks(list.slice(0, MAX_IMPORT)) };
 }
 
 /** Kept for full-backup callers. */

@@ -8,7 +8,14 @@ export const LIST_TYPES = ['check', 'note'];
 const SECTION_MAX = 40;
 
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
-const cleanItem = i => (i && typeof i === 'object' && str(i.text, ITEM_MAX) ? { id: str(i.id, 40) || uid(), text: str(i.text, ITEM_MAX), done: !!i.done } : null);
+const URL_MAX = 500;
+/** A web link an item can carry (a listing, a product page). Only https; anything else is dropped. */
+export const cleanUrl = v => { const u = str(v, URL_MAX); return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; };
+const cleanItem = i => {
+  if (!i || typeof i !== 'object' || !str(i.text, ITEM_MAX)) return null;
+  const url = cleanUrl(i.url);
+  return { id: str(i.id, 40) || uid(), text: str(i.text, ITEM_MAX), done: !!i.done, ...(url ? { url } : {}) };
+};
 
 /** Validate untrusted lists (storage, a backup). */
 export const cleanChecklists = raw => (Array.isArray(raw) ? raw : [])

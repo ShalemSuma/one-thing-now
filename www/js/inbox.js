@@ -52,10 +52,10 @@ const isEdits = text => { try { return JSON.parse(text).format === EDITS_FORMAT;
 /**
  * Decrypt and parse the new items: new tasks, or edits to existing ones.
  * Bad items (wrong key, broken JSON) are reported and skipped, never retried.
- * Returns { tasks, edits, extras: { lists, plans }, ids, errors }.
+ * Returns { tasks, edits, extras: { lists, plans, links }, ids, errors }.
  */
 export async function unpack(items, key) {
-  const out = { tasks: [], edits: [], extras: { lists: [], plans: [] }, ids: [], errors: 0 };
+  const out = { tasks: [], edits: [], extras: { lists: [], plans: [], links: [] }, ids: [], errors: 0 };
   for (const item of items) {
     out.ids.push(item.id);
     try {
@@ -64,7 +64,7 @@ export async function unpack(items, key) {
       else {
         const r = parseImport(text);
         out.tasks.push(...r.tasks);
-        out.extras = { lists: [...out.extras.lists, ...(r.lists || [])], plans: [...out.extras.plans, ...(r.plans || [])] };
+        out.extras = { lists: [...out.extras.lists, ...(r.lists || [])], plans: [...out.extras.plans, ...(r.plans || [])], links: [...out.extras.links, ...(r.links || [])] };
       }
     } catch (e) { console.error('inbox item skipped', item.id, e); out.errors += 1; }
   }
