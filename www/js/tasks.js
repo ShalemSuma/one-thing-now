@@ -3,6 +3,7 @@ import { iso, addDays, parseD, startOfDay } from './dates.js';
 import { advance } from './recur.js';
 import { openSteps, minsOf } from './plan.js';
 import { inFolder, parentOf, withAncestors } from './folders.js';
+import { isAway } from './waiting.js';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const TINY_START_MAX = 3;
@@ -67,10 +68,12 @@ export function replaceStep(data, taskId, stepId, parts) {
 export function filterTasks(tasks, filter, query = '', now = startOfDay(new Date())) {
   const today = iso(now), tomorrow = iso(addDays(now, 1)), week = iso(addDays(now, 7));
   const q = query.trim().toLowerCase();
+  // Waiting on someone until a later day: not part of today, tomorrow or the week until its check-in day comes.
+  const here = t => !isAway(t, today);
   const smart = {
-    today: t => t.due && t.due <= today,
-    tomorrow: t => t.due === tomorrow,
-    week: t => t.due && t.due <= week,
+    today: t => t.due && t.due <= today && here(t),
+    tomorrow: t => t.due === tomorrow && here(t),
+    week: t => t.due && t.due <= week && here(t),
     inbox: t => t.list === 'Inbox',
     waiting: t => !!t.wait,
     all: () => true,
@@ -81,6 +84,7 @@ export function filterTasks(tasks, filter, query = '', now = startOfDay(new Date
 }
 
 export function groupLabel(t, now = startOfDay(new Date())) {
+  if (isAway(t, iso(now))) return 'Waiting on'; // until its check-in day, whatever its date
   if (!t.due) return 'No deadline';
   const d = parseD(t.due);
   if (d < now) return 'Still open'; // past its date: named gently, never red

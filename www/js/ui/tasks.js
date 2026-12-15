@@ -8,6 +8,7 @@ import { DEFAULT_FILTER, filterTitle } from './drawer.js';
 import { esc, val, status, topbar, MENU, folderClass } from './util.js';
 import { staleCard } from './stale.js';
 import { shortDay } from '../morning.js';
+import { isAway } from '../waiting.js';
 import { inFolder, shortLabel, parentOf, leaf, parts, MAX_DEPTH, byTopFolder } from '../folders.js';
 
 // By date (the sections below) or by folder, remembered on this phone. Folder view only where it means something:
@@ -16,7 +17,7 @@ const BY_KEY = 'otn.tasksBy';
 const byFolder = () => { try { return localStorage.getItem(BY_KEY) === 'folder'; } catch (e) { return false; } };
 const canGroup = f => f.kind === 'smart';
 
-const GROUP_ORDER = ['Still open', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline'];
+const GROUP_ORDER = ['Still open', 'Today', 'Tomorrow', 'Next 7 days', 'Later', 'No deadline', 'Waiting on'];
 const isFolderView = f => f.kind === 'list' && f.value !== 'Inbox';
 const DONE_SHOWN = 30;
 // In the All view, far-off groups start folded so the backlog does not shout.
@@ -24,6 +25,7 @@ const FOLDED_IN_ALL = ['Later', 'No deadline'];
 const shutOf = app => app.ui.shut || ((app.ui.filter || DEFAULT_FILTER).value === 'all' ? FOLDED_IN_ALL : []);
 
 export function whenLabel(t, now = startOfDay(new Date())) {
+  if (isAway(t, iso(now))) return { text: `Back ${shortDay(t.wait.back).replace(/ \w+$/, '')}`, cls: 'wait' }; // its check-in day, not its date
   if (!t.due) return { text: '', cls: '' };
   const d = parseD(t.due), time = t.time ? fmtTime(t.time) : '';
   if (t.due === iso(now)) return { text: time || 'Today', cls: 'today' };
@@ -55,7 +57,7 @@ export function row(t, { folder = null, enter = null, lists = [], folders = [] }
     ...t.tags.map(x => `<span class="pill">${esc(x)}</span>`),
     t.anxious ? '<span class="pill warm">go small</span>' : '',
     t.dropped ? '<span class="pill">let go</span>' : '',
-    t.wait && !t.done ? `<span class="pill wait">${icon('hourglass', 13)}${esc(t.wait.on)} · ${esc(shortDay(t.wait.back))}</span>` : '',
+    t.wait && !t.done ? `<span class="pill wait">${icon('hourglass', 13)}${esc(t.wait.on)}</span>` : '',
   ].filter(Boolean).join('');
   const cb = t.done ? `<button class="cb on" aria-label="Reopen ${esc(t.title)}" data-act="tasks:reopen" data-id="${t.id}"></button>`
     : `<button class="cb ${kc}" aria-label="Complete ${esc(t.title)}" data-act="tasks:complete" data-id="${t.id}"></button>`;

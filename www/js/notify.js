@@ -5,6 +5,7 @@ import { modeOf } from './daymode.js';
 import { habitNotifications, cleanHabits, dueNow, slotsOf, habitDay, breakId } from './habits.js';
 import { deferred, activePause } from './pause.js';
 import { morningNote, dueToday } from './morning.js';
+import { isAway } from './waiting.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
 export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30)' };
@@ -52,7 +53,8 @@ const checkinNotes = (data, now) => data.tasks.filter(t => !t.done && t.wait && 
 export function wanted(data, now = new Date()) {
   const out = [];
   for (const t of data.tasks) {
-    const when = t.remind === 'morning' ? null : reminderAt(t); // folded into the 8:30 card
+    // Folded into the 8:30 card; and while waiting on someone, the check-in reminder stands in for the deadline's.
+    const when = t.remind === 'morning' || isAway(t, iso(now)) ? null : reminderAt(t);
     if (when && when > now) out.push({ id: hashId(t.id + ':r'), title: t.title, body: t.time ? `Due ${t.time}` : 'Due today', schedule: { at: when, allowWhileIdle: true } });
   }
   out.push(...dayNotifications(data, now), ...checkinNotes(data, now), ...habitNotifications(data, now, hashId));

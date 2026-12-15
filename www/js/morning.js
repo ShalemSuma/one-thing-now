@@ -11,26 +11,27 @@ const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 /** "Tue 8 Dec". */
 export const shortDay = dateIso => { const d = parseD(dateIso); return `${DAY3[d.getDay()]} ${d.getDate()} ${MON3[d.getMonth()]}`; };
 
-const open = data => (Array.isArray(data.tasks) ? data.tasks : []).filter(t => t && !t.done && isIsoDate(t.due || ''));
+// Tasks waiting on someone until a later day are left out of the morning until their check-in day.
+const open = (data, now = new Date()) => (Array.isArray(data.tasks) ? data.tasks : []).filter(t => t && !t.done && isIsoDate(t.due || '') && !isAway(t, iso(startOfDay(now))));
 const byStakes = (a, b) => (b.stakes || 2) - (a.stakes || 2);
 
 /** Open tasks whose date has passed, oldest first. */
 export const leftOver = (data, now = new Date()) => {
   const today = iso(startOfDay(now));
-  return open(data).filter(t => t.due < today && !isAway(t, today)).sort((a, b) => a.due.localeCompare(b.due) || byStakes(a, b));
+  return open(data, now).filter(t => t.due < today).sort((a, b) => a.due.localeCompare(b.due) || byStakes(a, b));
 };
 
 /** Open tasks due today: the ones with a time first (by time), then the rest by stakes. */
 export const dueToday = (data, now = new Date()) => {
   const today = iso(startOfDay(now));
-  return open(data).filter(t => t.due === today)
+  return open(data, now).filter(t => t.due === today)
     .sort((a, b) => (!!b.time - !!a.time) || (a.time || '').localeCompare(b.time || '') || byStakes(a, b));
 };
 
 /** The next open tasks after today, by deadline then stakes. */
 export const nextUp = (data, now = new Date(), n = NEXT_SHOWN) => {
   const today = iso(startOfDay(now));
-  return open(data).filter(t => t.due > today).sort((a, b) => a.due.localeCompare(b.due) || byStakes(a, b)).slice(0, n);
+  return open(data, now).filter(t => t.due > today).sort((a, b) => a.due.localeCompare(b.due) || byStakes(a, b)).slice(0, n);
 };
 
 const names = ts => ts.slice(0, NAMES_IN_NOTE).map(t => t.title).join(', ') + (ts.length > NAMES_IN_NOTE ? ` +${ts.length - NAMES_IN_NOTE}` : '');

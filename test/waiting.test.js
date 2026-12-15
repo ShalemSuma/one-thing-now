@@ -118,3 +118,24 @@ test('Claude Code can start or end a wait; the fingerprint of a task not waiting
   assert.equal(applyEdits(r.data, off, NOW.getTime()).data.tasks[0].wait, null);
   assert.throws(() => parseEdits(JSON.stringify({ format: 'one-thing-now-edits', edits: [{ op: 'update', id: 'a', seen: before, set: { wait: { on: 'P', back: 'soon' } } }] })), /wait is not valid/);
 });
+
+test('in the lists, a task you are waiting on sits under Waiting on, not under its old date', async () => {
+  const { groupLabel } = await import('../www/js/tasks.js');
+  const today0 = new Date(2026, 11, 9);
+  const away = task('a', { due: '2026-12-09', wait: wait('Raj', '2026-12-11') });
+  const back = task('b', { due: '2026-12-09', wait: wait('Raj', '2026-12-09') });
+  assert.equal(groupLabel(away, today0), 'Waiting on');
+  assert.equal(groupLabel(back, today0), 'Today'); // its check-in day has come: back with the rest
+  const ts = [away, back, task('c', { due: '2026-12-09' })];
+  assert.deepEqual(filterTasks(ts, { kind: 'smart', value: 'today' }, '', today0).map(t => t.id), ['b', 'c']);
+  assert.deepEqual(filterTasks(ts, { kind: 'smart', value: 'week' }, '', today0).map(t => t.id), ['b', 'c']);
+  assert.deepEqual(filterTasks(ts, { kind: 'smart', value: 'all' }, '', today0).map(t => t.id).sort(), ['a', 'b', 'c']);
+});
+
+test('the morning card and deadline reminders leave out a task you are waiting on', async () => {
+  const { dueToday, nextUp } = await import('../www/js/morning.js');
+  const d = data([task('a', { due: '2026-12-09', time: '15:00', remind: 'at', wait: wait('Raj', '2026-12-11') }), task('b', { due: '2026-12-10', wait: wait('Raj', '2026-12-11') }), task('c', { due: '2026-12-09' })]);
+  assert.deepEqual(dueToday(d, NOW).map(t => t.id), ['c']);
+  assert.deepEqual(nextUp(d, NOW).map(t => t.id), []);
+  assert.equal(wanted(d, NOW).some(n => n.body === 'Due 15:00'), false);
+});
