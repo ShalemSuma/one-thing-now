@@ -4,6 +4,9 @@ import { reminderAt, wanted } from '../www/js/notify.js';
 import { blank } from '../www/js/store.js';
 import { newTask } from '../www/js/tasks.js';
 
+// The 8:30 card is off unless switched on in Settings; these tests switch it on.
+const cardOn = () => ({ ...blank(), settings: { ...blank().settings, morningCard: true } });
+
 test('reminder times', () => {
   assert.equal(reminderAt(newTask({ due: '2026-12-05', time: '17:00', remind: '1h' })).getHours(), 16);
   assert.equal(reminderAt(newTask({ due: '2026-12-05', remind: 'at' })).getHours(), 9);
@@ -15,7 +18,7 @@ test('reminder times', () => {
 
 test('wanted: reminders, and an 8:30 card that opens the Morning screen; nothing as each block starts', () => {
   const big = { id: 's', text: 'Write intro', est: 90, done: false };
-  const data = { ...blank(), holidays: '', tasks: [
+  const data = { ...cardOn(), holidays: '', tasks: [
     newTask({ id: 'a', title: 'Rent', due: '2026-12-20', remind: 'at', est: 10 }),
     newTask({ id: 'b', title: 'Old', due: '2026-11-01', remind: 'at', done: true }),
     newTask({ id: 'c', title: 'Essay', due: '2026-12-20', steps: [big, { ...big, id: 't', text: 'Edit' }] }),
@@ -34,14 +37,14 @@ test('wanted: reminders, and an 8:30 card that opens the Morning screen; nothing
 });
 
 test('no day notifications on a pause day', () => {
-  const data = { ...blank(), holidays: '', days: { '2026-12-01': { mode: 'pause' } }, tasks: [newTask({ id: 'a', title: 'Rent', due: '2026-12-20', est: 10 })] };
+  const data = { ...cardOn(), holidays: '', days: { '2026-12-01': { mode: 'pause' } }, tasks: [newTask({ id: 'a', title: 'Rent', due: '2026-12-20', est: 10 })] };
   const days = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.kind);
   assert.ok(days.length > 0);
   assert.ok(!days.some(n => n.schedule.at.getDate() === 1));
 });
 
 test('the 8:30 card names what is due today, and morning-of reminders go into it instead of separate notifications', () => {
-  const data = { ...blank(), holidays: '', tasks: [
+  const data = { ...cardOn(), holidays: '', tasks: [
     newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
     newTask({ id: 'b', title: 'Send form', due: '2026-12-01', remind: 'morning', est: 10 }),
     newTask({ id: 'c', title: 'Call bank', due: '2026-12-01', time: '15:00', remind: 'at', est: 10 }),
@@ -55,7 +58,7 @@ test('the 8:30 card names what is due today, and morning-of reminders go into it
 });
 
 test('a pause day still gets a card when something is due that day', () => {
-  const data = { ...blank(), holidays: '', days: { '2026-12-01': { mode: 'pause' } }, tasks: [
+  const data = { ...cardOn(), holidays: '', days: { '2026-12-01': { mode: 'pause' } }, tasks: [
     newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
   ] };
   const today = wanted(data, new Date(2026, 11, 1, 7)).filter(n => n.schedule.at.getDate() === 1);
@@ -64,7 +67,7 @@ test('a pause day still gets a card when something is due that day', () => {
 
 test('a reminder that would ring while paused rings when the pause ends', async () => {
   const { startPause } = await import('../www/js/pause.js');
-  const base = { ...blank(), holidays: '', tasks: [newTask({ id: 'a', title: 'Call bank', due: '2026-12-01', time: '10:30', remind: 'at', est: 10 })] };
+  const base = { ...cardOn(), holidays: '', tasks: [newTask({ id: 'a', title: 'Call bank', due: '2026-12-01', time: '10:30', remind: 'at', est: 10 })] };
   const d = startPause(base, 60, new Date(2026, 11, 1, 10));
   const n = wanted(d, new Date(2026, 11, 1, 10, 5)).find(x => x.title === 'Call bank');
   assert.equal(n.schedule.at.getTime(), new Date(2026, 11, 1, 11).getTime());
@@ -86,4 +89,19 @@ test('a habit reminder already on screen goes once the habit is done (or no long
   const done = logHabit(logHabit(logHabit(offered, 'vit', true, at10), 'wat', true, at10), 'brk', true, at10);
   assert.deepEqual(staleHabitAlerts(done, shown, at10).map(n => n.title).sort(), ['Stretch', 'Vitamins', 'Water'], 'the task reminder stays');
   assert.equal(breakNotification(d, habits[2], new Date(2026, 11, 2, 15)).id, brkN.id, 'a break reminder has one id a day, so it can be found again');
+});
+
+test('the 8:30 card is off by default: no morning card, and morning reminders stay quiet; timed ones still ring', async () => {
+  const { normalize } = await import('../www/js/store.js');
+  assert.equal(blank().settings.morningCard, false);
+  assert.equal(normalize({}).settings.morningCard, false);
+  assert.equal(normalize({ settings: { morningCard: true } }).settings.morningCard, true);
+  const data = { ...blank(), holidays: '', tasks: [
+    newTask({ id: 'a', title: 'Pay rent', due: '2026-12-01', remind: 'morning', est: 10 }),
+    newTask({ id: 'c', title: 'Call bank', due: '2026-12-01', time: '15:00', remind: 'at', est: 10 }),
+  ] };
+  const list = wanted(data, new Date(2026, 11, 1, 7));
+  assert.ok(!list.some(n => n.kind === 'morning'), 'no morning card');
+  assert.ok(!list.some(n => n.title === 'Pay rent'), 'no separate morning reminder either');
+  assert.ok(list.some(n => n.title === 'Call bank' && n.schedule.at.getHours() === 15), 'timed reminders stay');
 });

@@ -50,7 +50,9 @@ const saveBtn = '<div class="pad" style="margin-top:14px"><button class="btn pri
 const BODIES = {
   ai: (app, s) => aiCard(s),
   claude: (app, s) => claudeCard(s, app.ui),
-  reminders: (app, s, p) => `<div class="card"><div class="row">${notifHtml(p)}</div></div>`,
+  reminders: (app, s, p) => `<div class="card"><div class="row">${notifHtml(p)}</div></div>
+    <div class="card"><div class="mcard"><label for="set-mcard" class="mtext"><b>8:30 morning card</b><span class="small mut">What is due today. Off while the morning brief comes from Claude Duet. Reminders set for the morning card ring only when this is on.</span></label>
+      <input type="checkbox" id="set-mcard" data-input="set:mcard" class="mtoggle"${s.morningCard ? ' checked' : ''}></div></div>`,
   day: (app, s) => {
     return `${blocksCard(s)}${saveBtn}`;
   },
@@ -133,6 +135,7 @@ export const actions = {
     clearTimeout(alphaTimer);
     alphaTimer = setTimeout(() => ctx.commit(app.data), 250); // save once the slider settles
   },
+  'set:mcard': (el, app, ctx) => ctx.commit({ ...app.data, settings: { ...app.data.settings, morningCard: el.checked } }),
   'set:wbg': (el, app, ctx) => ctx.commit({ ...app.data, settings: { ...app.data.settings, widgetBg: el.dataset.bg } }),
   'set:page': (el, app, ctx) => {
     if (!el.dataset.p) return backFromPage(app, ctx);

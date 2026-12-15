@@ -17,7 +17,7 @@ export const DEFAULT_LISTS = ['Inbox'];
 
 export const blank = () => ({
   version: SCHEMA_VERSION, tasks: [], lists: [...DEFAULT_LISTS], habits: [], habitLog: [], checklists: [], log: [], days: {}, pauses: [], totals: { upTo: 0, since: '', months: {} },
-  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], syncToken: '', widgetAlpha: 92, widgetBg: 'midnight' }, active: null,
+  holidays: DEFAULT_HOLIDAYS, settings: { blocks: DEFAULT_BLOCKS, aiKey: '', inboxCode: '', inboxSeen: [], syncToken: '', widgetAlpha: 92, widgetBg: 'midnight', morningCard: false }, active: null,
 });
 
 const arr = v => (Array.isArray(v) ? v : []);
@@ -69,7 +69,8 @@ export function normalize(raw) {
     holidays: typeof raw.holidays === 'string' ? raw.holidays : b.holidays,
     settings: { blocks: cleanBlocks(s.blocks), aiKey: str(s.aiKey, 300).trim(),
       inboxCode: str(s.inboxCode, 200).trim(), syncToken: str(s.syncToken, 300).trim(), inboxSeen: arr(s.inboxSeen).filter(x => typeof x === 'string' && x.length <= 64).slice(-300),
-      widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight' },
+      widgetAlpha: Math.min(100, Math.max(20, Number(s.widgetAlpha) || 92)), widgetBg: ['midnight', 'soft', 'accent'].includes(s.widgetBg) ? s.widgetBg : 'midnight',
+      morningCard: s.morningCard === true }, // the 8:30 card: off unless switched on (the morning brief comes from Claude Duet)
     active: raw.active && typeof raw.active.taskId === 'string' ? { taskId: str(raw.active.taskId, 64), at: Number(raw.active.at) || 0 } : null,
   };
 }

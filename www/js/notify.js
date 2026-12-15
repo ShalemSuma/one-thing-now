@@ -8,7 +8,7 @@ import { morningNote, dueToday } from './morning.js';
 import { isAway } from './waiting.js';
 import { iso, addDays, startOfDay } from './dates.js';
 
-export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30)' };
+export const REMINDERS = { none: 'No reminder', at: 'At due time', '10m': '10 min before', '1h': '1 hour before', '1d': '1 day before', morning: 'In the morning card (8:30, if on)' };
 const DEFAULT_TIME = '09:00', CARD_TIME = '08:30', CHECKIN_TIME = '10:00', CARD_DAYS = 7, MAX_SCHEDULED = 200;
 const OFFSET_MIN = { at: 0, '10m': -10, '1h': -60, '1d': -1440 };
 
@@ -23,6 +23,9 @@ export function reminderAt(t) {
 
 const hashId = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000; };
 
+/** Whether the 8:30 card is switched on (Settings → Reminders). Off by default. */
+export const cardOn = data => !!(data.settings && data.settings.morningCard);
+
 /** The 8:30 card: today's tasks and anything left over (or the next deadline). Tapping it opens the Morning screen. */
 function morningCard(data, date) {
   const note = morningNote(data, parseD(date));
@@ -34,6 +37,7 @@ function morningCard(data, date) {
  * is due. (There used to be a reminder as each block started, "After lunch → Essay"; it was taken out as too much.)
  */
 export function dayNotifications(data, now = new Date()) {
+  if (!cardOn(data)) return []; // switched off in Settings: the morning brief comes from elsewhere
   const out = [];
   for (let i = 0; i < CARD_DAYS; i++) {
     const day = addDays(startOfDay(now), i), date = iso(day);
