@@ -7,7 +7,8 @@
 // their items (the list keeps its id, so habits that follow it still do), or "sync": true, which makes the list match
 // the items sent while keeping the tick (and id) of every item that was already there (same link, or same words).
 // Habits and lists are matched by name.
-import { addList, setSection, cleanUrl, MAX_ITEMS } from './checklists.js';
+import { addList, setSection, cleanUrl, cleanAdded, MAX_ITEMS } from './checklists.js';
+import { iso, startOfDay } from './dates.js';
 import { uid } from './tasks.js';
 import { cleanHabits } from './habits.js';
 
@@ -16,8 +17,12 @@ const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-const parseItem = i => (typeof i === 'string' ? { text: str(i, ITEM_MAX), url: '' }
-  : { text: str(i && i.text, ITEM_MAX), url: cleanUrl(i && i.url) });
+// An item may say when it was first found ("added": a date or an ISO time); without one it is dated the day it arrives.
+const parseItem = i => {
+  if (typeof i === 'string') return { text: str(i, ITEM_MAX), url: '' };
+  const added = cleanAdded(i && i.added);
+  return { text: str(i && i.text, ITEM_MAX), url: cleanUrl(i && i.url), ...(added ? { added } : {}) };
+};
 
 /** Validate the extras of an untrusted tasks file. */
 export function parseExtras(raw) {
@@ -41,37 +46,39 @@ export function parseExtras(raw) {
   return { lists, plans };
 }
 
-const fresh = ({ text, url }) => ({ id: uid(), text, done: false, ...(url ? { url } : {}) });
+const fresh = (today) => ({ text, url, added }) => ({ id: uid(), text, done: false, ...(url ? { url } : {}), added: added || today });
 
 /** The item already on the list that a sent item stands for: same link, or (without links) the same words. */
 const keeper = (old, sent) => old.find(o => (sent.url ? o.url === sent.url : !o.url && same(o.text, sent.text)));
 
-const synced = (old, sent) => sent.map(s => {
+/** Items already there keep their tick, id and date (a date is filled in only where there was none). */
+const synced = (old, sent, today) => sent.map(s => {
   const o = keeper(old, s);
-  return o ? { ...o, text: s.text, ...(s.url ? { url: s.url } : {}) } : fresh(s);
+  return o ? { ...o, text: s.text, ...(s.url ? { url: s.url } : {}), added: o.added || s.added || today } : fresh(today)(s);
 });
 
 const withItems = (data, id, items) => ({ ...data, checklists: data.checklists.map(x => (x.id === id ? { ...x, items } : x)) });
 
-function placeList(data, l) {
+function placeList(data, l, today) {
   const there = (data.checklists || []).find(x => x.type !== 'note' && same(x.name, l.name));
   if (there) {
-    const changed = l.sync ? withItems(data, there.id, synced(there.items, l.items))
-      : l.replace ? withItems(data, there.id, l.items.map(fresh)) : null;
+    const changed = l.sync ? withItems(data, there.id, synced(there.items, l.items, today))
+      : l.replace ? withItems(data, there.id, l.items.map(fresh(today))) : null;
     const next = changed && l.section ? setSection(changed, there.id, l.section) : changed;
     return { data: next || data, added: 0, replaced: next ? 1 : 0 };
   }
   const made = addList(data, l.name, 'check');
   if (!made.id) return { data, added: 0, replaced: 0 };
-  const filled = withItems(made.data, made.id, l.items.map(fresh));
+  const filled = withItems(made.data, made.id, l.items.map(fresh(today)));
   return { data: l.section ? setSection(filled, made.id, l.section) : filled, added: 1, replaced: 0 };
 }
 
 /** Add the new lists (or swap / sync items), then point each named habit at its lists. Returns { data, listsAdded, listsReplaced, plansSet }. */
-export function mergeExtras(data, { lists = [], plans = [] } = {}) {
+export function mergeExtras(data, { lists = [], plans = [] } = {}, now = new Date()) {
   let next = data, listsAdded = 0, listsReplaced = 0;
+  const today = iso(startOfDay(now));
   for (const l of lists) {
-    const r = placeList(next, l);
+    const r = placeList(next, l, today);
     next = r.data; listsAdded += r.added; listsReplaced += r.replaced;
   }
   const idOf = name => { const l = name && (next.checklists || []).find(x => x.type !== 'note' && same(x.name, name)); return l ? l.id : ''; };

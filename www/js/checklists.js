@@ -1,5 +1,22 @@
 // Lists of items (shopping, packing): stand-alone, or attached to a task. Pure and immutable.
 import { uid, newTask, upsertTask } from './tasks.js';
+import { iso, addDays, startOfDay, isIsoDate } from './dates.js';
+import { shortDay } from './morning.js';
+
+/** The day an item was added: a YYYY-MM-DD, or the day of a full ISO time; '' when missing or junk. */
+export const cleanAdded = v => { const d = typeof v === 'string' ? v.slice(0, 10) : ''; return isIsoDate(d) ? d : ''; };
+const dayOf = now => iso(startOfDay(now));
+
+/** "Today", "Yesterday", "Thu 10 Dec", or "10 Dec 2025" for another year; '' with no date. */
+export function addedLabel(added, now = new Date()) {
+  if (!cleanAdded(added)) return '';
+  const today = dayOf(now);
+  if (added === today) return 'Today';
+  if (added === iso(addDays(startOfDay(now), -1))) return 'Yesterday';
+  if (added.slice(0, 4) === today.slice(0, 4)) return shortDay(added);
+  const [y, , d] = added.split('-');
+  return `${Number(d)} ${shortDay(added).split(' ')[2]} ${y}`;
+}
 
 export const MAX_ITEMS = 200, MAX_LISTS = 100;
 const NAME_MAX = 60, ITEM_MAX = 120;
@@ -14,7 +31,8 @@ export const cleanUrl = v => { const u = str(v, URL_MAX); return /^https:\/\/[^\
 const cleanItem = i => {
   if (!i || typeof i !== 'object' || !str(i.text, ITEM_MAX)) return null;
   const url = cleanUrl(i.url);
-  return { id: str(i.id, 40) || uid(), text: str(i.text, ITEM_MAX), done: !!i.done, ...(url ? { url } : {}) };
+  const added = cleanAdded(i.added);
+  return { id: str(i.id, 40) || uid(), text: str(i.text, ITEM_MAX), done: !!i.done, ...(url ? { url } : {}), ...(added ? { added } : {}) };
 };
 
 /** Validate untrusted lists (storage, a backup). */
@@ -44,8 +62,8 @@ export function addList(data, name, type = 'check') {
 export const setBody = (data, id, body) => mapList(data, id, l => ({ ...l, body: String(body ?? '').slice(0, BODY_MAX) }));
 export const isNote = l => !!l && l.type === 'note';
 
-export const addItems = (data, id, text) => mapList(data, id, l => ({
-  ...l, items: [...l.items, ...splitItems(text).map(t => ({ id: uid(), text: t, done: false }))].slice(0, MAX_ITEMS),
+export const addItems = (data, id, text, now = new Date()) => mapList(data, id, l => ({
+  ...l, items: [...l.items, ...splitItems(text).map(t => ({ id: uid(), text: t, done: false, added: dayOf(now) }))].slice(0, MAX_ITEMS),
 }));
 export const toggleItem = (data, id, itemId) => mapList(data, id, l => ({ ...l, items: l.items.map(i => (i.id === itemId ? { ...i, done: !i.done } : i)) }));
 /** Change an item's words (a blank leaves it as it was). */
@@ -78,11 +96,11 @@ export const setTemplate = (data, id, on) => mapList(data, id, l => {
 });
 
 /** A fresh copy of a template, all unticked, with new ids. Returns { data, id }; id is null if there is no such list. */
-export function useTemplate(data, id) {
+export function useTemplate(data, id, now = new Date()) {
   const t = listOf(data, id);
   if (!t || (data.checklists || []).length >= MAX_LISTS) return { data, id: null };
   const { template, ...rest } = t;
-  const copy = { ...rest, id: uid(), items: t.items.map(i => ({ id: uid(), text: i.text, done: false })) };
+  const copy = { ...rest, id: uid(), items: t.items.map(i => ({ id: uid(), text: i.text, done: false, added: dayOf(now) })) };
   return { data: { ...data, checklists: [...data.checklists, copy] }, id: copy.id };
 }
 

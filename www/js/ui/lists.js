@@ -1,5 +1,5 @@
 // Lists tab: checklists (shopping, packing) to tick off in one go, and notes to keep information. Either can be attached to a task.
-import { addList, setBody, isNote, addItems, toggleItem, removeItem, editItem, clearTicked, untickAll, renameList, deleteList, listOf, tally, tasksWith, setTemplate, useTemplate, itemToTask } from '../checklists.js';
+import { addList, setBody, isNote, addItems, toggleItem, removeItem, editItem, clearTicked, untickAll, renameList, deleteList, listOf, tally, tasksWith, setTemplate, useTemplate, itemToTask, addedLabel } from '../checklists.js';
 import { newTask } from '../tasks.js';
 import { icon } from './icons.js';
 import { esc, val, status, topbar, MENU } from './util.js';
@@ -19,10 +19,17 @@ function itemText(listId, i, editable, editing) {
   return `<button class="itext" data-act="clist:itemedit" data-l="${listId}" data-i="${i.id}" aria-label="Edit ${esc(i.text)}">${esc(i.text)}</button>`;
 }
 
+/** The words, with the day the item was added under them (on the Lists tab only; Now stays plain). */
+function itemWords(listId, i, editable, editing) {
+  const words = itemText(listId, i, editable, editing), when = editable && editing !== i.id ? addedLabel(i.added) : '';
+  const said = /^(Today|Yesterday)$/.test(when) ? when.toLowerCase() : when; // "Added today", "Added Thu 10 Dec"
+  return when ? `<span class="icol">${words}<span class="iadded">Added ${esc(said)}</span></span>` : words;
+}
+
 /** One item with a tick box. Used here and on Now. */
 export const itemRow = (listId, i, { remove = true, toTask = remove, editing = null } = {}) => `<li class="irow${i.done ? ' done' : ''}">
   <button class="cb${i.done ? ' on' : ''}" data-act="clist:tick" data-l="${listId}" data-i="${i.id}" aria-label="${i.done ? 'Untick' : 'Tick'} ${esc(i.text)}"></button>
-  ${itemText(listId, i, remove, editing)}
+  ${itemWords(listId, i, remove, editing)}
   ${i.url ? `<a class="ilink" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the link for ${esc(i.text)}">Open</a>` : ''}
   ${toTask && !i.done ? `<button data-act="clist:totask" data-l="${listId}" data-i="${i.id}" aria-label="Make a task of ${esc(i.text)}" class="itask">To task</button>` : ''}
   ${remove ? `<button class="ib sm" data-act="clist:rm" data-l="${listId}" data-i="${i.id}" aria-label="Remove ${esc(i.text)}">${icon('close', 16)}</button>` : ''}</li>`;
